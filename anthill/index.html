@@ -74,6 +74,7 @@ function load() {
 }
 let wiped = false;
 const save = () => wiped || localStorage.setItem(KEY, JSON.stringify({state: s, at: Date.now()}));
+const text = (el, t) => { if (el.textContent !== t) el.textContent = t; };
 function say(text) { const li = document.createElement("li"); li.textContent = text; $("log").prepend(li); }
 
 function draw() {
@@ -85,11 +86,13 @@ function draw() {
     if (!b && s.total >= UNITS[u].unlock) {
       if (!$("units").children.length) $("units").innerHTML = "<h2>Colony</h2>";
       b = document.createElement("button"); b.className = "buy"; b.id = "u-" + u;
+      // Built once; only the text inside the spans changes. Replacing the button's HTML every tick swallowed clicks.
+      b.innerHTML = `<b>${NAMES[u][0]} <span class="n" style="font-weight:400;color:var(--dim)"></span></b><span class="c"></span><small>${NAMES[u][1]}<span class="r"></span></small>`;
       b.onclick = () => { if (buy(s, u)) draw(); }; $("units").append(b);
     }
     if (!b) continue;
     const per = u === "worker" ? "" : u === "nurse" ? ` ${r.worker < 1000 ? r.worker.toFixed(2) : fmt(r.worker)} workers/s` : ` ${r.nurse < 1000 ? r.nurse.toFixed(2) : fmt(r.nurse)} nurses/s`;
-    b.innerHTML = `<b>${NAMES[u][0]} <span style="font-weight:400;color:var(--dim)">×${fmt(s[u])}</span></b><span class="c">${fmt(cost(s, u))}</span><small>${NAMES[u][1]}${per && " Now:" + per}</small>`;
+    text(b.querySelector(".n"), "×" + fmt(s[u])); text(b.querySelector(".c"), fmt(cost(s, u))); text(b.querySelector(".r"), per && " Now:" + per);
     b.disabled = s.food < cost(s, u);
   }
   for (const up of UPGRADES) {
