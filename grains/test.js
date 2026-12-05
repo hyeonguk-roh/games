@@ -1,0 +1,13 @@
+const {E, World} = require("./sim.js"), assert = require("assert");
+const count = (w, e) => w.g.filter(v => v === e).length;
+let w = World(20, 20); w.set(10, 0, E.SAND); for (let i = 0; i < 40; i++) w.step();
+assert.equal(w.at(10, 19), E.SAND, "sand falls to the floor");
+w = World(20, 20); for (let x = 0; x < 20; x++) w.set(x, 19, E.WATER); w.set(5, 0, E.SAND); for (let i = 0; i < 40; i++) w.step();
+assert.equal(count(w, E.SAND), 1); assert.equal(w.at(5, 19) === E.SAND || w.at(4, 19) === E.SAND || w.at(6, 19) === E.SAND || count(w, E.WATER) === 20, true);
+w = World(20, 20); for (let x = 0; x < 20; x++) w.set(x, 19, E.WATER); w.set(10, 10, E.LAVA); for (let i = 0; i < 60; i++) w.step();
+assert.equal(count(w, E.LAVA), 0, "lava cools in water"); assert(count(w, E.STONE) >= 1);
+w = World(20, 20); for (let x = 0; x < 20; x++) w.set(x, 19, E.PLANT); w.set(10, 18, E.FIRE, 50); for (let i = 0; i < 400; i++) w.step();
+assert(count(w, E.PLANT) < 20, "fire burns plants");
+w = World(30, 30); for (let x = 0; x < 30; x++) { w.set(x, 29, E.WATER); w.set(x, 28, E.OIL); } for (let i = 0; i < 200; i++) w.step();
+assert.equal(w.at(15, 29), E.WATER, "oil floats on water");
+console.log("ok");

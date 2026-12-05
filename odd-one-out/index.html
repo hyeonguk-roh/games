@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Odd One Out – a pass-the-phone party game</title>
+<meta name="description" content="A free party game for 3–12 players on one phone. Everyone gets the same secret word except the odd one out. Find them before they guess it.">
+<style>
+@import url("https://cdn.jsdelivr.net/npm/@fontsource/baloo-2@5.3.0/500.css");
+@import url("https://cdn.jsdelivr.net/npm/@fontsource/baloo-2@5.3.0/800.css");
+:root{--bg:#ffcf3f;--ink:#2b1950;--card:#fff;--pop:#ff4f8b;--dim:#6b5a8e}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:var(--bg);color:var(--ink);font:500 1.1rem/1.45 "Baloo 2",system-ui,sans-serif;display:flex;flex-direction:column;align-items:center;padding:1rem}
+header{width:100%;max-width:26rem;display:flex;justify-content:space-between;align-items:baseline}
+h1{font-weight:800;font-size:1.9rem;margin:0;letter-spacing:-.01em}
+a{color:var(--ink)}
+.card{background:var(--card);border-radius:22px;padding:1.5rem;width:100%;max-width:26rem;margin-top:1rem;box-shadow:0 6px 0 var(--ink)}
+.card h2{margin:0 0 .5rem;font-size:1.5rem;line-height:1.2}
+.row{display:flex;justify-content:space-between;align-items:center;padding:.55rem 0;border-bottom:2px dashed #eee}
+.step{display:flex;align-items:center;gap:.6rem}
+.step button{font:800 1.3rem "Baloo 2";width:2.4rem;height:2.4rem;border-radius:50%;border:2px solid var(--ink);background:var(--card);color:var(--ink);cursor:pointer}
+.step output{min-width:1.6rem;text-align:center;font-weight:800;font-size:1.3rem}
+select{font:inherit;padding:.25rem .4rem;border-radius:8px;border:2px solid var(--ink);background:var(--card);color:var(--ink);max-width:11rem}
+.go{font:800 1.3rem "Baloo 2";width:100%;margin-top:1.25rem;padding:.8rem;border:0;border-radius:16px;background:var(--pop);color:#fff;cursor:pointer;box-shadow:0 4px 0 var(--ink)}
+.go:active{transform:translateY(3px);box-shadow:0 1px 0 var(--ink)}
+.quiet{font:inherit;background:none;border:0;color:var(--dim);text-decoration:underline;cursor:pointer;margin-top:.75rem;width:100%}
+.word{font-weight:800;font-size:clamp(2.4rem,11vw,3.4rem);line-height:1.05;margin:.5rem 0;color:var(--pop);overflow-wrap:anywhere}
+.small{color:var(--dim);margin:.25rem 0}
+.rules{max-width:26rem;margin-top:1.5rem}
+.rules h2{font-size:1.2rem;margin-bottom:.25rem}
+.rules ol{padding-left:1.2rem;margin-top:0}
+:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+</style></head><body>
+<header><h1>Odd One Out</h1><a href="../">More games</a></header>
+<main class="card" id="screen" aria-live="polite"></main>
+<section class="rules"><h2>How to play</h2><ol>
+<li>Pass one phone around. Everyone secretly sees the same word, except the odd one out.</li>
+<li>Take turns saying one word or a short clue about the secret word. Don't make it too obvious.</li>
+<li>After a round or two, vote on who's the odd one out.</li>
+<li>If you catch them, they get one guess at the word. Guess right and they win anyway.</li></ol></section>
+<script src="words.js"></script>
+<script>
+const $ = s => document.querySelector(s), screen = $("#screen");
+const opt = JSON.parse(localStorage.getItem("ooo-opt") || '{"players":5,"odd":1,"pack":"Mixed","hint":true}');
+let game;
+const pick = a => a[Math.floor(Math.random() * a.length)];
+function html(s) { screen.innerHTML = s; screen.querySelector("button")?.focus(); }
+
+function setup() {
+  const packs = ["Mixed", ...Object.keys(PACKS)].map(p => `<option${p === opt.pack ? " selected" : ""}>${p}</option>`).join("");
+  html(`<h2>New game</h2>
+    <div class="row"><span>Players</span><span class="step"><button data-k="players" data-d="-1" aria-label="Fewer players">−</button><output id="players">${opt.players}</output><button data-k="players" data-d="1" aria-label="More players">+</button></span></div>
+    <div class="row"><span>Odd ones out</span><span class="step"><button data-k="odd" data-d="-1" aria-label="Fewer">−</button><output id="odd">${opt.odd}</output><button data-k="odd" data-d="1" aria-label="More">+</button></span></div>
+    <div class="row"><label for="pack">Words</label><select id="pack">${packs}</select></div>
+    <div class="row"><label for="hint">Odd one out sees the category</label><input type="checkbox" id="hint"${opt.hint ? " checked" : ""}></div>
+    <button class="go" id="start">Start</button>`);
+  screen.querySelectorAll("[data-k]").forEach(b => b.onclick = () => {
+    const k = b.dataset.k, v = opt[k] + +b.dataset.d;
+    const ok = k === "players" ? v >= 3 && v <= 12 : v >= 1 && v <= Math.floor((opt.players - 1) / 2);
+    if (ok) opt[k] = v;
+    if (opt.odd > Math.floor((opt.players - 1) / 2)) opt.odd = Math.max(1, Math.floor((opt.players - 1) / 2));
+    $("#players").textContent = opt.players; $("#odd").textContent = opt.odd;
+  });
+  $("#start").onclick = () => { opt.pack = $("#pack").value; opt.hint = $("#hint").checked; localStorage.setItem("ooo-opt", JSON.stringify(opt)); start(); };
+}
+function start() {
+  const pack = opt.pack === "Mixed" ? pick(Object.keys(PACKS)) : opt.pack, odd = new Set();
+  while (odd.size < opt.odd) odd.add(Math.floor(Math.random() * opt.players));
+  game = {pack, word: pick(PACKS[pack]), odd, turn: 0};
+  pass();
+}
+function pass() {
+  if (game.turn >= opt.players) return discuss();
+  html(`<p class="small">Player ${game.turn + 1} of ${opt.players}</p><h2>Pass the phone to Player ${game.turn + 1}</h2>
+    <p class="small">Don't let anyone else see the screen.</p><button class="go" id="see">Show my word</button>`);
+  $("#see").onclick = reveal;
+}
+function reveal() {
+  const isOdd = game.odd.has(game.turn);
+  html(isOdd
+    ? `<p class="small">Player ${game.turn + 1}</p><p class="word">You're the odd one out</p><p>${opt.hint ? `The category is <b>${game.pack}</b>. ` : ""}Blend in and try to work out the word.</p><button class="go" id="next">Hide and pass on</button>`
+    : `<p class="small">Player ${game.turn + 1}, your word is</p><p class="word">${game.word}</p><p class="small">Category: ${game.pack}</p><button class="go" id="next">Hide and pass on</button>`);
+  $("#next").onclick = () => { game.turn++; pass(); };
+}
+function discuss() {
+  html(`<h2>Everyone's seen their word</h2><p>Player <b>${1 + Math.floor(Math.random() * opt.players)}</b> goes first. Go around giving one-word clues, then vote.</p>
+    <button class="go" id="show">Reveal the answer</button>`);
+  $("#show").onclick = () => {
+    const who = [...game.odd].sort((a, b) => a - b).map(i => "Player " + (i + 1)).join(" and ");
+    html(`<p class="small">The word was</p><p class="word">${game.word}</p><p>The odd one out: <b>${who}</b></p>
+      <button class="go" id="again">Play again</button><button class="quiet" id="change">Change settings</button>`);
+    $("#again").onclick = start; $("#change").onclick = setup;
+  };
+}
+setup();
+</script>
+</body></html>

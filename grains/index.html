@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Grains – a falling sand toy</title>
+<meta name="description" content="Pour sand, water, lava and oil, grow plants and start fires. A free falling-sand toy in your browser.">
+<style>
+@import url("https://cdn.jsdelivr.net/npm/@fontsource/silkscreen@5.3.0/400.css");
+:root{--bg:#1c1530;--panel:#2a2145;--ink:#efeaff;--dim:#a99fc9}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:1rem/1.5 system-ui,sans-serif;display:flex;flex-direction:column;align-items:center;padding:.75rem;min-height:100vh}
+header{width:100%;max-width:60rem;display:flex;justify-content:space-between;align-items:baseline}
+h1{font:400 1.8rem Silkscreen,monospace;margin:0;letter-spacing:.04em}
+a{color:var(--dim)}
+canvas{width:100%;max-width:60rem;image-rendering:pixelated;border-radius:6px;background:#0d0a18;touch-action:none;cursor:crosshair;margin:.75rem 0}
+.bar{width:100%;max-width:60rem;display:flex;flex-wrap:wrap;gap:.5rem;align-items:center}
+.el{font:inherit;display:inline-flex;align-items:center;gap:.4rem;background:var(--panel);color:var(--ink);border:2px solid transparent;border-radius:999px;padding:.3rem .8rem .3rem .4rem;cursor:pointer}
+.el i{width:1.1rem;height:1.1rem;border-radius:50%;display:inline-block}
+.el[aria-pressed=true]{border-color:var(--ink)}
+.spacer{flex:1}
+label{color:var(--dim);display:inline-flex;gap:.4rem;align-items:center}
+.act{font:inherit;background:none;color:var(--ink);border:1px solid var(--dim);border-radius:8px;padding:.3rem .8rem;cursor:pointer}
+p.tip{color:var(--dim);max-width:60rem;width:100%;font-size:.9rem}
+:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+</style></head><body>
+<header><h1>Grains</h1><a href="../">More games</a></header>
+<canvas id="c" width="200" height="130" aria-label="Sand canvas: drag to pour the selected element"></canvas>
+<div class="bar" id="els"></div>
+<div class="bar" style="margin-top:.6rem">
+  <label>Brush <input type="range" id="size" min="1" max="8" value="3"></label>
+  <span class="spacer"></span>
+  <button class="act" id="pause">Pause</button>
+  <button class="act" id="clear">Clear</button>
+  <button class="act" id="snap">Save picture</button>
+</div>
+<p class="tip">Drag on the canvas to pour. Try: water on plants, lava into water, a fire under oil.</p>
+<script src="sim.js"></script>
+<script>
+const c = document.getElementById("c"), ctx = c.getContext("2d"), w = World(c.width, c.height);
+const COLORS = {[E.EMPTY]: [13, 10, 24], [E.SAND]: [231, 196, 104], [E.WATER]: [58, 134, 232], [E.STONE]: [128, 124, 140],
+  [E.PLANT]: [88, 190, 90], [E.FIRE]: [255, 120, 40], [E.LAVA]: [240, 70, 30], [E.STEAM]: [190, 200, 220], [E.OIL]: [120, 70, 40]};
+const TOOLS = [["Sand", E.SAND], ["Water", E.WATER], ["Stone", E.STONE], ["Plant", E.PLANT], ["Fire", E.FIRE], ["Lava", E.LAVA], ["Oil", E.OIL], ["Eraser", E.EMPTY]];
+let tool = E.SAND, down = false, paused = false, px = null, py = null;
+const noise = new Int8Array(c.width * c.height).map(() => Math.random() * 24 - 12);   // grain texture
+const img = ctx.createImageData(c.width, c.height);
+
+const els = document.getElementById("els");
+for (const [name, e] of TOOLS) {
+  const b = document.createElement("button"); b.className = "el"; b.setAttribute("aria-pressed", e === tool);
+  b.innerHTML = `<i style="background:rgb(${COLORS[e]})${e === E.EMPTY ? ";border:1px solid #a99fc9" : ""}"></i>${name}`;
+  b.onclick = () => { tool = e; for (const x of els.children) x.setAttribute("aria-pressed", x === b); };
+  els.append(b);
+}
+function paint(cx, cy) {
+  const r = +document.getElementById("size").value;
+  for (let y = -r; y <= r; y++) for (let x = -r; x <= r; x++) {
+    const X = cx + x, Y = cy + y;
+    if (x * x + y * y > r * r || X < 0 || Y < 0 || X >= w.W || Y >= w.H) continue;
+    const solid = tool === E.STONE || tool === E.PLANT || tool === E.EMPTY;
+    if (!solid && Math.random() > 0.5) continue;           // pour loosely, place solids fully
+    if (tool === E.EMPTY || w.at(X, Y) === E.EMPTY) w.set(X, Y, tool, tool === E.FIRE ? 60 : 0);
+  }
+}
+function cell(ev) { const r = c.getBoundingClientRect(); return [Math.floor((ev.clientX - r.left) / r.width * w.W), Math.floor((ev.clientY - r.top) / r.height * w.H)]; }
+c.addEventListener("pointerdown", ev => { down = true; c.setPointerCapture(ev.pointerId); [px, py] = cell(ev); });
+c.addEventListener("pointermove", ev => { if (down) [px, py] = cell(ev); });
+addEventListener("pointerup", () => down = false);
+
+function draw() {
+  const d = img.data;
+  for (let i = 0; i < w.g.length; i++) {
+    const e = w.g[i], [r, g, b] = COLORS[e], n = e === E.EMPTY ? 0 : e === E.FIRE ? Math.random() * 60 - 30 : noise[i];
+    d[i * 4] = r + n; d[i * 4 + 1] = g + n; d[i * 4 + 2] = b + n; d[i * 4 + 3] = 255;
+  }
+  ctx.putImageData(img, 0, 0);
+}
+function frame() {
+  if (down && px != null) paint(px, py);
+  if (!paused) w.step();
+  draw(); requestAnimationFrame(frame);
+}
+function scene() {   // a small starting world so the toy isn't empty on arrival
+  for (let x = 0; x < w.W; x++) for (let y = w.H - 12 - Math.round(4 * Math.sin(x / 15)); y < w.H; y++) w.set(x, y, E.SAND);
+  for (let x = 120; x < 170; x++) for (let y = w.H - 20; y < w.H - 8; y++) if (w.at(x, y) === E.EMPTY || x > 125 && x < 165) w.set(x, y, E.WATER);
+  for (let x = 30; x < 60; x++) w.set(x, w.H - 13 - Math.round(4 * Math.sin(x / 15)), E.PLANT);
+}
+document.getElementById("pause").onclick = e => { paused = !paused; e.target.textContent = paused ? "Play" : "Pause"; };
+document.getElementById("clear").onclick = () => w.g.fill(0);
+document.getElementById("snap").onclick = () => {
+  const big = document.createElement("canvas"); big.width = w.W * 4; big.height = w.H * 4;
+  const b = big.getContext("2d"); b.imageSmoothingEnabled = false; b.drawImage(c, 0, 0, big.width, big.height);
+  big.toBlob(blob => { const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "grains.png"; a.click(); });
+};
+scene(); frame();
+</script>
+</body></html>

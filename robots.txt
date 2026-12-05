@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://hyeonguk-roh.github.io/games/sitemap.xml

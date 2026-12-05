@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Free browser games – no download, no sign-up</title>
+<meta name="description" content="Five free browser games: a daily numbers puzzle, an idle ant colony, a falling sand toy, a blob-eating .io game and a pass-the-phone party game.">
+<style>
+@import url("https://cdn.jsdelivr.net/npm/@fontsource/bricolage-grotesque@5.3.0/400.css");
+@import url("https://cdn.jsdelivr.net/npm/@fontsource/bricolage-grotesque@5.3.0/800.css");
+*{box-sizing:border-box}
+body{margin:0 auto;max-width:56rem;padding:1.5rem 1.25rem 3rem;background:#f2f4fb;color:#1a1d2e;font:1.05rem/1.5 "Bricolage Grotesque",system-ui,sans-serif}
+h1{font-size:clamp(2.2rem,6vw,3.4rem);line-height:1;letter-spacing:-.03em;margin:1rem 0 .5rem}
+.lead{color:#555b75;margin:0 0 2rem;max-width:34rem}
+.games{display:grid;grid-template-columns:repeat(auto-fill,minmax(16rem,1fr));gap:1rem;list-style:none;padding:0;margin:0}
+.games a{display:flex;flex-direction:column;justify-content:flex-end;min-height:11rem;padding:1.25rem;border-radius:18px;text-decoration:none;color:inherit}
+.games a:hover{transform:translateY(-2px)}
+.games a:focus-visible{outline:3px solid #1a1d2e;outline-offset:3px}
+.games b{font-size:1.6rem;font-weight:800;line-height:1.1}
+.games span{opacity:.85}
+.games small{opacity:.7;margin-top:.4rem}
+.games .tally{background:#14213d;color:#fca311}.tally span,.tally small{color:#f1f3f8}
+.games .anthill{background:#2b1d14;color:#7cc36b}.anthill span,.anthill small{color:#f3e9dc}
+.games .grains{background:#1c1530;color:#e7c468}.grains span,.grains small{color:#efeaff}
+.games .gulp{background:#13233a;color:#7bd88f}.gulp span,.gulp small{color:#eaf2ff}
+.games .odd{background:#ffcf3f;color:#2b1950}
+footer{margin-top:3rem;color:#555b75;font-size:.9rem}
+@media (prefers-reduced-motion:reduce){.games a:hover{transform:none}}
+</style></head><body>
+<h1>Little games</h1>
+<p class="lead">Free games that run in your browser. No downloads, no accounts.</p>
+<ul class="games">
+  <li><a class="tally" href="tally/"><b>Tally</b><span>A daily numbers puzzle. Hit the target with + − × ÷.</span><small>3 new puzzles every day</small></a></li>
+  <li><a class="gulp" href="gulp/"><b>Gulp</b><span>Eat smaller blobs, dodge bigger ones. Invite friends with a link.</span><small>.io-style arena</small></a></li>
+  <li><a class="anthill" href="anthill/"><b>Anthill</b><span>Grow one ant into a supercolony. Keeps going while you're away.</span><small>Idle game</small></a></li>
+  <li><a class="grains" href="grains/"><b>Grains</b><span>Pour sand, water and lava. Grow plants, start fires.</span><small>Sandbox toy</small></a></li>
+  <li><a class="odd" href="odd-one-out/"><b>Odd One Out</b><span>Everyone gets the secret word except one. Find them.</span><small>Party game for 3–12, one phone</small></a></li>
+</ul>
+<footer>No accounts, no tracking. Game progress is saved only in your browser.</footer>
+</body></html>
