@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sort – a ball sorting puzzle</title>
+<meta name="description" content="Sort the coloured balls so each tube holds one colour. Relaxing puzzle levels that get harder. Free, no ads.">
+<link rel="stylesheet" href="../kit/kit.css">
+<style>
+:root{--a:#0c8599;--bg:#e9f3f5}
+.tubes{display:flex;flex-wrap:wrap;justify-content:center;gap:1rem .9rem;padding:1.5rem 0 .5rem;min-height:16rem}
+.tube{width:3.4rem;height:12.4rem;border:3px solid #9fb8bf;border-top:0;border-radius:0 0 1.7rem 1.7rem;background:rgb(255 255 255/.6);display:flex;flex-direction:column-reverse;align-items:center;gap:.2rem;padding:.3rem 0;cursor:pointer;transition:transform .12s;font:inherit}
+.tube.sel{transform:translateY(-.6rem);border-color:var(--a)}
+.tube.full{border-color:var(--good)}
+.ball{width:2.6rem;height:2.6rem;border-radius:50%;box-shadow:inset 0 -4px 0 rgb(0 0 0/.18);display:grid;place-items:center;font-size:.9rem;color:rgb(0 0 0/.45);font-weight:700}
+.tube.sel .ball:last-child{transform:translateY(-1.2rem)}
+</style></head><body>
+<div class="wrap">
+<div class="top"><h1>Sort</h1><a href="../">All games</a></div>
+<div class="stats"><div class="stat"><small>Level</small><b id="lvl">1</b></div><div class="stat"><small>Moves</small><b id="moves">0</b></div></div>
+<div class="tubes" id="tubes"></div>
+<div class="row"><button class="btn ghost" id="undo">Undo</button><button class="btn ghost" id="restart">Restart</button></div>
+<p class="help">Tap a tube, then tap where its top ball should go. A ball can only land on the same colour or in an empty tube.</p>
+</div>
+<dialog id="won"><h2>Sorted!</h2><p id="won-p"></p><div class="row"><button class="btn" id="next">Next level</button></div></dialog>
+<script src="../kit/kit.js"></script><script src="logic.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const COL = ["#ff6b6b", "#4dabf7", "#ffd43b", "#69db7c", "#b197fc", "#ffa94d", "#f783ac", "#3bc9db", "#a9e34b", "#868e96"];
+const SYM = ["●", "▲", "■", "◆", "★", "✚", "♥", "▼", "◐", "✖"]; // shapes help tell colours apart
+let L = K.get("sort-level", 1), ts, hist, sel = -1;
+function load() { ts = level(L); hist = []; sel = -1; draw(); }
+function draw() {
+  $("lvl").textContent = L; $("moves").textContent = hist.length; $("undo").disabled = !hist.length;
+  $("tubes").replaceChildren(...ts.map((t, i) => {
+    const b = document.createElement("button"); b.className = "tube"; b.classList.toggle("sel", i === sel);
+    b.classList.toggle("full", t.length === CAP && t.every(x => x === t[0]));
+    b.setAttribute("aria-label", `Tube ${i + 1}: ${t.length ? t.map(c => SYM[c]).join(" ") : "empty"}`);
+    for (const c of t) { const s = document.createElement("span"); s.className = "ball"; s.style.background = COL[c]; s.textContent = SYM[c]; b.append(s); }
+    b.onclick = () => tap(i); return b;
+  }));
+}
+function tap(i) {
+  if (sel < 0) { if (ts[i].length) sel = i; return draw(); }
+  if (sel === i) { sel = -1; return draw(); }
+  const n = move(ts, sel, i);
+  if (!n) { sel = ts[i].length ? i : -1; return draw(); }
+  hist.push(ts); ts = n; sel = -1; draw(); navigator.vibrate?.(10);
+  if (done(ts)) { K.set("sort-level", L + 1); $("won-p").textContent = `Level ${L} in ${hist.length} moves.`; setTimeout(() => $("won").showModal(), 300); }
+}
+$("undo").onclick = () => { if (hist.length) { ts = hist.pop(); sel = -1; draw(); } };
+$("restart").onclick = load;
+$("next").onclick = () => { $("won").close(); L++; load(); };
+load();
+</script>
+</body></html>

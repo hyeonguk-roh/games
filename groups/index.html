@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Groups – a daily word puzzle</title>
+<meta name="description" content="Sort 16 words into four groups of four. Watch out for words that seem to fit twice. A new puzzle every day, free.">
+<link rel="stylesheet" href="../kit/kit.css">
+<style>
+:root{--a:#1a1d2e}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:.45rem}
+.w{font:500 clamp(.7rem,3.3vw,.95rem) Rubik,sans-serif;background:#e3e6f0;color:var(--ink);border:0;border-radius:10px;min-height:4.2rem;padding:.2rem;cursor:pointer;word-break:break-word;text-transform:uppercase}
+.w.sel{background:#5d6380;color:#fff}
+.w.shake{animation:shake .35s}
+@keyframes shake{25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
+.solved{grid-column:1/-1;border-radius:10px;padding:.7rem;text-align:center;min-height:4.2rem;animation:in .3s}
+.solved b{display:block;text-transform:uppercase;font-size:.9rem}
+.solved span{font-size:.85rem;text-transform:uppercase}
+@keyframes in{from{transform:scale(.95);opacity:.5}}
+.mist{display:flex;gap:.4rem;align-items:center;justify-content:center;margin:1rem 0 .25rem;color:var(--dim);font-size:.9rem}
+.mist i{width:.8rem;height:.8rem;border-radius:50%;background:#5d6380}
+.mist i.used{background:var(--line)}
+</style></head><body>
+<div class="wrap">
+<div class="top"><h1>Groups</h1><a href="../">All games</a></div>
+<p class="help" style="margin-top:0">Find four groups of four. Puzzle <b id="num"></b>. Streak <b id="streak">0</b>.</p>
+<div class="grid" id="grid"></div>
+<div class="mist" id="mist"></div>
+<div class="row"><button class="btn ghost" id="shuffle">Shuffle</button><button class="btn ghost" id="clear">Deselect</button><button class="btn" id="go" disabled>Submit</button></div>
+<div class="row"><button class="btn" id="share" hidden>Share result</button></div>
+<p class="help" id="next"></p>
+</div>
+<script src="../kit/kit.js"></script><script src="puzzles.js"></script>
+<script>
+const $ = id => document.getElementById(id), day = K.day(), P = PUZZLES[((day - 1) % PUZZLES.length + PUZZLES.length) % PUZZLES.length], KEY = "groups-" + day;
+const COL = ["#ffd43b", "#8ce99a", "#74c0fc", "#d0bfff"], EMO = ["🟨", "🟩", "🟦", "🟪"];
+const groupOf = w => P.findIndex(g => g.includes(w));
+let st = K.get(KEY, null);
+if (!st) st = {order: K.shuffle(P.flatMap(g => g.slice(1)), K.rng(day * 7 + 1)), solved: [], guesses: [], mistakes: 0, over: false};
+let sel = [];
+$("num").textContent = "#" + day;
+function draw() {
+  const left = st.order.filter(w => !st.solved.includes(groupOf(w)));
+  const solvedEls = st.solved.map(g => { const d = document.createElement("div"); d.className = "solved"; d.style.background = COL[g]; d.innerHTML = `<b>${P[g][0]}</b><span>${P[g].slice(1).join(", ")}</span>`; return d; });
+  const tiles = left.map(w => { const b = document.createElement("button"); b.className = "w"; b.textContent = w; b.classList.toggle("sel", sel.includes(w)); b.setAttribute("aria-pressed", sel.includes(w)); b.disabled = st.over; b.onclick = () => pick(w); return b; });
+  $("grid").replaceChildren(...solvedEls, ...tiles);
+  $("mist").innerHTML = "Mistakes left " + [0, 1, 2, 3].map(i => `<i class="${i < st.mistakes ? "used" : ""}"></i>`).join("");
+  $("go").disabled = sel.length !== 4 || st.over; $("share").hidden = !st.over;
+  ["shuffle", "clear"].forEach(id => $(id).disabled = st.over);
+  const sk = K.get("groups-streak", {last: 0, n: 0}); $("streak").textContent = sk.last >= day - 1 ? sk.n : 0;
+}
+function pick(w) { sel = sel.includes(w) ? sel.filter(x => x !== w) : sel.length < 4 ? [...sel, w] : sel; draw(); }
+function submit() {
+  const gs = sel.map(groupOf), key = sel.slice().sort().join();
+  if (st.guesses.some(g => g.slice().sort().join() === key)) return K.toast("Already guessed");
+  st.guesses.push(sel.slice());
+  if (gs.every(g => g === gs[0])) { st.solved.push(gs[0]); sel = []; }
+  else {
+    st.mistakes++;
+    const most = Math.max(...[0, 1, 2, 3].map(g => gs.filter(x => x === g).length));
+    K.toast(most === 3 ? "One away…" : "Not a group");
+    document.querySelectorAll(".w.sel").forEach(b => b.classList.add("shake"));
+  }
+  if (st.solved.length === 4 || st.mistakes >= 4) finish();
+  K.set(KEY, st); setTimeout(draw, st.mistakes && !gs.every(g => g === gs[0]) ? 350 : 0);
+}
+function finish() {
+  st.over = true; const won = st.solved.length === 4;
+  if (!won) for (let g = 0; g < 4; g++) if (!st.solved.includes(g)) st.solved.push(g);
+  const sk = K.get("groups-streak", {last: 0, n: 0});
+  if (sk.last !== day) K.set("groups-streak", won ? {last: day, n: sk.last === day - 1 ? sk.n + 1 : 1} : {last: 0, n: 0});
+  K.toast(won ? ["Perfect!", "Great!", "Nice!", "Phew!"][st.mistakes] : "Next time!");
+}
+$("go").onclick = submit;
+$("shuffle").onclick = () => { K.shuffle(st.order); K.set(KEY, st); draw(); };
+$("clear").onclick = () => { sel = []; draw(); };
+$("share").onclick = () => K.share(`Groups #${day}\n` + st.guesses.map(g => g.map(w => EMO[groupOf(w)]).join("")).join("\n") + `\n${location.href}`);
+const tick = () => { const d = new Date(), m = new Date(d); m.setHours(24, 0, 0, 0); $("next").textContent = `Next puzzle in ${Math.floor((m - d) / 36e5)}h ${Math.floor((m - d) / 6e4) % 60}m.`; };
+tick(); setInterval(tick, 3e4); draw();
+</script>
+</body></html>

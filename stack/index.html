@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Stack – a one-tap tower game</title>
+<meta name="description" content="Tap to drop each block. Whatever hangs over gets sliced off. How high can you stack? Free, one tap.">
+<link rel="stylesheet" href="../kit/kit.css">
+<style>
+:root{--a:#1c7ed6}
+.stage{position:relative;border-radius:16px;overflow:hidden;touch-action:manipulation;user-select:none;cursor:pointer}
+canvas{display:block;width:100%;height:auto}
+.big{position:absolute;top:1rem;left:0;right:0;text-align:center;font:700 3.5rem Rubik,sans-serif;color:#fff;text-shadow:0 2px 0 rgb(0 0 0/.15);pointer-events:none}
+.msg{position:absolute;inset:auto 0 1.25rem;text-align:center;color:#fff;font-weight:500;pointer-events:none}
+.perfect{position:absolute;left:50%;top:30%;transform:translateX(-50%);color:#fff;font:700 1.4rem Rubik,sans-serif;animation:up .7s forwards;pointer-events:none}
+@keyframes up{to{opacity:0;top:22%}}
+</style></head><body>
+<div class="wrap">
+<div class="top"><h1>Stack</h1><a href="../">All games</a></div>
+<div class="stats"><div class="stat"><small>Best</small><b id="best">0</b></div><div class="stat"><small>Perfect streak</small><b id="streak">0</b></div></div>
+<div class="stage" id="stage" role="button" tabindex="0" aria-label="Tap or press space to drop the block"><canvas id="cv" width="800" height="1100"></canvas><div class="big" id="score">0</div><div class="msg" id="msg">Tap to start</div></div>
+<p class="help">Tap, click or press Space to drop the sliding block. Land it exactly for a perfect: three perfects in a row grow the block back.</p>
+</div>
+<script src="../kit/kit.js"></script><script src="logic.js"></script>
+<script>
+const $ = id => document.getElementById(id), cv = $("cv"), ctx = cv.getContext("2d"), W = 800, H = 1100, BH = 50;
+let stack, cur, falling, cam, state = "ready", streak, hue0;
+function reset() { hue0 = Math.random() * 360; stack = [{x: 200, w: 400}]; falling = []; cam = 0; streak = 0; spawn(); $("score").textContent = 0; }
+function spawn() { const t = stack[stack.length - 1], fromLeft = stack.length % 2; cur = {x: fromLeft ? -t.w * 0.4 : W - t.w * 0.6, w: t.w, dir: fromLeft ? 1 : -1, speed: Math.min(9, 4 + stack.length * 0.12)}; }
+const color = (i, l = 62) => `hsl(${(hue0 + i * 7) % 360} 70% ${l}%)`;
+function drop() {
+  if (state === "ready") { state = "play"; $("msg").textContent = ""; return; }
+  if (state === "over") { reset(); state = "play"; $("msg").textContent = ""; return; }
+  const t = stack[stack.length - 1], r = cut(t.x, t.w, cur.x, cur.w);
+  if (!r) { falling.push({x: cur.x, w: cur.w, y: stack.length, vy: 0, i: stack.length}); return over(); }
+  if (r.perfect) {
+    streak++;
+    if (streak >= 3) r.w = Math.min(400, r.w + 20), r.x = Math.max(0, r.x - 10);
+    const p = document.createElement("div"); p.className = "perfect"; p.textContent = streak > 1 ? `Perfect ×${streak}` : "Perfect"; p.onanimationend = () => p.remove(); $("stage").append(p); navigator.vibrate?.(15);
+  } else streak = 0;
+  if (r.off) falling.push({...r.off, y: stack.length, vy: 0, i: stack.length});
+  stack.push({x: r.x, w: r.w}); $("score").textContent = stack.length - 1; $("streak").textContent = streak; spawn();
+}
+function over() {
+  state = "over"; const s = stack.length - 1, nb = K.best("stack-best", s);
+  $("best").textContent = K.get("stack-best", 0); $("msg").textContent = (nb && s ? "New best! " : "") + "Tap to play again";
+}
+let lastT = performance.now();
+function frame(now = performance.now()) {
+  const k = Math.min(3, (now - lastT) / (1000 / 60)); lastT = now;   // same speed on 60 Hz and 120 Hz screens
+  if (state === "play") { cur.x += cur.dir * cur.speed * k; if (cur.x > W - cur.w + 200 || cur.x < -200) cur.dir *= -1; }
+  const target = Math.max(0, stack.length - 12) * BH; cam += (target - cam) * Math.min(1, 0.1 * k);
+  const g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, color(stack.length + 10, 82)); g.addColorStop(1, color(stack.length, 70));
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  const y = i => H - 120 - i * BH + cam;
+  stack.forEach((b, i) => { if (y(i) < H + BH) { ctx.fillStyle = color(i); ctx.fillRect(b.x, y(i), b.w, BH); ctx.fillStyle = "rgb(0 0 0/.12)"; ctx.fillRect(b.x, y(i) + BH - 8, b.w, 8); } });
+  for (const f of falling) { f.vy += 0.6 * k; f.y -= f.vy * k / BH; ctx.fillStyle = color(f.i); ctx.fillRect(f.x, y(f.y), f.w, BH); }
+  falling = falling.filter(f => y(f.y) < H + 100);
+  if (state !== "over") { ctx.fillStyle = color(stack.length); ctx.fillRect(cur.x, y(stack.length), cur.w, BH); ctx.fillStyle = "rgb(0 0 0/.12)"; ctx.fillRect(cur.x, y(stack.length) + BH - 8, cur.w, 8); }
+  requestAnimationFrame(frame);
+}
+$("stage").addEventListener("pointerdown", e => { e.preventDefault(); drop(); });
+addEventListener("keydown", e => { if (e.code === "Space" || e.key === "Enter") { e.preventDefault(); drop(); } });
+$("best").textContent = K.get("stack-best", 0); reset(); frame();
+</script>
+</body></html>

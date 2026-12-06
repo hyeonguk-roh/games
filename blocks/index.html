@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Blocks – drag pieces, clear lines</title>
+<meta name="description" content="Drag blocks onto an 8×8 board and clear rows and columns. Chain clears for combos. Free, no sign-up.">
+<link rel="stylesheet" href="../kit/kit.css">
+<style>
+:root{--a:#5f3dc4;--bg:#eceaf7}
+.board{display:grid;grid-template-columns:repeat(8,1fr);gap:3px;background:#d3cfe8;padding:6px;border-radius:14px;aspect-ratio:1;touch-action:none;user-select:none}
+.cell{border-radius:5px;background:#f6f5fc}
+.cell.on{box-shadow:inset 0 -3px 0 rgb(0 0 0/.18)}
+.cell.ok{background:#b9aef0}
+.cell.line{filter:brightness(1.25)}
+.cell.boom{animation:boom .3s}
+@keyframes boom{0%{transform:scale(1.15);background:#fff}}
+.tray{display:grid;grid-template-columns:repeat(3,1fr);gap:.5rem;margin-top:1rem;min-height:7rem}
+.slot{display:grid;place-items:center;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:.5rem;cursor:grab;touch-action:none;min-height:7rem}
+.slot.sel{border:2px solid var(--a)}
+.slot.dead .piece{opacity:.3}
+.piece{display:grid;gap:2px}
+.piece i{width:16px;height:16px;border-radius:4px;box-shadow:inset 0 -2px 0 rgb(0 0 0/.18)}
+.ghost{position:fixed;pointer-events:none;z-index:5;display:grid;gap:3px;opacity:.9}
+.ghost i{border-radius:5px;box-shadow:inset 0 -3px 0 rgb(0 0 0/.18)}
+.combo{position:fixed;left:50%;top:40%;transform:translate(-50%,-50%);font:700 2rem Rubik,sans-serif;color:var(--a);text-shadow:0 2px 0 #fff;pointer-events:none;animation:up .9s forwards;z-index:6}
+@keyframes up{to{opacity:0;transform:translate(-50%,-120%)}}
+</style></head><body>
+<div class="wrap">
+<div class="top"><h1>Blocks</h1><a href="../">All games</a></div>
+<div class="stats"><div class="stat"><small>Score</small><b id="score">0</b></div><div class="stat"><small>Best</small><b id="best">0</b></div><div class="stat"><small>Combo</small><b id="combo">–</b></div></div>
+<div class="board" id="board"></div>
+<div class="tray" id="tray"></div>
+<p class="help">Drag a piece onto the board, or tap a piece and then a square. Fill a row or column to clear it. Clear on consecutive turns for a combo.</p>
+</div>
+<dialog id="over"><h2>No room left</h2><p id="over-p"></p><div class="row"><button class="btn ghost" id="share">Share</button><button class="btn" id="again">Play again</button></div></dialog>
+<script src="../kit/kit.js"></script><script src="logic.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const COL = ["", "#ff6b6b", "#fcc419", "#51cf66", "#339af0", "#845ef7", "#ff922b", "#22b8cf", "#f06595"];
+let g = K.get("blocks-game", null), sel = -1, drag = null;
+const cells = [...Array(64)].map((_, i) => { const c = document.createElement("div"); c.className = "cell"; c.dataset.i = i; $("board").append(c); return c; });
+const save = () => K.set("blocks-game", g);
+function fresh() { g = {b: Array(64).fill(0), score: 0, combo: 0, hand: []}; dealHand(); save(); draw(); }
+function dealHand() { g.hand = deal(g.b).map(sh => ({sh, color: 1 + Math.floor(Math.random() * 8)})); }
+function pieceEl(p, size, gap) {
+  const el = document.createElement("div"); el.className = "piece"; const h = Math.max(...p.sh.map(x => x[0])) + 1, w = Math.max(...p.sh.map(x => x[1])) + 1;
+  el.style.gridTemplateColumns = `repeat(${w},${size}px)`; el.style.gridTemplateRows = `repeat(${h},${size}px)`; el.style.gap = gap + "px";
+  for (const [r, c] of p.sh) { const i = document.createElement("i"); i.style.gridRow = r + 1; i.style.gridColumn = c + 1; i.style.background = COL[p.color]; i.style.width = i.style.height = size + "px"; el.append(i); }
+  return el;
+}
+function draw(preview) {
+  const pv = new Set(preview?.cells || []), ln = new Set(preview?.line || []);
+  g.b.forEach((v, i) => { const c = cells[i]; c.style.background = v ? COL[v] : ""; c.classList.toggle("on", !!v); c.classList.toggle("ok", pv.has(i) && !v); c.classList.toggle("line", ln.has(i)); });
+  if (preview) for (const i of pv) cells[i].style.background = COL[preview.color];
+  $("score").textContent = g.score; $("best").textContent = Math.max(K.get("blocks-best", 0), g.score); $("combo").textContent = g.combo > 1 ? "×" + g.combo : "–";
+  if (preview) return;
+  $("tray").replaceChildren(...[0, 1, 2].map(k => {
+    const s = document.createElement("div"); s.className = "slot"; const p = g.hand[k];
+    if (p) { s.append(pieceEl(p, 16, 2)); s.classList.toggle("dead", !fitsAnywhere(g.b, p.sh)); s.classList.toggle("sel", sel === k); s.tabIndex = 0; s.setAttribute("role", "button"); s.setAttribute("aria-label", `Piece of ${p.sh.length} blocks`); s.onpointerdown = e => startDrag(e, k); s.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { sel = sel === k ? -1 : k; draw(); } }; }
+    return s;
+  }));
+}
+function tryPlace(k, r, c) {
+  const p = g.hand[k]; if (!p || !fits(g.b, p.sh, r, c)) return false;
+  const res = place(g.b, p.sh, r, c, p.color, g.combo);
+  g.b = res.board; g.score += res.points; g.combo = res.combo; g.hand[k] = null; sel = -1;
+  if (g.hand.every(x => !x)) dealHand();
+  K.best("blocks-best", g.score); save(); draw();
+  res.cleared.forEach(i => { cells[i].classList.remove("boom"); void cells[i].offsetWidth; cells[i].classList.add("boom"); });
+  if (res.lines) { const t = document.createElement("div"); t.className = "combo"; t.textContent = res.lines > 1 || res.combo > 1 ? `${res.lines > 1 ? res.lines + " lines" : "Clear"}${res.combo > 1 ? ", combo ×" + res.combo : ""}` : "Clear!"; t.onanimationend = () => t.remove(); document.body.append(t); navigator.vibrate?.(20); }
+  if (!g.hand.some(p => p && fitsAnywhere(g.b, p.sh))) { $("over-p").textContent = `Score ${g.score}.` + (K.get("blocks-best", 0) <= g.score ? " A new best!" : ""); setTimeout(() => $("over").showModal(), 400); }
+  return true;
+}
+// Drag: the ghost floats above the finger on touch so you can see where it lands.
+function cellAt(x, y) { const r = $("board").getBoundingClientRect(), cs = (r.width - 12) / 8; return [Math.round((y - r.top - 6) / cs), Math.round((x - r.left - 6) / cs)]; }
+function startDrag(e, k) {
+  const p = g.hand[k]; if (!p) return; e.preventDefault();
+  const r = $("board").getBoundingClientRect(), cs = (r.width - 12) / 8 - 3, lift = e.pointerType === "touch" ? 70 : 0;
+  const ghost = pieceEl(p, cs, 3); ghost.className = "ghost"; document.body.append(ghost);
+  const h = Math.max(...p.sh.map(x => x[0])) + 1, w = Math.max(...p.sh.map(x => x[1])) + 1;
+  drag = {k, ghost, ox: w * (cs + 3) / 2, oy: h * (cs + 3) / 2 + lift, sx: e.clientX, sy: e.clientY, moved: false, at: null};
+  moveDrag(e);
+}
+function moveDrag(e) {
+  if (!drag) return; const p = g.hand[drag.k];
+  if (Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) > 6) drag.moved = true;
+  const x = e.clientX - drag.ox, y = e.clientY - drag.oy; drag.ghost.style.left = x + "px"; drag.ghost.style.top = y + "px";
+  const [r, c] = cellAt(x, y); drag.at = fits(g.b, p.sh, r, c) ? [r, c] : null;
+  if (!drag.at) return draw({cells: []});
+  const n = g.b.slice(); p.sh.forEach(([dr, dc]) => n[(r + dr) * 8 + c + dc] = p.color);
+  const {rows, cols} = lines(n), line = [];
+  rows.forEach(y => { for (let x = 0; x < 8; x++) line.push(y * 8 + x); }); cols.forEach(x => { for (let y = 0; y < 8; y++) line.push(y * 8 + x); });
+  draw({cells: p.sh.map(([dr, dc]) => (r + dr) * 8 + c + dc), line, color: p.color});
+}
+addEventListener("pointermove", moveDrag);
+addEventListener("pointerup", () => {
+  if (!drag) return; const d = drag; drag = null; d.ghost.remove();
+  if (!d.moved) { sel = sel === d.k ? -1 : d.k; return draw(); }
+  if (!(d.at && tryPlace(d.k, ...d.at))) draw();
+});
+$("board").onclick = e => { const i = e.target.dataset.i; if (sel < 0 || i === undefined) return; const r = Math.floor(i / 8), c = i % 8; if (!tryPlace(sel, r, c)) K.toast("Doesn't fit there"); };
+$("again").onclick = () => { $("over").close(); fresh(); };
+$("share").onclick = () => K.share(`I scored ${g.score} in Blocks. ${location.href}`);
+g ? draw() : fresh();
+if (!g.hand.some(p => p && fitsAnywhere(g.b, p.sh))) { $("over-p").textContent = `Score ${g.score}.`; $("over").showModal(); }
+</script>
+</body></html>

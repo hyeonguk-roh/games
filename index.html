@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Free browser games – no download, no sign-up</title>
-<meta name="description" content="Five free browser games: a daily numbers puzzle, an idle ant colony, a falling sand toy, a blob-eating .io game and a pass-the-phone party game.">
+<meta name="description" content="15 free browser games: daily puzzles (Queens, Zip, Groups, Tally), block and merge puzzles, minesweeper, a typing test, a survivors-style arena, an idle colony and more.">
 <style>
 @import url("https://cdn.jsdelivr.net/npm/@fontsource/bricolage-grotesque@5.3.0/400.css");
 @import url("https://cdn.jsdelivr.net/npm/@fontsource/bricolage-grotesque@5.3.0/800.css");
@@ -21,13 +21,42 @@ h1{font-size:clamp(2.2rem,6vw,3.4rem);line-height:1;letter-spacing:-.03em;margin
 .games .grains{background:#1c1530;color:#e7c468}.grains span,.grains small{color:#efeaff}
 .games .gulp{background:#13233a;color:#7bd88f}.gulp span,.gulp small{color:#eaf2ff}
 .games .odd{background:#ffcf3f;color:#2b1950}
+.games .queens{background:#c2255c;color:#fff}
+.games .zip{background:#e8590c;color:#fff}
+.games .groups{background:#ffd43b;color:#1a1d2e}
+.games .blocks{background:#5f3dc4;color:#fff}
+.games .stack{background:#1c7ed6;color:#fff}
+.games .merge{background:#f08c00;color:#fff}
+.games .sort{background:#0c8599;color:#fff}
+.games .mines{background:#495057;color:#fff}
+.games .typing{background:#2f9e44;color:#fff}
+.games .horde{background:#1b1830;color:#b197fc}.horde span,.horde small{color:#eee}
+h2{font-size:1.15rem;margin:2.25rem 0 .75rem}
 footer{margin-top:3rem;color:#555b75;font-size:.9rem}
 @media (prefers-reduced-motion:reduce){.games a:hover{transform:none}}
+@media (max-width:40rem){.games{grid-template-columns:1fr 1fr;gap:.6rem}.games a{min-height:8.5rem;padding:.9rem}.games b{font-size:1.25rem}.games span{font-size:.85rem;line-height:1.3}.games small{display:none}}
 </style></head><body>
 <h1>Little games</h1>
-<p class="lead">Free games that run in your browser. No downloads, no accounts.</p>
+<p class="lead">15 free games that run in your browser. No downloads, no accounts.</p>
+<h2>Daily puzzles</h2>
 <ul class="games">
-  <li><a class="tally" href="tally/"><b>Tally</b><span>A daily numbers puzzle. Hit the target with + − × ÷.</span><small>3 new puzzles every day</small></a></li>
+  <li><a class="queens" href="queens/"><b>Queens</b><span>One queen per row, column and colour. No touching.</span><small>New puzzle every day</small></a></li>
+  <li><a class="zip" href="zip/"><b>Zip</b><span>Draw one line through every square, numbers in order.</span><small>New puzzle every day</small></a></li>
+  <li><a class="groups" href="groups/"><b>Groups</b><span>Sort 16 words into four groups of four.</span><small>New puzzle every day</small></a></li>
+  <li><a class="tally" href="tally/"><b>Tally</b><span>Hit the target number with + − × ÷.</span><small>3 new puzzles every day</small></a></li>
+</ul>
+<h2>Quick games</h2>
+<ul class="games">
+  <li><a class="blocks" href="blocks/"><b>Blocks</b><span>Drop pieces on an 8×8 board and clear lines for combos.</span><small>Endless puzzle</small></a></li>
+  <li><a class="stack" href="stack/"><b>Stack</b><span>Tap to drop each block. Overhangs get sliced off.</span><small>One-tap</small></a></li>
+  <li><a class="merge" href="merge/"><b>Merge</b><span>Slide and combine numbers to reach 2048.</span><small>Classic</small></a></li>
+  <li><a class="sort" href="sort/"><b>Sort</b><span>Sort the balls so each tube holds one colour.</span><small>Levels</small></a></li>
+  <li><a class="mines" href="mines/"><b>Mines</b><span>Clear the field without hitting a mine.</span><small>Classic, three sizes</small></a></li>
+  <li><a class="typing" href="typing/"><b>Typing</b><span>How many words per minute can you type?</span><small>15, 30 or 60 seconds</small></a></li>
+</ul>
+<h2>Bigger games</h2>
+<ul class="games">
+  <li><a class="horde" href="horde/"><b>Horde</b><span>Your weapons fire on their own. Dodge, level up, survive.</span><small>Survivors-style arena</small></a></li>
   <li><a class="gulp" href="gulp/"><b>Gulp</b><span>Eat smaller blobs, dodge bigger ones. Invite friends with a link.</span><small>.io-style arena</small></a></li>
   <li><a class="anthill" href="anthill/"><b>Anthill</b><span>Grow one ant into a supercolony. Keeps going while you're away.</span><small>Idle game</small></a></li>
   <li><a class="grains" href="grains/"><b>Grains</b><span>Pour sand, water and lava. Grow plants, start fires.</span><small>Sandbox toy</small></a></li>
