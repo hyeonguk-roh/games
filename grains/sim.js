@@ -38,8 +38,13 @@ function World(W, H) {
     } else if (e === E.FIRE) {
       const i = y * W + x;
       if (life[i]-- <= 1) { set(x, y, E.EMPTY); return; }
-      near(x, y, (nx, ny, t) => { if ((t === E.PLANT && Math.random() < 0.08) || (t === E.OIL && Math.random() < 0.3)) set(nx, ny, E.FIRE, 30 + Math.random() * 30); });
-      if (Math.random() < 0.5) move(x, y, [[0, -1], [dir, -1], [-dir, -1]], t => t === E.EMPTY);
+      let fuel = false; // fire clings to what it is burning instead of floating off
+      near(x, y, (nx, ny, t) => {
+        if (t !== E.PLANT && t !== E.OIL) return;
+        fuel = true;
+        if (Math.random() < (t === E.PLANT ? 0.08 : 0.3)) set(nx, ny, E.FIRE, 30 + Math.random() * 30);
+      });
+      if (!fuel && Math.random() < 0.5) move(x, y, [[0, -1], [dir, -1], [-dir, -1]], t => t === E.EMPTY);
     } else if (e === E.STEAM) {
       const i = y * W + x;
       if (life[i]-- <= 1) { set(x, y, Math.random() < 0.5 ? E.WATER : E.EMPTY); return; }
