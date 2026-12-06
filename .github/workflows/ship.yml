@@ -1,0 +1,20 @@
+# The daily improver pushes to claude/improve; this runs the tests and, if they pass, moves main (the live site) to it.
+name: ship
+on:
+  push:
+    branches: [claude/improve]
+permissions:
+  contents: write
+  pages: write
+jobs:
+  ship:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: for t in $(find . -name test.js -not -path './node_modules/*'); do echo "== $t"; (cd "$(dirname "$t")" && node test.js) || exit 1; done
+      - run: git push origin HEAD:main
+      - run: gh api -X POST repos/${{ github.repository }}/pages/builds || true
+        env: { GH_TOKEN: "${{ github.token }}" }
