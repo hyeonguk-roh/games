@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tip – a balancing numbers game</title>
+<meta name="description" content="Stack weights on a beam without tipping it. Make a stack of exactly 10 to clear it. Free, quick, works on phones.">
+<link rel="stylesheet" href="../kit/kit.css">
+<style>
+:root{--a:#d9480f}
+.hand{display:flex;align-items:center;justify-content:center;gap:1.25rem;margin:.25rem 0 1rem}
+.hand .now{display:grid;place-items:center;width:4.2rem;height:4.2rem;border-radius:14px;background:var(--a);color:#fff;font:700 2rem Rubik,sans-serif}
+.hand .nx{display:grid;place-items:center;width:2.6rem;height:2.6rem;border-radius:10px;background:var(--card);border:1px solid var(--line);font:700 1.2rem Rubik,sans-serif;color:var(--dim)}
+.hand small{color:var(--dim)}
+.scene{position:relative;padding-bottom:2.2rem}
+.beam{display:grid;grid-template-columns:repeat(4,1fr) .6rem repeat(4,1fr);align-items:end;gap:4px;transition:transform .25s ease;transform-origin:50% 100%;border-bottom:8px solid var(--ink);border-radius:2px;min-height:12rem}
+.slot{display:flex;flex-direction:column-reverse;align-items:stretch;gap:2px;min-height:12rem;padding:0;border:0;background:none;cursor:pointer;border-radius:8px 8px 0 0;touch-action:manipulation}
+.slot:hover,.slot:focus-visible{background:rgb(0 0 0/.05)}
+.slot:disabled{cursor:not-allowed}
+.blk{display:grid;place-items:center;border-radius:5px;background:#ffa94d;color:#5c2400;font:700 .9rem Rubik,sans-serif}
+.blk.w5{background:#e8590c;color:#fff}.blk.w4{background:#f76707;color:#fff}.blk.w3{background:#fd7e14}.blk.w2{background:#ff922b}
+.slot .sum{font-size:.75rem;color:var(--dim);text-align:center;margin-top:.1rem}
+.fulcrum{position:absolute;left:50%;bottom:.2rem;transform:translateX(-50%);width:0;height:0;border-left:1.1rem solid transparent;border-right:1.1rem solid transparent;border-bottom:1.8rem solid var(--ink)}
+.labels{display:grid;grid-template-columns:repeat(4,1fr) .6rem repeat(4,1fr);gap:4px;text-align:center;font-size:.8rem;color:var(--dim);margin-top:.2rem}
+.prev{display:grid;grid-template-columns:repeat(4,1fr) .6rem repeat(4,1fr);gap:4px;text-align:center;font:600 .85rem Rubik,sans-serif;margin-top:.25rem}
+.prev .bad{color:var(--bad)}.prev .clr{color:var(--good)}.prev .full{color:var(--line)}
+.meter{position:relative;height:.7rem;background:var(--card);border:1px solid var(--line);border-radius:99px;margin:.9rem 0 .2rem;overflow:hidden}
+.meter i{position:absolute;top:0;bottom:0;left:50%;background:var(--a);transition:all .25s}
+.meter::after{content:"";position:absolute;left:50%;top:-2px;bottom:-2px;width:2px;background:var(--ink)}
+.pop{position:absolute;left:50%;top:30%;transform:translateX(-50%);font:700 1.6rem Rubik,sans-serif;color:var(--good);pointer-events:none;animation:up .8s forwards}
+@keyframes up{to{transform:translate(-50%,-2.5rem);opacity:0}}
+</style></head><body>
+<div class="wrap">
+<div class="top"><h1>Tip</h1><a href="../">All games</a></div>
+<div class="stats"><div class="stat"><small>Score</small><b id="score">0</b></div><div class="stat"><small>Tilt</small><b id="tilt">0 / 12</b></div><div class="stat"><small>Best</small><b id="best">0</b></div></div>
+<div class="hand"><div><small>Place</small><div class="now" id="now"></div></div><div><small>Next</small><div class="nx" id="next"></div></div></div>
+<div class="scene"><div class="beam" id="beam"></div><div class="fulcrum"></div></div>
+<div class="labels"><span>4</span><span>3</span><span>2</span><span>1</span><span></span><span>1</span><span>2</span><span>3</span><span>4</span></div>
+<div class="prev" id="prev" aria-hidden="true"></div>
+<div class="meter" aria-hidden="true"><i id="bar"></i></div>
+<p class="help">Tap a spot to put the weight there. Weight × distance from the middle tilts the beam; past the limit it tips. A stack that adds up to exactly 10 clears, worth 10 points per weight in it. Every 8 clears the limit gets 1 tighter. The numbers under the beam show the tilt you'd get.</p>
+<div class="row"><button class="btn ghost" id="new">New game</button></div>
+</div>
+<dialog id="end"><h2 id="end-h"></h2><p id="end-p"></p><div class="row"><button class="btn ghost" id="share">Share</button><button class="btn" id="again">Play again</button></div></dialog>
+<script src="../kit/kit.js"></script><script src="logic.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+let G, slots;
+function reset() {
+  G = newGame();
+  slots = SLOTS.map((x, i) => { const b = document.createElement("button"); b.className = "slot"; b.dataset.i = i; b.setAttribute("aria-label", (x < 0 ? "left " : "right ") + Math.abs(x)); return b; });
+  const gap = document.createElement("span"); $("beam").replaceChildren(...slots.slice(0, 4), gap, ...slots.slice(4));
+  draw();
+}
+function draw() {
+  const lim = limit(G.clears), t = tilt(G.stacks);
+  slots.forEach((b, i) => {
+    const s = G.stacks[i], total = s.reduce((a, c) => a + c, 0);
+    b.replaceChildren(...s.map(w => { const d = document.createElement("div"); d.className = "blk w" + w; d.style.height = (w * 1.05) + "rem"; d.textContent = w; return d; }));
+    if (total) { const m = document.createElement("div"); m.className = "sum"; m.textContent = total + "/10"; b.append(m); }
+    b.disabled = !!G.over || !preview(G, i).fits;
+  });
+  const cells = SLOTS.map((_, i) => { const p = preview(G, i), e = document.createElement("span");
+    if (!p.fits) { e.className = "full"; e.textContent = "full"; }
+    else { e.className = p.clear ? "clr" : p.safe ? "" : "bad"; e.textContent = p.clear ? "clear" : (p.tilt > 0 ? "+" : "") + p.tilt; }
+    return e; });
+  $("prev").replaceChildren(...cells.slice(0, 4), document.createElement("span"), ...cells.slice(4));
+  $("beam").style.transform = `rotate(${Math.max(-1.4, Math.min(1.4, t / lim)) * 6}deg)`;
+  const f = Math.min(1, Math.abs(t) / lim) * 50; $("bar").style.left = (t < 0 ? 50 - f : 50) + "%"; $("bar").style.width = f + "%";
+  $("bar").style.background = Math.abs(t) > lim * .75 ? "var(--bad)" : "var(--a)";
+  $("score").textContent = G.score; $("tilt").textContent = Math.abs(t) + " / " + lim; $("best").textContent = K.get("tip-best", 0);
+  $("now").textContent = G.over ? "–" : G.w; $("next").textContent = G.next;
+}
+function go(i) {
+  if (G.over) return;
+  const before = limit(G.clears), r = place(G, i); if (!r) return;
+  if (r.clear) { const p = document.createElement("div"); p.className = "pop"; p.textContent = "+" + (r.gained - 1); document.querySelector(".scene").append(p); setTimeout(() => p.remove(), 800); navigator.vibrate?.(20); }
+  if (limit(G.clears) < before) K.toast("Tighter! Limit is now " + limit(G.clears));
+  draw();
+  if (G.over) { const nb = K.best("tip-best", G.score); $("best").textContent = K.get("tip-best", 0);
+    if (G.over === "tipped") { $("beam").style.transform = `rotate(${tilt(G.stacks) < 0 ? -14 : 14}deg)`; navigator.vibrate?.([30, 40, 30]); }
+    $("end-h").textContent = G.over === "tipped" ? "It tipped!" : "No safe spot left";
+    $("end-p").textContent = `${G.score} points, ${G.clears} clears.` + (nb ? " A new best!" : "");
+    setTimeout(() => $("end").showModal(), 700); }
+}
+$("beam").onclick = e => { const b = e.target.closest(".slot"); if (b) go(+b.dataset.i); };
+addEventListener("keydown", e => { const n = +e.key; if (n >= 1 && n <= 8) go(n - 1); });
+$("new").onclick = reset; $("again").onclick = () => { $("end").close(); reset(); };
+$("share").onclick = () => K.share(`Tip: ${G.score} points, ${G.clears} clears without tipping the beam. ${location.href}`);
+reset();
+</script>
+</body></html>

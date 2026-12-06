@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Drop – a marble and switch puzzle</title>
+<meta name="description" content="Every switch a marble passes flips. Drop marbles so they land in the bins in the right order. Endless levels, free.">
+<link rel="stylesheet" href="../kit/kit.css">
+<style>
+:root{--a:#5f3dc4}
+.queue{display:flex;gap:.35rem;justify-content:center;flex-wrap:wrap;margin:.2rem 0 .8rem}
+.queue i{width:1.6rem;height:1.6rem;border-radius:50%;display:grid;place-items:center;font:700 .8rem Rubik,sans-serif;color:#fff;font-style:normal;opacity:.35}
+.queue i.now{opacity:1;outline:3px solid var(--ink);outline-offset:2px}
+.queue i.done{opacity:1;transform:scale(.7)}
+.board{position:relative;display:grid;gap:6px;user-select:none;-webkit-user-select:none;touch-action:manipulation}
+.dropb{height:2.6rem;border:0;border-radius:10px;background:var(--a);color:#fff;font:700 1.1rem Rubik,sans-serif;cursor:pointer;box-shadow:0 3px 0 rgb(0 0 0/.2)}
+.dropb:active{transform:translateY(2px);box-shadow:none}
+.dropb:disabled{opacity:.4}
+.sw{aspect-ratio:1.3;border-radius:10px;background:var(--card);box-shadow:inset 0 0 0 1px var(--line);display:grid;place-items:center;position:relative}
+.sw::after{content:"";width:60%;height:12%;border-radius:99px;background:var(--ink);transform:rotate(var(--r));transition:transform .15s}
+.sw.r{--r:30deg}.sw.l{--r:-30deg}
+.sw.hit{background:#e5dbff}
+.bin{height:3.2rem;border-radius:4px 4px 14px 14px;display:grid;place-items:end center;padding-bottom:.3rem;font:700 1rem Rubik,sans-serif;color:#fff}
+.bin b{font-size:.75rem;opacity:.85}
+.ball{position:absolute;width:1.3rem;height:1.3rem;border-radius:50%;background:#212529;box-shadow:inset -3px -3px 0 rgb(255 255 255/.25);transform:translate(-50%,-50%);transition:left .07s linear,top .07s linear;pointer-events:none}
+.stars{color:#fab005}
+</style></head><body>
+<div class="wrap">
+<div class="top"><h1>Drop</h1><a href="../">All games</a></div>
+<div class="stats"><div class="stat"><small>Level</small><b id="lvl">1</b></div><div class="stat"><small>Marbles</small><b id="left">0</b></div><div class="stat"><small>Misses</small><b id="miss">0</b></div></div>
+<div class="queue" id="queue" aria-label="Bins to fill, in order"></div>
+<div class="board" id="board"></div>
+<div class="row"><button class="btn ghost" id="undo">Undo</button><button class="btn ghost" id="restart">Restart</button></div>
+<p class="help">Tap a column to drop a marble. Each switch pushes it one column the way it leans (at the edge it falls straight), then flips. Fill the bins in the order shown at the top. A marble that lands in the wrong bin is taken back and counts as a miss. No misses = 3 stars.</p>
+</div>
+<dialog id="end"><h2 id="end-h"></h2><p id="end-p"></p><div class="row"><button class="btn ghost" id="retry">Replay</button><button class="btn" id="next">Next level</button></div></dialog>
+<script src="../kit/kit.js"></script><script src="logic.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const COL = ["#e03131", "#1c7ed6", "#2b8a3e", "#f08c00", "#ae3ec9", "#0c8599"], NAME = "ABCDEF";
+let n, L, hist, miss, busy = false, btns, sws, bins;
+function load(k) { n = k; K.set("drop-level", n); L = level(n); hist = [copy(L.sw)]; miss = 0; build(); draw(); }
+function build() {
+  const b = $("board"); b.style.gridTemplateColumns = `repeat(${L.cols},1fr)`;
+  btns = [...Array(L.cols)].map((_, c) => { const e = document.createElement("button"); e.className = "dropb"; e.textContent = "▼"; e.dataset.c = c; e.setAttribute("aria-label", "drop in column " + (c + 1)); return e; });
+  sws = L.sw.map(r => r.map(() => { const e = document.createElement("div"); e.className = "sw"; return e; }));
+  bins = [...Array(L.cols)].map((_, c) => { const e = document.createElement("div"); e.className = "bin"; e.style.background = COL[c]; e.innerHTML = `<span>${NAME[c]}</span>`; return e; });
+  b.replaceChildren(...btns, ...sws.flat(), ...bins);
+}
+function draw() {
+  const s = hist[hist.length - 1], k = hist.length - 1;
+  s.forEach((r, y) => r.forEach((v, x) => sws[y][x].className = "sw " + (v ? "r" : "l")));
+  $("queue").replaceChildren(...L.seq.map((c, i) => { const e = document.createElement("i"); e.style.background = COL[c]; e.textContent = NAME[c]; e.className = i < k ? "done" : i === k ? "now" : ""; return e; }));
+  $("lvl").textContent = n; $("left").textContent = L.seq.length - k; $("miss").textContent = miss; $("undo").disabled = k < 1 || busy;
+  btns.forEach(e => e.disabled = busy);
+}
+const center = el => { const r = el.getBoundingClientRect(), o = $("board").getBoundingClientRect(); return [r.left - o.left + r.width / 2, r.top - o.top + r.height / 2]; };
+async function play(c) {
+  if (busy || hist.length - 1 >= L.seq.length) return;
+  busy = true; const s = copy(hist[hist.length - 1]), path = drop(s, L.cols, c), want = L.seq[hist.length - 1];
+  const ball = document.createElement("div"); ball.className = "ball"; $("board").append(ball);
+  const at = el => { const [x, y] = center(el); ball.style.left = x + "px"; ball.style.top = y + "px"; };
+  at(btns[c]); draw();
+  for (let y = 0; y < L.rows; y++) { await new Promise(r => setTimeout(r, 75)); at(sws[y][path[y]]); sws[y][path[y]].classList.add("hit"); sws[y][path[y]].className = "sw hit " + (s[y][path[y]] ? "r" : "l"); }
+  await new Promise(r => setTimeout(r, 75)); at(bins[path[L.rows]]); await new Promise(r => setTimeout(r, 120));
+  const got = path[L.rows]; ball.remove(); busy = false;
+  if (got !== want) { miss++; K.toast(`Landed in ${NAME[got]}, needed ${NAME[want]}`); navigator.vibrate?.([20, 30, 20]); draw(); return; }
+  hist.push(s); draw();
+  if (hist.length - 1 === L.seq.length) {
+    const st = miss === 0 ? 3 : miss <= 2 ? 2 : 1, b = K.get("drop-stars", {}); if (st > (b[n] || 0)) { b[n] = st; K.set("drop-stars", b); }
+    $("end-h").innerHTML = `<span class="stars">${"★".repeat(st)}${"☆".repeat(3 - st)}</span>`;
+    $("end-p").textContent = miss ? `Level ${n} done with ${miss} miss${miss > 1 ? "es" : ""}.` : `Level ${n}, no misses.`;
+    setTimeout(() => $("end").showModal(), 250);
+  }
+}
+$("board").onclick = e => { const c = e.target.closest(".dropb"); if (c) play(+c.dataset.c); };
+addEventListener("keydown", e => { const k = +e.key; if (k >= 1 && k <= L.cols) play(k - 1); if (e.key === "z" || e.key === "Backspace") $("undo").click(); });
+$("undo").onclick = () => { if (!busy && hist.length > 1) { hist.pop(); draw(); } };
+$("restart").onclick = () => { if (!busy) { hist = [copy(L.sw)]; draw(); } };
+$("retry").onclick = () => { $("end").close(); load(n); };
+$("next").onclick = () => { $("end").close(); load(n + 1); };
+load(K.get("drop-level", 1));
+</script>
+</body></html>

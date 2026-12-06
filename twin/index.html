@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Twin – a mirrored moving puzzle</title>
+<meta name="description" content="One move, two tokens: one goes the way you press, the other mirrored. Use the walls to get both home. Endless levels, free.">
+<link rel="stylesheet" href="../kit/kit.css">
+<style>
+:root{--a:#1c7ed6;--o:#f76707}
+.board{display:grid;gap:4px;background:#dde1ee;padding:4px;border-radius:14px;touch-action:none;user-select:none;-webkit-user-select:none}
+.q{aspect-ratio:1;border-radius:8px;background:var(--card);position:relative}
+.q.w{background:#495057}
+.q.gb::before,.q.go::before{content:"";position:absolute;inset:18%;border-radius:50%;border:4px solid var(--a)}
+.q.go::before{border-color:var(--o)}
+.tok{position:absolute;width:var(--s);height:var(--s);border-radius:50%;transition:transform .12s ease;pointer-events:none;display:grid;place-items:center}
+.tok::after{content:"";width:70%;height:70%;border-radius:50%;background:var(--a);box-shadow:0 3px 0 rgb(0 0 0/.2)}
+.tok.o::after{background:var(--o)}
+.tok.home::after{box-shadow:0 0 0 4px #fff,0 0 0 7px currentColor}
+.tok.b{color:var(--a)}.tok.o{color:var(--o)}
+.bump{animation:bump .18s}
+@keyframes bump{50%{scale:.85}}
+.pad{display:grid;grid-template-columns:repeat(3,3.6rem);grid-template-rows:repeat(2,3.2rem);gap:.4rem;justify-content:center;margin:.9rem 0 .3rem}
+.pad .btn{padding:0;font-size:1.3rem}
+.pad [data-d=up]{grid-column:2}.pad [data-d=left]{grid-column:1;grid-row:2}.pad [data-d=down]{grid-column:2;grid-row:2}.pad [data-d=right]{grid-column:3;grid-row:2}
+.stars{color:#fab005}
+.key{display:inline-block;width:.8rem;height:.8rem;border-radius:50%;vertical-align:-.05rem}
+</style></head><body>
+<div class="wrap">
+<div class="top"><h1>Twin</h1><a href="../">All games</a></div>
+<div class="stats"><div class="stat"><small>Level</small><b id="lvl">1</b></div><div class="stat"><small>Moves</small><b id="moves">0</b></div><div class="stat"><small>Best possible</small><b id="par">0</b></div></div>
+<div class="board" id="board"></div>
+<div class="pad" id="pad"><button class="btn" data-d="up" aria-label="up">↑</button><button class="btn" data-d="left" aria-label="left">←</button><button class="btn" data-d="down" aria-label="down">↓</button><button class="btn" data-d="right" aria-label="right">→</button></div>
+<div class="row"><button class="btn ghost" id="undo">Undo</button><button class="btn ghost" id="restart">Restart</button></div>
+<p class="help"><span class="key" style="background:var(--a)"></span> Blue moves the way you press. <span class="key" style="background:var(--o)"></span> Orange moves the same way up and down, but left and right are swapped. A token that hits a wall or the edge stays where it is, which is how you shift one against the other. Get both onto their rings at once. Swipe, use the arrow keys, or tap the buttons.</p>
+</div>
+<dialog id="end"><h2 id="end-h"></h2><p id="end-p"></p><div class="row"><button class="btn ghost" id="retry">Retry</button><button class="btn" id="next">Next level</button></div></dialog>
+<script src="../kit/kit.js"></script><script src="logic.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+let n, L, hist, toks;
+function load(k) {
+  n = k; K.set("twin-level", n); L = level(n); hist = [L.s];
+  $("board").style.gridTemplateColumns = `repeat(${L.w},1fr)`;
+  const qs = L.wall.map((w, i) => { const d = document.createElement("div"); d.className = "q" + (w ? " w" : i === L.g[0] ? " gb" : i === L.g[1] ? " go" : ""); return d; });
+  toks = ["b", "o"].map(c => { const t = document.createElement("div"); t.className = "tok " + c; return t; });
+  $("board").replaceChildren(...qs, ...toks); $("board").style.position = "relative";
+  $("lvl").textContent = n; $("par").textContent = L.par;
+  toks.forEach(t => t.style.transition = "none"); draw(); requestAnimationFrame(() => requestAnimationFrame(() => toks.forEach(t => t.style.transition = "")));
+}
+function draw() {
+  const s = hist[hist.length - 1], b = $("board"), cell = (b.clientWidth - 8 - 4 * (L.w - 1)) / L.w;
+  toks.forEach((t, k) => { const p = s[k]; t.style.setProperty("--s", cell + "px"); t.style.left = "4px"; t.style.top = "4px";
+    t.style.transform = `translate(${(p % L.w) * (cell + 4)}px,${((p / L.w) | 0) * (cell + 4)}px)`; t.classList.toggle("home", p === L.g[k]); });
+  $("moves").textContent = hist.length - 1; $("undo").disabled = hist.length < 2;
+}
+function go(d) {
+  if ($("end").open) return;
+  const s = hist[hist.length - 1], t = move(L, s, d);
+  if (t[0] === s[0] && t[1] === s[1]) { toks.forEach(e => { e.classList.remove("bump"); void e.offsetWidth; e.classList.add("bump"); }); return; }
+  hist.push(t); draw();
+  if (won(L, t)) { const m = hist.length - 1, st = stars(m, L.par), b = K.get("twin-stars", {}); if (st > (b[n] || 0)) { b[n] = st; K.set("twin-stars", b); }
+    $("end-h").innerHTML = `<span class="stars">${"★".repeat(st)}${"☆".repeat(3 - st)}</span>`;
+    $("end-p").textContent = st === 3 ? `Level ${n} in ${m} moves. That's the best possible.` : `${m} moves. It can be done in ${L.par}.`;
+    navigator.vibrate?.(30); setTimeout(() => $("end").showModal(), 250); }
+}
+$("pad").onclick = e => { const d = e.target.dataset.d; if (d) go(d); };
+addEventListener("keydown", e => { const d = {ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "right", w: "up", s: "down", a: "left", d: "right"}[e.key];
+  if (d) { e.preventDefault(); go(d); } if (e.key === "z" || e.key === "Backspace") $("undo").click(); if (e.key === "r") $("restart").click(); });
+let sw = null;
+$("board").addEventListener("pointerdown", e => sw = [e.clientX, e.clientY]);
+$("board").addEventListener("pointerup", e => { if (!sw) return; const dx = e.clientX - sw[0], dy = e.clientY - sw[1]; sw = null;
+  if (Math.max(Math.abs(dx), Math.abs(dy)) < 20) return; go(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? "right" : "left") : (dy > 0 ? "down" : "up")); });
+$("undo").onclick = () => { if (hist.length > 1) { hist.pop(); draw(); } };
+$("restart").onclick = () => { hist = [L.s]; draw(); };
+$("retry").onclick = () => { $("end").close(); $("restart").click(); };
+$("next").onclick = () => { $("end").close(); load(n + 1); };
+addEventListener("resize", () => draw());
+load(K.get("twin-level", 1));
+</script>
+</body></html>

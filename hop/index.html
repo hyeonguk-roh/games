@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Hop – a jumping route puzzle</title>
+<meta name="description" content="Jump exactly as far as the number you stand on. Visit every square once. Endless levels, free, no sign-up.">
+<link rel="stylesheet" href="../kit/kit.css">
+<style>
+:root{--a:#2b8a3e}
+.board{display:grid;gap:5px;user-select:none;-webkit-user-select:none;touch-action:manipulation}
+.c{aspect-ratio:1;border:0;border-radius:10px;background:var(--card);box-shadow:inset 0 0 0 1px var(--line);font:700 clamp(1.1rem,6vw,1.7rem) Rubik,sans-serif;color:var(--ink);padding:0;cursor:default;position:relative;transition:background .15s,transform .15s}
+.c.used{background:#e9ecef;color:#c4c9d4;box-shadow:none}
+.c.used::after{content:attr(data-k);position:absolute;right:.3rem;bottom:.15rem;font-size:.6rem;color:#adb5bd}
+.c.here{background:var(--a);color:#fff;transform:scale(1.04)}
+.c.can{background:#d3f9d8;box-shadow:inset 0 0 0 2px var(--a);cursor:pointer}
+.c.can:hover{background:#b2f2bb}
+.stars{font-size:1.3rem;letter-spacing:.1em;color:#fab005}
+</style></head><body>
+<div class="wrap">
+<div class="top"><h1>Hop</h1><a href="../">All games</a></div>
+<div class="stats"><div class="stat"><small>Level</small><b id="lvl">1</b></div><div class="stat"><small>Squares</small><b id="count">1</b></div><div class="stat"><small>Stars</small><b id="star" class="stars">☆☆☆</b></div></div>
+<div class="board" id="board"></div>
+<div class="row"><button class="btn ghost" id="undo">Undo</button><button class="btn ghost" id="restart">Restart</button><button class="btn" id="next" disabled>Next level</button></div>
+<p class="help">The number you stand on is how far you jump: exactly that many squares up, down, left or right. You can't land on a square twice. Visit every square for 3 stars; 70% earns 1 star and opens the next level. Every board has a full route.</p>
+</div>
+<dialog id="end"><h2 id="end-h"></h2><p id="end-p"></p><div class="row"><button class="btn ghost" id="close">Keep trying</button><button class="btn" id="go">Next level</button></div></dialog>
+<script src="../kit/kit.js"></script><script src="logic.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+let level, B, path, seen, cells, N;
+const best = () => K.get("hop-stars", {});
+function load(l) {
+  level = l; K.set("hop-level", l); B = board(l); N = B.n * B.n; path = [B.start];
+  $("board").style.gridTemplateColumns = `repeat(${B.n},1fr)`;
+  cells = B.v.map((v, i) => { const b = document.createElement("button"); b.className = "c"; b.dataset.i = i; b.textContent = v; return b; });
+  $("board").replaceChildren(...cells); draw();
+}
+function draw() {
+  seen = new Uint8Array(N); path.forEach(i => seen[i] = 1);
+  const here = path[path.length - 1], can = new Set(jumps(B, seen, here));
+  cells.forEach((c, i) => {
+    c.className = "c" + (i === here ? " here" : seen[i] ? " used" : can.has(i) ? " can" : "");
+    c.dataset.k = seen[i] ? path.indexOf(i) + 1 : ""; c.tabIndex = can.has(i) ? 0 : -1;
+    c.setAttribute("aria-label", `${B.v[i]}` + (i === here ? ", you are here" : seen[i] ? ", visited" : can.has(i) ? ", can jump here" : ""));
+  });
+  const s = Math.max(stars(path.length, N), best()[level] || 0);
+  $("lvl").textContent = level; $("count").textContent = `${path.length}/${N}`;
+  $("star").textContent = "★".repeat(stars(path.length, N)) + "☆".repeat(3 - stars(path.length, N));
+  $("next").disabled = s < 1; $("undo").disabled = path.length < 2;
+  if (!can.size) stuck();
+}
+function stuck() {
+  const s = stars(path.length, N), b = best(); if (s > (b[level] || 0)) { b[level] = s; K.set("hop-stars", b); }
+  $("next").disabled = Math.max(s, b[level] || 0) < 1;
+  $("end-h").textContent = s === 3 ? "Every square!" : s ? "★".repeat(s) + "☆".repeat(3 - s) : "Stuck";
+  $("end-p").textContent = s === 3 ? `Level ${level} done perfectly.` : `${path.length} of ${N} squares. ` + (s ? "Undo to chase the full route, or move on." : `Reach ${Math.ceil(N * .7)} to open the next level. Try Undo.`);
+  $("go").hidden = Math.max(s, b[level] || 0) < 1;
+  setTimeout(() => $("end").showModal(), 350);
+}
+$("board").onclick = e => { const i = +e.target.dataset.i; if (isNaN(i) || !e.target.classList.contains("can")) return; path.push(i); navigator.vibrate?.(10); draw(); };
+$("undo").onclick = () => { if (path.length > 1) { path.pop(); draw(); } };
+$("restart").onclick = () => { path = [B.start]; draw(); };
+$("next").onclick = $("go").onclick = () => { $("end").close(); load(level + 1); };
+$("close").onclick = () => $("end").close();
+addEventListener("keydown", e => { if ((e.key === "z" && (e.ctrlKey || e.metaKey)) || e.key === "Backspace" || e.key === "u") { e.preventDefault(); $("undo").click(); } });
+load(K.get("hop-level", 1));
+</script>
+</body></html>
