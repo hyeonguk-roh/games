@@ -67,7 +67,7 @@ function win() { over = true; clearInterval(timer); B.mine.forEach((m, j) => fla
 function end(h, p) { $("end-h").textContent = h; $("end-p").textContent = p; setTimeout(() => $("end").showModal(), 500); }
 // Long press flags on touch screens.
 let press = null;
-$("field").addEventListener("pointerdown", e => { const i = +e.target.dataset.i; if (isNaN(i) || e.button === 2) return; press = {i, long: false, t: setTimeout(() => { press.long = true; toggleFlag(i); }, 400)}; });
+$("field").addEventListener("pointerdown", e => { const i = +e.target.dataset.i; if (isNaN(i) || e.button === 2) return; if (e.pointerType === "mouse") { press = {i, long: false, t: 0}; return; } press = {i, long: false, t: setTimeout(() => { press.long = true; toggleFlag(i); }, 400)}; });
 $("field").addEventListener("pointerup", e => { if (!press) return; clearTimeout(press.t); const p = press; press = null; if (p.long) return; flagMode && !shown[p.i] ? toggleFlag(p.i) : reveal(p.i); });
 $("field").addEventListener("pointerleave", () => { if (press) { clearTimeout(press.t); press = null; } });
 $("field").addEventListener("contextmenu", e => { e.preventDefault(); const i = +e.target.dataset.i; if (!isNaN(i)) toggleFlag(i); });
