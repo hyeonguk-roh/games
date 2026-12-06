@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Shadow – guess the word from its outline</title>
+<meta name="description" content="A daily word puzzle: you see only the outline of a five-letter word, tall letters, low letters and short ones. Five guesses. Free.">
+<link rel="stylesheet" href="../kit/kit.css">
+<style>
+:root{--a:#343a40}
+.modes{display:flex;gap:.4rem;margin-bottom:.75rem}
+.modes button{font:500 .95rem Rubik,sans-serif;background:var(--card);border:1px solid var(--line);border-radius:999px;padding:.35rem .9rem;cursor:pointer;color:var(--dim)}
+.modes button[aria-pressed=true]{background:var(--ink);color:#fff;border-color:var(--ink)}
+.word{display:flex;gap:.45rem;justify-content:center;height:8.5rem;align-items:center;margin:.5rem 0 1rem}
+.slot{width:3.4rem;position:relative;height:100%}
+.slot i{position:absolute;left:0;right:0;border-radius:10px;background:var(--ink);display:grid;place-items:center;color:#fff;font:700 1.8rem Rubik,sans-serif;font-style:normal;transition:background .2s}
+.slot.s i{top:34%;height:32%}.slot.t i{top:6%;height:60%}.slot.d i{top:34%;height:60%}
+.slot.now i{outline:3px solid #fab005;outline-offset:3px}
+.slot i.known{background:var(--good)}
+.slot i.typed{background:#868e96}
+.past{display:flex;flex-direction:column;gap:.3rem;align-items:center;min-height:1rem;margin-bottom:.6rem}
+.past div{display:flex;gap:.25rem}
+.past span{width:2rem;height:2rem;border-radius:6px;display:grid;place-items:center;font:700 1rem Rubik,sans-serif;background:#dee2e6;text-transform:uppercase}
+.past span.hit{background:var(--good);color:#fff}
+.kb{display:flex;flex-direction:column;gap:.35rem;align-items:center;user-select:none}
+.kb div{display:flex;gap:.3rem}
+.kb button{font:600 1rem Rubik,sans-serif;min-width:2.1rem;height:3rem;border:0;border-radius:8px;background:#dee2e6;color:var(--ink);cursor:pointer;padding:0 .4rem;text-transform:uppercase;touch-action:manipulation}
+.kb button.off{opacity:.3}
+.kb button.wide{min-width:3.6rem;font-size:.8rem}
+.msg{text-align:center;min-height:1.4rem;color:var(--dim);margin:.2rem 0 .5rem}
+.legend{display:flex;gap:1rem;justify-content:center;font-size:.8rem;color:var(--dim);margin-bottom:.5rem}
+@media (max-width:24rem){.slot{width:2.9rem}.kb button{min-width:1.8rem}}
+</style></head><body>
+<div class="wrap">
+<div class="top"><h1>Shadow</h1><a href="../">All games</a></div>
+<div class="modes" id="modes"><button data-m="daily">Today's word</button><button data-m="practice">Practice</button></div>
+<div class="stats"><div class="stat"><small>Guesses left</small><b id="left">5</b></div><div class="stat"><small>Streak</small><b id="streak">0</b></div><div class="stat"><small>Solved</small><b id="solved">0</b></div></div>
+<div class="word" id="word" aria-live="polite"></div>
+<div class="legend"><span>Tall: b d f h k l t</span><span>Low: g j p q y</span><span>Short: the rest</span></div>
+<div class="past" id="past"></div>
+<p class="msg" id="msg"></p>
+<div class="kb" id="kb"></div>
+<p class="help">The word's outline shows which letters are tall, which hang low, and which are short. Each guess must be a real word with exactly that outline. Letters in the right place turn green and stay. You have 5 guesses.</p>
+</div>
+<dialog id="end"><h2 id="end-h"></h2><p id="end-p"></p><div class="row"><button class="btn ghost" id="share">Share</button><button class="btn" id="again">Practice word</button></div></dialog>
+<script src="../kit/kit.js"></script><script src="words.js"></script><script src="logic.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const ROWS = ["qwertyuiop", "asdfghjkl", "zxcvbnm"];
+let mode = "daily", answer, shape, known, typed, past, over;
+const day = K.day();
+function start(m) {
+  mode = m; document.querySelectorAll("#modes button").forEach(b => b.setAttribute("aria-pressed", b.dataset.m === m));
+  answer = m === "daily" ? daily(day, ANSWERS, K.rng) : ANSWERS[Math.floor(Math.random() * ANSWERS.length)];
+  shape = shapeOf(answer); known = Array(5).fill(null); typed = []; past = []; over = false; $("msg").textContent = "";
+  const saved = m === "daily" && K.get("shadow-day", null);
+  if (saved && saved.day === day) { past = saved.past; past.forEach(g => marks(g, answer).forEach((h, i) => h && (known[i] = g[i]))); over = saved.over; }
+  draw();
+}
+const nextSlot = () => { let i = 0, t = 0; while (i < 5) { if (!known[i]) { if (t === typed.length) return i; t++; } i++; } return -1; };
+function guessWord() { let t = 0; return known.map(k => k ?? typed[t++] ?? "").join(""); }
+function draw() {
+  const now = over ? -1 : nextSlot(); let t = 0;
+  $("word").replaceChildren(...[...shape].map((s, i) => { const d = document.createElement("div"); d.className = "slot " + s + (i === now ? " now" : "");
+    const c = document.createElement("i"); const ch = over ? answer[i] : known[i] ?? typed[t++] ?? "";
+    if (over || known[i]) c.className = "known"; else if (ch) c.className = "typed"; c.textContent = ch.toUpperCase(); d.append(c);
+    d.setAttribute("aria-label", {t: "tall", d: "low", s: "short"}[s] + (ch ? " " + ch : "")); return d; }));
+  $("past").replaceChildren(...past.map(g => { const r = document.createElement("div"); const m = marks(g, answer);
+    r.append(...[...g].map((c, i) => Object.assign(document.createElement("span"), {textContent: c, className: m[i] ? "hit" : ""}))); return r; }));
+  const cls = now >= 0 ? shape[now] : null;
+  $("kb").replaceChildren(...ROWS.map((row, ri) => { const d = document.createElement("div");
+    if (ri === 2) d.append(key("enter", "Enter", "wide"));
+    d.append(...[...row].map(c => { const b = key(c, c); if (cls && shapeOf(c) !== cls) b.classList.add("off"); return b; }));
+    if (ri === 2) d.append(key("back", "⌫", "wide")); return d; }));
+  $("left").textContent = GUESSES - past.length;
+  const st = K.get("shadow-stats", {streak: 0, solved: 0}); $("streak").textContent = st.streak; $("solved").textContent = st.solved;
+}
+function key(k, label, cls) { const b = document.createElement("button"); b.textContent = label; b.dataset.k = k; if (cls) b.className = cls; return b; }
+function press(k) {
+  if (over) return;
+  if (k === "back") { typed.pop(); return draw(); }
+  if (k === "enter") return submit();
+  const i = nextSlot(); if (i < 0 || !/^[a-z]$/.test(k)) return;
+  if (shapeOf(k) !== shape[i]) { $("msg").textContent = `That spot needs a ${({t: "tall", d: "low", s: "short"})[shape[i]]} letter.`; return; }
+  $("msg").textContent = ""; typed.push(k); draw();
+}
+function submit() {
+  const g = guessWord(); if (nextSlot() >= 0) { $("msg").textContent = "Fill every spot first."; return; }
+  if (!WORDS.has(g)) { $("msg").textContent = `"${g.toUpperCase()}" isn't in the word list.`; return; }
+  if (past.includes(g)) { $("msg").textContent = "Already tried that one."; return; }
+  past.push(g); typed = []; marks(g, answer).forEach((h, i) => h && (known[i] = g[i]));
+  const won = g === answer; if (won || past.length === GUESSES) finish(won);
+  if (mode === "daily") K.set("shadow-day", {day, past, over});
+  draw();
+}
+function finish(won) {
+  over = true; const st = K.get("shadow-stats", {streak: 0, solved: 0, last: 0});
+  if (mode === "daily" && st.last !== day) { st.streak = won ? (st.last === day - 1 ? st.streak + 1 : 1) : 0; st.last = day; }
+  if (won) st.solved++; K.set("shadow-stats", st);
+  $("end-h").textContent = won ? ["", "First try!", "Sharp eyes", "Got it", "Close one", "Just made it"][past.length] : "The word was " + answer.toUpperCase();
+  $("end-p").textContent = won ? `${answer.toUpperCase()} in ${past.length} of ${GUESSES}.` : "Same outline, new word tomorrow. Or try a practice word.";
+  setTimeout(() => $("end").showModal(), 500);
+}
+$("kb").onclick = e => { const k = e.target.dataset.k; if (k) press(k); };
+addEventListener("keydown", e => { if (e.ctrlKey || e.metaKey || $("end").open) return; const k = e.key === "Backspace" ? "back" : e.key === "Enter" ? "enter" : e.key.toLowerCase(); press(k); });
+$("modes").onclick = e => { if (e.target.dataset.m) start(e.target.dataset.m); };
+$("again").onclick = () => { $("end").close(); start("practice"); };
+$("share").onclick = () => { const won = past.at(-1) === answer;
+  const grid = past.map(g => marks(g, answer).map(h => h ? "🟩" : "⬛").join("")).join("\n");
+  const sil = [...shape].map(s => ({t: "▀", d: "▄", s: "■"})[s]).join("");
+  K.share(`Shadow ${mode === "daily" ? "#" + day : "practice"} ${won ? past.length : "X"}/${GUESSES}  ${sil}\n${grid}\n${location.href}`); };
+start("daily");
+</script>
+</body></html>

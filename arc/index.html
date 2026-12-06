@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Arc – a tiny lightning tactics game</title>
+<meta name="description" content="Swap two of your units and lightning runs along the line through them. Line up the enemies and hold the field. Free, turn-based, quick.">
+<link rel="stylesheet" href="../kit/kit.css">
+<style>
+:root{--a:#5c7cfa}
+.board{display:grid;grid-template-columns:repeat(6,1fr);gap:3px;background:#dde1ee;padding:3px;border-radius:14px;user-select:none;-webkit-user-select:none;touch-action:manipulation}
+.q{aspect-ratio:1;border:0;border-radius:8px;background:var(--card);padding:0;position:relative;cursor:pointer;font:700 1rem Rubik,sans-serif;display:grid;place-items:center}
+.q.warn{background:repeating-linear-gradient(45deg,#fff5f5 0 6px,#ffe3e3 6px 12px)}
+.q.lit{background:#fff3bf}
+.q.lit2{background:#ffe066}
+.q.can{box-shadow:inset 0 0 0 2px var(--a)}
+.u{width:72%;height:72%;border-radius:50%;display:grid;place-items:center;color:#fff;box-shadow:0 3px 0 rgb(0 0 0/.2)}
+.u0{background:#4263eb}.u1{background:#0ca678}.u2{background:#ae3ec9}
+.q.sel .u{outline:3px solid #fab005;outline-offset:2px}
+.f{width:66%;height:66%;border-radius:8px;background:#e03131;color:#fff;display:grid;place-items:center;font-size:.85rem;position:relative}
+.f.big{background:#a61e1e}
+.f .x{position:absolute;top:-.45rem;right:-.45rem;background:#1a1d2e;color:#ffd43b;border-radius:50%;width:1.05rem;height:1.05rem;font-size:.7rem;display:grid;place-items:center}
+.zap{animation:zap .35s}
+@keyframes zap{0%{background:#fff}50%{background:#fcc419}100%{background:var(--card)}}
+.hearts{color:#e03131;letter-spacing:.05em}
+.acts{display:flex;gap:.3rem;align-items:center}
+.acts i{width:.8rem;height:.8rem;border-radius:50%;background:var(--a)}.acts i.used{background:var(--line)}
+</style></head><body>
+<div class="wrap">
+<div class="top"><h1>Arc</h1><a href="../">All games</a></div>
+<div class="stats"><div class="stat"><small>Hearts</small><b id="hearts" class="hearts"></b></div><div class="stat"><small>Defeated</small><b id="kills">0</b></div><div class="stat"><small>Best</small><b id="best">0</b></div></div>
+<div class="board" id="board"></div>
+<div class="row" style="align-items:center"><div class="acts" id="acts"></div><button class="btn" id="end">End turn</button></div>
+<p class="help">You get 2 actions a turn. <b>Step:</b> tap a unit, then an outlined square next to it. <b>Swap:</b> tap a unit, then another unit. They trade places and lightning runs along the whole straight line through them, edge to edge, hitting every enemy on it (yellow shows the line). Each pair swaps once a turn. Red-striped squares are where enemies arrive next. An enemy with <b>!</b> will strike next turn: you lose a heart and it's spent.</p>
+<div class="row"><button class="btn ghost" id="new">New game</button></div>
+</div>
+<dialog id="over"><h2>Overrun</h2><p id="over-p"></p><div class="row"><button class="btn ghost" id="share">Share</button><button class="btn" id="again">Play again</button></div></dialog>
+<script src="../kit/kit.js"></script><script src="logic.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+let G, sel = -1, hover = -1, cells, ending = false;
+function reset() { G = newGame(); sel = -1; draw(); }
+function draw(zapped = []) {
+  const plan = intents(G), lit = new Map();
+  if (sel >= 0) [0, 1, 2].filter(v => v !== sel).forEach(v => { const k = [sel, v].sort().join(); if (G.swapped.includes(k)) return; line(G.units[sel], G.units[v]).forEach(i => lit.set(i, v === hover ? 2 : Math.max(lit.get(i) || 0, 1))); });
+  cells = [...Array(W * H)].map((_, i) => {
+    const b = document.createElement("button"), u = G.units.indexOf(i), fk = G.foes.findIndex(f => f.i === i);
+    b.className = "q" + (G.warn.some(w => w.i === i) && fk < 0 && u < 0 ? " warn" : "") + (lit.get(i) === 2 ? " lit2" : lit.get(i) ? " lit" : "") + (u === sel && u >= 0 ? " sel" : "") + (zapped.includes(i) ? " zap" : "");
+    if (sel >= 0 && u < 0 && fk < 0 && near(G.units[sel], i)) b.classList.add("can");
+    b.dataset.i = i;
+    if (u >= 0) { b.innerHTML = `<span class="u u${u}">${"ABC"[u]}</span>`; b.setAttribute("aria-label", "unit " + "ABC"[u]); }
+    else if (fk >= 0) { const f = G.foes[fk]; b.innerHTML = `<span class="f${f.hp > 1 ? " big" : ""}">${f.hp > 1 ? f.hp : ""}${plan[fk] === -1 ? '<span class="x">!</span>' : ""}</span>`; b.setAttribute("aria-label", `enemy, ${f.hp} hp` + (plan[fk] === -1 ? ", will strike" : "")); }
+    else b.setAttribute("aria-label", "empty");
+    return b;
+  });
+  $("board").replaceChildren(...cells);
+  $("hearts").textContent = "♥".repeat(G.hearts) + "♡".repeat(Math.max(0, 5 - G.hearts));
+  $("kills").textContent = G.kills; $("best").textContent = K.get("arc-best", 0);
+  $("acts").replaceChildren(...[0, 1].map(k => Object.assign(document.createElement("i"), {className: k < 2 - G.acts ? "used" : ""})));
+}
+function tap(i) {
+  if (G.over || ending) return;
+  const u = G.units.indexOf(i);
+  if (sel < 0) { if (u >= 0) { sel = u; draw(); } return; }
+  if (u === sel) { sel = -1; return draw(); }
+  if (u >= 0) {
+    const r = swap(G, sel, u); if (!r) { K.toast("That pair already swapped this turn"); sel = u; return draw(); }
+    sel = -1; draw(r.hit); if (r.dead) { navigator.vibrate?.(25); K.toast(r.dead === 1 ? "Zap!" : `${r.dead} at once!`); }
+  } else if (step(G, sel, i)) { sel = -1; draw(); }
+  else { sel = -1; draw(); return; }
+  if (!G.acts) finishTurn();
+}
+function finishTurn() {
+  ending = true;
+  setTimeout(() => { const hits = endTurn(G); ending = false; if (hits) navigator.vibrate?.([30, 40, 30]); draw();
+    if (G.over) { const nb = K.best("arc-best", G.kills); $("best").textContent = K.get("arc-best", 0);
+      $("over-p").textContent = `You defeated ${G.kills} and lasted ${G.turn - 1} turns.` + (nb ? " A new best!" : ""); setTimeout(() => $("over").showModal(), 400); } }, 300);
+}
+$("board").onclick = e => { const b = e.target.closest(".q"); if (b) tap(+b.dataset.i); };
+$("board").onpointerover = e => { const b = e.target.closest(".q"); if (!b || sel < 0) return; const u = G.units.indexOf(+b.dataset.i); if (u !== hover) { hover = u; draw(); } };
+$("end").onclick = () => { if (!G.over && !ending) { sel = -1; finishTurn(); } };
+$("new").onclick = reset; $("again").onclick = () => { $("over").close(); reset(); };
+$("share").onclick = () => K.share(`Arc: I defeated ${G.kills} with lightning and lasted ${G.turn - 1} turns. ${location.href}`);
+addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); $("end").click(); } if (e.key === "Escape") { sel = -1; draw(); } });
+reset();
+</script>
+</body></html>

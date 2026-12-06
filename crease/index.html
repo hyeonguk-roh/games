@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Crease – a card folding roguelite</title>
+<meta name="description" content="Lay cards in a row and fold it in half until one card is left. Same colours multiply. Beat ten rising targets. Free, no sign-up.">
+<link rel="stylesheet" href="../kit/kit.css">
+<style>
+:root{--a:#c2255c;--r:#e03131;--b:#1c7ed6;--g:#2b8a3e}
+.zone{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:.6rem;min-height:5.6rem;display:flex;gap:.35rem;flex-wrap:wrap;align-items:center;justify-content:center}
+.zone.row{border-style:dashed;border-width:2px;min-height:6rem}
+.zone small{color:var(--dim)}
+.card{width:2.9rem;height:4.1rem;border-radius:8px;border:0;color:#fff;font:700 1.4rem Rubik,sans-serif;cursor:pointer;box-shadow:0 3px 0 rgb(0 0 0/.25);display:grid;place-items:center;padding:0;touch-action:manipulation}
+.card.r{background:var(--r)}.card.b{background:var(--b)}.card.g{background:var(--g)}
+.card.sm{width:auto;min-width:1.9rem;height:1.7rem;padding:0 .35rem;font-size:.8rem;border-radius:6px;box-shadow:none;cursor:default}
+.stages{display:flex;flex-direction:column;gap:.25rem;align-items:center;margin:.5rem 0;min-height:2rem}
+.stages div{display:flex;gap:.25rem}
+.preview{text-align:center;font:700 1.1rem Rubik,sans-serif;margin:.2rem 0}
+.bar{height:.6rem;background:var(--card);border:1px solid var(--line);border-radius:99px;overflow:hidden;margin:.2rem 0 .6rem}
+.bar i{display:block;height:100%;background:var(--a);transition:width .3s}
+.perks{display:flex;flex-direction:column;gap:.5rem;text-align:left}
+.perks button{font:inherit;text-align:left;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:.6rem .8rem;cursor:pointer;color:var(--ink)}
+.perks button:hover{border-color:var(--a)}
+.owned{display:flex;gap:.3rem;flex-wrap:wrap;margin:.4rem 0}
+.owned span{font-size:.75rem;background:#fcc2d7;color:#a61e4d;border-radius:99px;padding:.1rem .55rem}
+h3{font-size:.85rem;color:var(--dim);margin:.7rem 0 .3rem;font-weight:500}
+</style></head><body>
+<div class="wrap">
+<div class="top"><h1>Crease</h1><a href="../">All games</a></div>
+<div class="stats"><div class="stat"><small>Round</small><b id="round">1</b></div><div class="stat"><small>Score / target</small><b id="tally">0 / 40</b></div><div class="stat"><small>Folds left</small><b id="folds">3</b></div></div>
+<div class="bar"><i id="bar"></i></div>
+<div class="owned" id="owned"></div>
+<h3>Your row (tap a card to take it back)</h3>
+<div class="zone row" id="row"></div>
+<div class="stages" id="stages" aria-hidden="true"></div>
+<p class="preview" id="preview">Tap cards below to lay them in a row.</p>
+<div class="row"><button class="btn" id="fold" disabled>Fold</button><button class="btn ghost" id="redraw">Redraw hand (2)</button></div>
+<h3>Hand</h3>
+<div class="zone" id="hand"></div>
+<p class="help">Fold the row in half until one card is left: the first card meets the last, the second meets the second-to-last, and so on. <b>Same colour: multiply.</b> Different colours: add (the left card's colour stays). An odd middle card stays where it is. Each round you get 3 folds; their total must reach the target. Clear a round to pick a perk. Clear round 10 to win.</p>
+</div>
+<dialog id="perk"><h2>Round cleared</h2><p>Pick one perk for the rest of the run.</p><div class="perks" id="perklist"></div></dialog>
+<dialog id="end"><h2 id="end-h"></h2><p id="end-p"></p><div class="row"><button class="btn ghost" id="share">Share</button><button class="btn" id="again">New run</button></div></dialog>
+<script src="../kit/kit.js"></script><script src="logic.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+let S;
+function newRun() { S = {round: 1, total: 0, folds: 3, redraws: 2, deck: K.shuffle(deck()), hand: [], row: [], P: {}}; fill(); draw(); }
+const handSize = () => 7 + (S.P.hand ? 1 : 0);
+function fill() { while (S.hand.length < handSize()) { if (!S.deck.length) S.deck = K.shuffle(deck()); S.hand.push(S.deck.pop()); } }
+const cardEl = (k, sm) => { const b = document.createElement(sm ? "span" : "button"); b.className = "card " + k.c + (sm ? " sm" : ""); b.textContent = k.v; if (!sm) b.setAttribute("aria-label", {r: "red", b: "blue", g: "green"}[k.c] + " " + k.v); return b; };
+function draw() {
+  $("hand").replaceChildren(...S.hand.map((k, i) => { const b = cardEl(k); b.hidden = S.row.includes(k); b.onclick = () => { S.row.push(k); draw(); }; return b; }));
+  $("row").replaceChildren(...(S.row.length ? S.row.map((k, i) => { const b = cardEl(k); b.onclick = () => { S.row.splice(i, 1); draw(); }; return b; }) : [Object.assign(document.createElement("small"), {textContent: "empty"})]));
+  const st = S.row.length ? fold(S.row, S.P) : [];
+  $("stages").replaceChildren(...st.slice(1).map(s => { const d = document.createElement("div"); d.append(...s.map(k => cardEl(k, true))); return d; }));
+  const sc = score(S.row, S.P), t = target(S.round);
+  $("preview").textContent = S.row.length ? `This fold scores ${sc.toLocaleString()}` + (S.P.short && S.row.length === 4 ? " (Tight fold ×2)" : "") : "Tap cards below to lay them in a row.";
+  $("round").textContent = S.round; $("tally").textContent = `${S.total.toLocaleString()} / ${t.toLocaleString()}`; $("folds").textContent = S.folds;
+  $("bar").style.width = Math.min(100, S.total / t * 100) + "%";
+  $("fold").disabled = !S.row.length; $("redraw").textContent = `Redraw hand (${S.redraws})`; $("redraw").disabled = !S.redraws;
+  $("owned").replaceChildren(...Object.keys(S.P).map(p => Object.assign(document.createElement("span"), {textContent: PERKS[p].name, title: PERKS[p].text})));
+}
+function doFold() {
+  const sc = score(S.row, S.P); S.total += sc; S.folds--;
+  S.hand = S.hand.filter(k => !S.row.includes(k)); S.row = []; fill();
+  K.toast("+" + sc.toLocaleString()); navigator.vibrate?.(15);
+  const t = target(S.round);
+  if (S.total >= t) {
+    if (S.round === 10) return end(true);
+    const left = Object.keys(PERKS).filter(p => !S.P[p]), pick = K.shuffle(left).slice(0, 3), next = () => { S.round++; S.total = 0; S.folds = 3; S.redraws = 2 + (S.P.refill ? 1 : 0); fill(); draw(); };
+    if (!pick.length) { K.toast("Round cleared!"); return next(); }
+    $("perklist").replaceChildren(...pick.map(p => { const b = document.createElement("button"); b.innerHTML = `<b>${PERKS[p].name}</b><br><small>${PERKS[p].text}</small>`;
+      b.onclick = () => { S.P[p] = true; $("perk").close(); next(); }; return b; }));
+    draw(); return setTimeout(() => $("perk").showModal(), 300);
+  }
+  if (!S.folds) return end(false);
+  draw();
+}
+function end(win) {
+  draw(); const r = win ? 11 : S.round, nb = K.best("crease-best", r - 1);
+  $("end-h").textContent = win ? "You won the run!" : "Out of folds";
+  $("end-p").textContent = win ? "All 10 rounds cleared." : `${S.total.toLocaleString()} of ${target(S.round).toLocaleString()} in round ${S.round}. ` + (nb ? "Furthest yet!" : `Best: cleared ${K.get("crease-best", 0)} rounds.`);
+  setTimeout(() => $("end").showModal(), 300);
+}
+$("fold").onclick = doFold;
+$("redraw").onclick = () => { if (!S.redraws) return; S.redraws--; S.deck.push(...S.hand.filter(k => !S.row.includes(k))); S.deck = K.shuffle(S.deck); S.hand = S.hand.filter(k => S.row.includes(k)); fill(); draw(); };
+$("again").onclick = () => { $("end").close(); newRun(); };
+$("share").onclick = () => K.share(`Crease: I cleared ${S.round - 1} of 10 rounds folding cards. ${location.href}`);
+$("perk").addEventListener("cancel", e => e.preventDefault());
+newRun();
+</script>
+</body></html>

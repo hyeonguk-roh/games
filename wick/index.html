@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Wick – outrun the flame on your own fuse</title>
+<meta name="description" content="Your finger draws a fuse and a flame chases you along it. Don't cross your own line: the fire takes the shortcut. Free, one finger.">
+<link rel="stylesheet" href="../kit/kit.css">
+<style>
+:root{--a:#e8590c}
+body{overscroll-behavior:none}
+canvas{width:100%;display:block;background:#1a1d2e;border-radius:16px;touch-action:none;cursor:crosshair}
+</style></head><body>
+<div class="wrap">
+<div class="top"><h1>Wick</h1><a href="../">All games</a></div>
+<div class="stats"><div class="stat"><small>Sparks</small><b id="score">0</b></div><div class="stat"><small>Time</small><b id="time">0.0</b></div><div class="stat"><small>Best</small><b id="best">0</b></div></div>
+<canvas id="c"></canvas>
+<p class="help">Press and drag to draw a fuse. A flame lights at the start and burns toward your finger, faster and faster. Keep moving and grab the gold sparks. <b>Don't cross your own unburned fuse</b>: when the flame reaches the crossing it jumps straight to the newer part. Lift your finger and you have one second to touch the tip again.</p>
+</div>
+<dialog id="end"><h2 id="end-h"></h2><p id="end-p"></p><div class="row"><button class="btn ghost" id="share">Share</button><button class="btn" id="again">Again</button></div></dialog>
+<script src="../kit/kit.js"></script><script src="logic.js"></script>
+<script>
+const $ = id => document.getElementById(id), cv = $("c"), cx = cv.getContext("2d");
+let F, state = "ready", t0 = 0, now = 0, sparks = [], score = 0, tip = null, lifted = 0, last = 0, flash = 0, AR = 1.3;
+function size() { const w = cv.clientWidth; AR = Math.min(1.3, (innerHeight * .68) / w); cv.width = w * devicePixelRatio; cv.height = w * AR * devicePixelRatio; cv.style.height = w * AR + "px"; }
+const toField = e => { const r = cv.getBoundingClientRect(); return [Math.max(.01, Math.min(.99, (e.clientX - r.left) / r.width)), Math.max(.01, Math.min(AR - .01, (e.clientY - r.top) / r.width))]; };
+function addSpark() { for (let k = 0; k < 30; k++) { const p = [.08 + Math.random() * .84, .08 + Math.random() * (AR - .16)]; if (!tip || Math.hypot(p[0] - tip[0], p[1] - tip[1]) > .2) { sparks.push(p); return; } } }
+function reset() { F = null; state = "ready"; sparks = []; score = 0; tip = null; for (let i = 0; i < 3; i++) addSpark(); $("score").textContent = 0; $("time").textContent = "0.0"; $("best").textContent = K.get("wick-best", 0); }
+cv.addEventListener("pointerdown", e => {
+  e.preventDefault(); cv.setPointerCapture(e.pointerId); const p = toField(e);
+  if (state === "ready") { F = newFuse(...p); tip = p; state = "run"; t0 = performance.now(); lifted = 0; return; }
+  if (state === "run" && lifted && Math.hypot(p[0] - tip[0], p[1] - tip[1]) < .09) lifted = 0;
+});
+cv.addEventListener("pointermove", e => {
+  if (state !== "run" || lifted) return;
+  for (const ev of e.getCoalescedEvents?.() || [e]) { const p = toField(ev);
+    if (Math.hypot(p[0] - tip[0], p[1] - tip[1]) < .004) continue;
+    if (extend(F, ...p)) { flash = 1; navigator.vibrate?.(20); }
+    tip = p;
+    sparks = sparks.filter(s => { if (Math.hypot(s[0] - p[0], s[1] - p[1]) < .045) { score++; $("score").textContent = score; navigator.vibrate?.(8); return false; } return true; });
+    while (sparks.length < 3) addSpark();
+  }
+});
+for (const ev of ["pointerup", "pointercancel"]) cv.addEventListener(ev, () => { if (state === "run") lifted = performance.now(); });
+function over(why) {
+  state = "over"; const secs = (now - t0) / 1000, pts = score, nb = K.best("wick-best", pts);
+  $("end-h").textContent = why; $("end-p").textContent = `${pts} spark${pts === 1 ? "" : "s"} in ${secs.toFixed(1)} seconds.` + (nb ? " A new best!" : ` Best: ${K.get("wick-best", 0)}.`);
+  navigator.vibrate?.([40, 40, 40]); setTimeout(() => $("end").showModal(), 500);
+}
+function frame(t) {
+  const dt = Math.min(.05, (t - (last || t)) / 1000); last = t; now = t;
+  if (state === "run") {
+    const el = (t - t0) / 1000; $("time").textContent = el.toFixed(1);
+    if (el > 1.5) { const left = burn(F, speed(el - 1.5) * dt); if (left <= .002) over("Burned!"); }
+    if (lifted && t - lifted > 1000) over("You let go");
+  }
+  draw(); requestAnimationFrame(frame);
+}
+function draw() {
+  const s = cv.width; cx.setTransform(s, 0, 0, s, 0, 0); cx.clearRect(0, 0, 1, AR);
+  for (const p of sparks) { cx.fillStyle = "#ffd43b"; cx.beginPath(); cx.arc(p[0], p[1], .016, 0, 7); cx.fill(); cx.strokeStyle = "rgba(255,212,59,.3)"; cx.lineWidth = .006; cx.beginPath(); cx.arc(p[0], p[1], .03, 0, 7); cx.stroke(); }
+  if (state === "ready") { cx.fillStyle = "#dee2e6"; cx.font = "600 .05px Rubik,sans-serif"; cx.textAlign = "center"; cx.fillText("Press and drag to start", .5, AR / 2); }
+  if (F) {
+    const startD = F.burn; cx.lineCap = "round"; cx.lineJoin = "round"; cx.strokeStyle = "#e9ecef"; cx.lineWidth = .011; cx.beginPath();
+    const a = pointAt(F, startD); cx.moveTo(...a); for (let i = 1; i < F.pts.length; i++) if (F.len[i] > startD) cx.lineTo(...F.pts[i]); cx.stroke();
+    for (const j of F.jumps) { const p = pointAt(F, j.from); cx.strokeStyle = "#ff6b6b"; cx.lineWidth = .006; cx.beginPath(); cx.arc(p[0], p[1], .022, 0, 7); cx.stroke(); }
+    if (state !== "ready" && (now - t0) / 1000 > 1.5 || state === "over") { const f = pointAt(F, F.burn), r = .024 + Math.sin(now / 60) * .005;
+      cx.fillStyle = "#ff922b"; cx.beginPath(); cx.arc(f[0], f[1], r, 0, 7); cx.fill(); cx.fillStyle = "#ffe066"; cx.beginPath(); cx.arc(f[0], f[1], r * .5, 0, 7); cx.fill(); }
+    if (tip) { const left = total(F) - F.burn; cx.fillStyle = left < .25 && state === "run" ? "#ff6b6b" : "#74c0fc"; cx.beginPath(); cx.arc(tip[0], tip[1], .02, 0, 7); cx.fill();
+      if (lifted && state === "run") { cx.strokeStyle = "#74c0fc"; cx.lineWidth = .005; cx.beginPath(); cx.arc(tip[0], tip[1], .09 * (1 - (now - lifted) / 1000), 0, 7); cx.stroke(); } }
+  }
+  if (flash > 0) { cx.fillStyle = `rgba(255,107,107,${flash * .25})`; cx.fillRect(0, 0, 1, AR); flash = Math.max(0, flash - .05); }
+}
+$("again").onclick = () => { $("end").close(); reset(); };
+$("share").onclick = () => K.share(`Wick: ${score} sparks before the flame caught me. ${location.href}`);
+addEventListener("resize", size); size(); reset(); requestAnimationFrame(frame);
+</script>
+</body></html>
