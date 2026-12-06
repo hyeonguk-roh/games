@@ -14,8 +14,20 @@ h1{margin:0;font-size:1.6rem}
 a{color:var(--dim)}
 .food{font-size:clamp(2.5rem,8vw,3.75rem);font-weight:700;line-height:1;margin:.5rem 0 .25rem;font-variant-numeric:tabular-nums}
 .rate{color:var(--dim);margin:0 0 1rem}
-.forage{font:700 1.15rem "Bricolage Grotesque",sans-serif;background:var(--leaf);color:var(--leaf-ink);border:0;border-radius:12px;padding:.9rem 1.5rem;cursor:pointer;width:100%}
-.forage:active{transform:translateY(1px)}
+.top{grid-column:1/-1}
+.top .rate{margin-bottom:.75rem}
+.hillbox{position:relative;margin:0 0 .25rem}
+.hill{display:block;width:100%;padding:0;border:2px solid var(--line);border-radius:14px;background:none;cursor:pointer;overflow:hidden;touch-action:manipulation}
+.hill:hover{border-color:var(--leaf)}
+.hill:active canvas{transform:scale(.985)}
+.hill canvas{display:block;width:100%;height:auto;transition:transform .06s}
+.hint{color:var(--dim);font-size:.9rem;margin:.25rem 0 0}
+.float{position:absolute;pointer-events:none;font-weight:700;color:var(--leaf);text-shadow:0 1px 2px #000;animation:rise .9s ease-out forwards;white-space:nowrap;transform:translate(-50%,-50%)}
+.float.big{font-size:1.4rem;color:#ffd36b}
+@keyframes rise{to{opacity:0;margin-top:-48px}}
+.windfall{position:absolute;transform:translate(-50%,-100%);font:700 .85rem "Bricolage Grotesque",sans-serif;background:#ffd36b;color:#3a2410;border:0;border-radius:999px;padding:.35rem .7rem;cursor:pointer;box-shadow:0 0 0 0 #ffd36b88;animation:pulse 1.2s infinite}
+@keyframes pulse{50%{box-shadow:0 0 0 8px #ffd36b00}}
+@media (prefers-reduced-motion:reduce){.windfall{animation:none}.float{animation-duration:.01s}}
 h2{font-size:1rem;color:var(--dim);font-weight:400;margin:1.5rem 0 .5rem;border-bottom:1px solid var(--line);padding-bottom:.25rem}
 .buy{display:grid;grid-template-columns:1fr auto;gap:.1rem 1rem;width:100%;text-align:left;font:inherit;color:var(--ink);background:var(--soil2);border:1px solid var(--line);border-radius:10px;padding:.65rem .9rem;margin-bottom:.5rem;cursor:pointer}
 .buy:disabled{opacity:.45;cursor:default}
@@ -35,10 +47,13 @@ h2{font-size:1rem;color:var(--dim);font-weight:400;margin:1.5rem 0 .5rem;border-
 </style></head><body>
 <div class="wrap">
 <header><h1>Anthill</h1><a href="../">More games</a></header>
-<section>
+<section class="top">
   <p class="food" id="food" aria-live="off">0</p>
   <p class="rate" id="rate">food. Go and find some.</p>
-  <button class="forage" id="forage">Forage for food</button>
+  <div class="hillbox" id="hillbox"><button class="hill" id="forage" aria-label="Forage for food"><canvas id="cv" width="1280" height="500"></canvas></button><button class="windfall" id="windfall" hidden></button></div>
+  <p class="hint" id="hint">Tap the hill to forage.</p>
+</section>
+<section>
   <div id="units"></div>
   <div id="ups"></div>
   <div class="swarm" id="swarm" hidden></div>
@@ -47,9 +62,10 @@ h2{font-size:1rem;color:var(--dim);font-weight:400;margin:1.5rem 0 .5rem;border-
 <p class="foot">Progress saves in this browser and keeps going while you're away (up to 12 hours). <button id="wipe">Erase save</button></p>
 </div>
 <script src="game.js"></script>
+<script src="hill.js"></script>
 <script>
 const $ = id => document.getElementById(id), KEY = "anthill-save";
-const fmt = x => x < 1e3 ? Math.floor(x).toString() : x < 1e15 ? (x / 10 ** (3 * Math.floor(Math.log10(x) / 3))).toFixed(2).replace(/\.?0+$/, "") + " " + ["", "K", "M", "B", "T"][Math.floor(Math.log10(x) / 3)] : x.toExponential(2);
+const fmt = x => x < 1e3 ? Math.floor(x).toString() : x < 1e18 ? (x / 10 ** (3 * Math.floor(Math.log10(x) / 3))).toFixed(2).replace(/\.?0+$/, "") + " " + ["", "K", "M", "B", "T", "Qa"][Math.floor(Math.log10(x) / 3)] : x.toExponential(2);
 const NAMES = {worker: ["Worker", "Gathers food."], nurse: ["Nurse", "Raises new workers."], queen: ["Queen", "Lays eggs that become nurses."]};
 const STORY = [
   [1, "A single ant wakes in the dark. She is hungry."],
@@ -60,7 +76,10 @@ const STORY = [
   [1e5, "Beetles keep their distance now."],
   [1e7, "The colony stretches under the whole garden."],
   [1e9, "Other colonies smell your trails and turn back."],
-  [2e10, "The hill is full. It is time to swarm."],
+  [2e10, "Leafcutter highways cross the whole lawn."],
+  [1e12, "The gardener has started to notice."],
+  [1e14, "The ground hums. Every crumb in the neighbourhood is yours."],
+  [SWARM_AT, "The hill is full. It is time to swarm."],
 ];
 let s = load();
 
@@ -80,6 +99,7 @@ function say(text) { const li = document.createElement("li"); li.textContent = t
 function draw() {
   const r = rates(s);
   $("food").textContent = fmt(s.food);
+  text($("hint"), `Tap the hill to forage: +${fmt(clickValue(s))} food.`);
   $("rate").textContent = r.food ? `food. +${fmt(r.food)} per second` + (s.colonies ? `, ×${1 + 0.5 * s.colonies} from ${s.colonies} past ${s.colonies > 1 ? "colonies" : "colony"}.` : ".") : "food. Go and find some.";
   for (const u of Object.keys(UNITS)) {
     let b = $("u-" + u);
@@ -87,12 +107,13 @@ function draw() {
       if (!$("units").children.length) $("units").innerHTML = "<h2>Colony</h2>";
       b = document.createElement("button"); b.className = "buy"; b.id = "u-" + u;
       // Built once; only the text inside the spans changes. Replacing the button's HTML every tick swallowed clicks.
-      b.innerHTML = `<b>${NAMES[u][0]} <span class="n" style="font-weight:400;color:var(--dim)"></span></b><span class="c"></span><small>${NAMES[u][1]}<span class="r"></span></small>`;
+      b.innerHTML = `<b>${NAMES[u][0]} <span class="n" style="font-weight:400;color:var(--dim)"></span></b><span class="c"></span><small>${NAMES[u][1]}<span class="r"></span><span class="t"></span></small>`;
       b.onclick = () => { if (buy(s, u)) draw(); }; $("units").append(b);
     }
     if (!b) continue;
     const per = u === "worker" ? "" : u === "nurse" ? ` ${r.worker < 1000 ? r.worker.toFixed(2) : fmt(r.worker)} workers/s` : ` ${r.nurse < 1000 ? r.nurse.toFixed(2) : fmt(r.nurse)} nurses/s`;
-    text(b.querySelector(".n"), "×" + fmt(s[u])); text(b.querySelector(".c"), fmt(cost(s, u))); text(b.querySelector(".r"), per && " Now:" + per);
+    text(b.querySelector(".n"), "×" + fmt(s[u])); text(b.querySelector(".c"), fmt(cost(s, u))); text(b.querySelector(".r"), per && " Now:" + per + ".");
+    const nt = nextTier(s[u]); text(b.querySelector(".t"), nt ? ` Own ${nt} for ×${TIER_X[u]} output.` : "");
     b.disabled = s.food < cost(s, u);
   }
   for (const up of UPGRADES) {
@@ -111,15 +132,42 @@ function draw() {
   const can = s.total >= SWARM_AT; $("swarm").hidden = !can;
   if (can && !$("swarm").children.length) {
     $("swarm").innerHTML = `<b>Swarm</b><p style="margin:.25rem 0">Send out queens to found a new colony. You start over, but every colony you've founded adds +50% to all food forever.</p><button>Swarm and start colony ${s.colonies + 2}</button>`;
-    $("swarm").querySelector("button").onclick = () => { s = swarm(s); $("units").innerHTML = $("ups").innerHTML = $("swarm").innerHTML = ""; say(`Colony ${s.colonies + 1} begins. Food ×${1 + 0.5 * s.colonies}.`); save(); draw(); };
+    $("swarm").querySelector("button").onclick = () => { s = swarm(s); hill.reset(s); $("units").innerHTML = $("ups").innerHTML = $("swarm").innerHTML = ""; say(`Colony ${s.colonies + 1} begins. Food ×${1 + 0.5 * s.colonies}.`); save(); draw(); };
   }
 }
 // Old journal lines aren't saved; replay the ones already reached so the log isn't empty.
 for (const [at, line] of STORY) if (s.seen.includes(at)) say(line);
-$("forage").onclick = () => { s.food += 1 * (1 + 0.5 * s.colonies); s.total += 1 * (1 + 0.5 * s.colonies); draw(); };
+function float(x, y, t, big) {
+  const el = document.createElement("span"); el.className = "float" + (big ? " big" : ""); el.textContent = t;
+  el.style.left = x + "px"; el.style.top = y + "px"; el.onanimationend = () => el.remove(); $("hillbox").append(el);
+}
+$("forage").onclick = e => {
+  const r = $("hillbox").getBoundingClientRect(), pointer = e.detail > 0;
+  float(pointer ? e.clientX - r.left : r.width / 2, pointer ? e.clientY - r.top : r.height / 2, "+" + fmt(gain(s, clickValue(s))));
+  draw();
+};
+// Windfalls: something tasty lands on the surface now and then; tap it within 12 seconds.
+const FINDS = ["A fallen berry", "A dead beetle", "A dropped crumb", "A ripe seed", "A splash of honeydew"];
+let nextFind = performance.now() + 30e3, findGone = 0;
+function windfallTick(now) {
+  const w = $("windfall");
+  if (!w.hidden && now > findGone) w.hidden = true;
+  if (w.hidden && now > nextFind && s.total >= 10) {
+    const name = FINDS[Math.floor(Math.random() * FINDS.length)];
+    w.textContent = name.replace(/^An? /, "").replace(/^./, c => c.toUpperCase()) + "!";
+    w.dataset.name = name; w.style.left = 12 + Math.random() * 76 + "%"; w.style.top = "15%";
+    w.hidden = false; findGone = now + 12e3; nextFind = now + 45e3 + Math.random() * 75e3;
+  }
+}
+$("windfall").onclick = e => {
+  const w = $("windfall"), f = gain(s, windfall(s)), r = $("hillbox").getBoundingClientRect(), b = w.getBoundingClientRect();
+  w.hidden = true; float(b.left - r.left + b.width / 2, b.top - r.top, "+" + fmt(f), true);
+  say(`${w.dataset.name}! The workers haul in ${fmt(f)} food.`); draw();
+};
 $("wipe").onclick = () => { if (confirm("Erase your colony and start over?")) { wiped = true; localStorage.removeItem(KEY); location.reload(); } };
 let last = performance.now();
-setInterval(() => { const now = performance.now(); step(s, Math.min((now - last) / 1000, 3600)); last = now; draw(); }, 100);
+setInterval(() => { const now = performance.now(); step(s, Math.min((now - last) / 1000, 3600)); last = now; windfallTick(now); draw(); }, 100);
+const hill = Hill($("cv"), () => s); hill.reset(s);
 setInterval(save, 5000); addEventListener("visibilitychange", save); addEventListener("pagehide", save);
 draw();
 </script>

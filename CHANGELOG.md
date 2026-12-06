@@ -1,2 +1,3 @@
 # Changelog
 - 2026-12-06 Tally: daily streak, best streak and days played (stored under new localStorage key tally-stats; existing saves untouched), shown after finishing all three and added to the share text. Reason: give people a fair reason to return daily.
+- 2026-12-06 Anthill: the colony is now a living cross-section (ants walk the tunnels, chambers open as it grows, larder fills); tap the hill to forage with floating +N, and clicks also gather 5% of output; windfalls (berry, beetle...) land on the surface every 45-120 s for a minute of output; owning 10/25/50/100/200 of a unit boosts its output; two late discoveries; swarm at 1e15. Reason: the owner found it bland: nothing moved and there were few goals.
