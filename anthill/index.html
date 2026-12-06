@@ -15,19 +15,30 @@ a{color:var(--dim)}
 .food{font-size:clamp(2.5rem,8vw,3.75rem);font-weight:700;line-height:1;margin:.5rem 0 .25rem;font-variant-numeric:tabular-nums}
 .rate{color:var(--dim);margin:0 0 1rem}
 .top{grid-column:1/-1}
-.top .rate{margin-bottom:.75rem}
-.hillbox{position:relative;margin:0 0 .25rem}
-.hill{display:block;width:100%;padding:0;border:2px solid var(--line);border-radius:14px;background:none;cursor:pointer;overflow:hidden;touch-action:manipulation}
-.hill:hover{border-color:var(--leaf)}
-.hill:active canvas{transform:scale(.985)}
-.hill canvas{display:block;width:100%;height:auto;transition:transform .06s}
-.hint{color:var(--dim);font-size:.9rem;margin:.25rem 0 0}
-.float{position:absolute;pointer-events:none;font-weight:700;color:var(--leaf);text-shadow:0 1px 2px #000;animation:rise .9s ease-out forwards;white-space:nowrap;transform:translate(-50%,-50%)}
+.head{display:grid;grid-template-columns:1fr minmax(13rem,18rem);gap:1rem 2rem;align-items:center}
+.head .rate{margin:0}
+.tapzone{position:relative}
+.tap{display:flex;align-items:center;gap:1rem;width:100%;font:inherit;text-align:left;color:var(--leaf-ink);background:var(--leaf);border:0;border-radius:16px;padding:1rem 1.25rem;cursor:pointer;touch-action:manipulation;box-shadow:0 4px 0 #4e8a40;transition:transform .05s,box-shadow .05s}
+.tap:active{transform:translateY(3px);box-shadow:0 1px 0 #4e8a40}
+.tap svg{flex:none;width:44px;height:44px}
+.tap b{display:block;font-size:1.3rem;line-height:1.1}
+.tap small{font-size:.95rem;font-variant-numeric:tabular-nums}
+.float{position:absolute;pointer-events:none;font-weight:700;color:var(--ink);text-shadow:0 1px 3px #000;animation:rise .8s ease-out forwards;white-space:nowrap;transform:translate(-50%,-50%)}
 .float.big{font-size:1.4rem;color:#ffd36b}
-@keyframes rise{to{opacity:0;margin-top:-48px}}
-.windfall{position:absolute;transform:translate(-50%,-100%);font:700 .85rem "Bricolage Grotesque",sans-serif;background:#ffd36b;color:#3a2410;border:0;border-radius:999px;padding:.35rem .7rem;cursor:pointer;box-shadow:0 0 0 0 #ffd36b88;animation:pulse 1.2s infinite}
-@keyframes pulse{50%{box-shadow:0 0 0 8px #ffd36b00}}
-@media (prefers-reduced-motion:reduce){.windfall{animation:none}.float{animation-duration:.01s}}
+@keyframes rise{to{opacity:0;margin-top:-44px}}
+.goal{margin-top:1.25rem}
+.goal-row{display:flex;justify-content:space-between;color:var(--dim);font-size:.9rem;margin-bottom:.35rem;font-variant-numeric:tabular-nums}
+.bar{height:8px;background:var(--soil2);border:1px solid var(--line);border-radius:99px;overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:var(--leaf);border-radius:99px;transition:width .3s}
+.buy .tb{grid-column:1/-1;height:3px;background:var(--line);border-radius:9px;margin-top:.35rem;overflow:hidden}
+.buy .tb i{display:block;height:100%;width:0;background:var(--leaf)}
+.find{position:fixed;left:50%;bottom:1.25rem;transform:translateX(-50%);z-index:5;display:grid;gap:.1rem;min-width:16rem;text-align:left;font:inherit;color:#3a2410;background:#ffd36b;border:0;border-radius:14px;padding:.75rem 1rem .9rem;cursor:pointer;box-shadow:0 8px 24px #0008;overflow:hidden}
+.find[hidden]{display:none}
+.find b{font-size:1.05rem}
+.find .timer{position:absolute;left:0;bottom:0;height:4px;width:100%;background:#3a241055;transform-origin:left;animation:drain 12s linear forwards}
+@keyframes drain{to{transform:scaleX(0)}}
+@media (max-width:44rem){.head{grid-template-columns:1fr}}
+@media (prefers-reduced-motion:reduce){.float{animation-duration:.01s}.bar i{transition:none}}
 h2{font-size:1rem;color:var(--dim);font-weight:400;margin:1.5rem 0 .5rem;border-bottom:1px solid var(--line);padding-bottom:.25rem}
 .buy{display:grid;grid-template-columns:1fr auto;gap:.1rem 1rem;width:100%;text-align:left;font:inherit;color:var(--ink);background:var(--soil2);border:1px solid var(--line);border-radius:10px;padding:.65rem .9rem;margin-bottom:.5rem;cursor:pointer}
 .buy:disabled{opacity:.45;cursor:default}
@@ -48,10 +59,13 @@ h2{font-size:1rem;color:var(--dim);font-weight:400;margin:1.5rem 0 .5rem;border-
 <div class="wrap">
 <header><h1>Anthill</h1><a href="../">More games</a></header>
 <section class="top">
-  <p class="food" id="food" aria-live="off">0</p>
-  <p class="rate" id="rate">food. Go and find some.</p>
-  <div class="hillbox" id="hillbox"><button class="hill" id="forage" aria-label="Forage for food"><canvas id="cv" width="1280" height="500"></canvas></button><button class="windfall" id="windfall" hidden></button></div>
-  <p class="hint" id="hint">Tap the hill to forage.</p>
+  <div class="head">
+    <div><p class="food" id="food" aria-live="off">0</p><p class="rate" id="rate">food. Go and find some.</p></div>
+    <div class="tapzone" id="tapzone"><button class="tap" id="forage">
+      <svg viewBox="0 0 44 44" aria-hidden="true" fill="currentColor"><circle cx="11" cy="24" r="7"/><circle cx="22" cy="24" r="4.5"/><circle cx="32" cy="22" r="5.5"/><path d="M35 17l4-6M31 17l1-7M18 28l-4 8M22 28v9M26 28l4 8M18 20l-4-7M26 20l4-7" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" fill="none"/></svg>
+      <span><b>Forage</b><small id="hint">+1 food</small></span></button></div>
+  </div>
+  <div class="goal"><div class="goal-row"><span id="goal-label"></span><span id="goal-pct"></span></div><div class="bar" role="progressbar" aria-labelledby="goal-label" id="goal-bar-wrap"><i id="goal-bar"></i></div></div>
 </section>
 <section>
   <div id="units"></div>
@@ -59,10 +73,10 @@ h2{font-size:1rem;color:var(--dim);font-weight:400;margin:1.5rem 0 .5rem;border-
   <div class="swarm" id="swarm" hidden></div>
 </section>
 <section><h2>Colony journal</h2><ul class="log" id="log" aria-live="polite"></ul></section>
+<button class="find" id="windfall" hidden></button>
 <p class="foot">Progress saves in this browser and keeps going while you're away (up to 12 hours). <button id="wipe">Erase save</button></p>
 </div>
 <script src="game.js"></script>
-<script src="hill.js"></script>
 <script>
 const $ = id => document.getElementById(id), KEY = "anthill-save";
 const fmt = x => x < 1e3 ? Math.floor(x).toString() : x < 1e18 ? (x / 10 ** (3 * Math.floor(Math.log10(x) / 3))).toFixed(2).replace(/\.?0+$/, "") + " " + ["", "K", "M", "B", "T", "Qa"][Math.floor(Math.log10(x) / 3)] : x.toExponential(2);
@@ -99,7 +113,12 @@ function say(text) { const li = document.createElement("li"); li.textContent = t
 function draw() {
   const r = rates(s);
   $("food").textContent = fmt(s.food);
-  text($("hint"), `Tap the hill to forage: +${fmt(clickValue(s))} food.`);
+  text($("hint"), `+${fmt(clickValue(s))} food`);
+  // Progress to the next journal entry, on a log scale so each step feels the same size.
+  const i = STORY.findIndex(([at]) => s.total < at), lg = x => Math.log10(x + 1);
+  const pct = i < 0 ? 1 : (lg(s.total) - lg(i ? STORY[i - 1][0] : 0)) / (lg(STORY[i][0]) - lg(i ? STORY[i - 1][0] : 0));
+  text($("goal-label"), i < 0 ? "The hill is full. Ready to swarm." : i === STORY.length - 1 ? `Swarm at ${fmt(SWARM_AT)} food` : `Next milestone at ${fmt(STORY[i][0])} food`);
+  text($("goal-pct"), Math.floor(pct * 100) + "%"); $("goal-bar").style.width = pct * 100 + "%"; $("goal-bar-wrap").setAttribute("aria-valuenow", Math.floor(pct * 100));
   $("rate").textContent = r.food ? `food. +${fmt(r.food)} per second` + (s.colonies ? `, ×${1 + 0.5 * s.colonies} from ${s.colonies} past ${s.colonies > 1 ? "colonies" : "colony"}.` : ".") : "food. Go and find some.";
   for (const u of Object.keys(UNITS)) {
     let b = $("u-" + u);
@@ -107,13 +126,15 @@ function draw() {
       if (!$("units").children.length) $("units").innerHTML = "<h2>Colony</h2>";
       b = document.createElement("button"); b.className = "buy"; b.id = "u-" + u;
       // Built once; only the text inside the spans changes. Replacing the button's HTML every tick swallowed clicks.
-      b.innerHTML = `<b>${NAMES[u][0]} <span class="n" style="font-weight:400;color:var(--dim)"></span></b><span class="c"></span><small>${NAMES[u][1]}<span class="r"></span><span class="t"></span></small>`;
+      b.innerHTML = `<b>${NAMES[u][0]} <span class="n" style="font-weight:400;color:var(--dim)"></span></b><span class="c"></span><small>${NAMES[u][1]}<span class="r"></span><span class="t"></span></small><span class="tb"><i></i></span>`;
       b.onclick = () => { if (buy(s, u)) draw(); }; $("units").append(b);
     }
     if (!b) continue;
     const per = u === "worker" ? "" : u === "nurse" ? ` ${r.worker < 1000 ? r.worker.toFixed(2) : fmt(r.worker)} workers/s` : ` ${r.nurse < 1000 ? r.nurse.toFixed(2) : fmt(r.nurse)} nurses/s`;
     text(b.querySelector(".n"), "×" + fmt(s[u])); text(b.querySelector(".c"), fmt(cost(s, u))); text(b.querySelector(".r"), per && " Now:" + per + ".");
-    const nt = nextTier(s[u]); text(b.querySelector(".t"), nt ? ` Own ${nt} for ×${TIER_X[u]} output.` : "");
+    const nt = nextTier(s[u]), pt = [0, ...TIERS].filter(t => t <= Math.floor(s[u])).pop();
+    text(b.querySelector(".t"), nt ? ` Own ${nt} for ×${TIER_X[u]} output.` : "");
+    b.querySelector(".tb i").style.width = nt ? (Math.floor(s[u]) - pt) / (nt - pt) * 100 + "%" : "100%";
     b.disabled = s.food < cost(s, u);
   }
   for (const up of UPGRADES) {
@@ -132,17 +153,17 @@ function draw() {
   const can = s.total >= SWARM_AT; $("swarm").hidden = !can;
   if (can && !$("swarm").children.length) {
     $("swarm").innerHTML = `<b>Swarm</b><p style="margin:.25rem 0">Send out queens to found a new colony. You start over, but every colony you've founded adds +50% to all food forever.</p><button>Swarm and start colony ${s.colonies + 2}</button>`;
-    $("swarm").querySelector("button").onclick = () => { s = swarm(s); hill.reset(s); $("units").innerHTML = $("ups").innerHTML = $("swarm").innerHTML = ""; say(`Colony ${s.colonies + 1} begins. Food ×${1 + 0.5 * s.colonies}.`); save(); draw(); };
+    $("swarm").querySelector("button").onclick = () => { s = swarm(s); $("units").innerHTML = $("ups").innerHTML = $("swarm").innerHTML = ""; say(`Colony ${s.colonies + 1} begins. Food ×${1 + 0.5 * s.colonies}.`); save(); draw(); };
   }
 }
 // Old journal lines aren't saved; replay the ones already reached so the log isn't empty.
 for (const [at, line] of STORY) if (s.seen.includes(at)) say(line);
 function float(x, y, t, big) {
   const el = document.createElement("span"); el.className = "float" + (big ? " big" : ""); el.textContent = t;
-  el.style.left = x + "px"; el.style.top = y + "px"; el.onanimationend = () => el.remove(); $("hillbox").append(el);
+  el.style.left = x + "px"; el.style.top = y + "px"; el.onanimationend = () => el.remove(); $("tapzone").append(el);
 }
 $("forage").onclick = e => {
-  const r = $("hillbox").getBoundingClientRect(), pointer = e.detail > 0;
+  const r = $("tapzone").getBoundingClientRect(), pointer = e.detail > 0;
   float(pointer ? e.clientX - r.left : r.width / 2, pointer ? e.clientY - r.top : r.height / 2, "+" + fmt(gain(s, clickValue(s))));
   draw();
 };
@@ -154,20 +175,19 @@ function windfallTick(now) {
   if (!w.hidden && now > findGone) w.hidden = true;
   if (w.hidden && now > nextFind && s.total >= 10) {
     const name = FINDS[Math.floor(Math.random() * FINDS.length)];
-    w.textContent = name.replace(/^An? /, "").replace(/^./, c => c.toUpperCase()) + "!";
-    w.dataset.name = name; w.style.left = 12 + Math.random() * 76 + "%"; w.style.top = "15%";
+    w.innerHTML = `<b>${name}!</b><span>Tap to collect a minute of food</span><i class="timer"></i>`;
+    w.dataset.name = name;
     w.hidden = false; findGone = now + 12e3; nextFind = now + 45e3 + Math.random() * 75e3;
   }
 }
 $("windfall").onclick = e => {
-  const w = $("windfall"), f = gain(s, windfall(s)), r = $("hillbox").getBoundingClientRect(), b = w.getBoundingClientRect();
-  w.hidden = true; float(b.left - r.left + b.width / 2, b.top - r.top, "+" + fmt(f), true);
+  const w = $("windfall"), f = gain(s, windfall(s)), r = $("tapzone").getBoundingClientRect();
+  w.hidden = true; float(r.width / 2, 0, "+" + fmt(f), true);
   say(`${w.dataset.name}! The workers haul in ${fmt(f)} food.`); draw();
 };
 $("wipe").onclick = () => { if (confirm("Erase your colony and start over?")) { wiped = true; localStorage.removeItem(KEY); location.reload(); } };
 let last = performance.now();
 setInterval(() => { const now = performance.now(); step(s, Math.min((now - last) / 1000, 3600)); last = now; windfallTick(now); draw(); }, 100);
-const hill = Hill($("cv"), () => s); hill.reset(s);
 setInterval(save, 5000); addEventListener("visibilitychange", save); addEventListener("pagehide", save);
 draw();
 </script>
