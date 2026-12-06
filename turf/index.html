@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<title>Turf.io – claim the map</title>
+<meta name="description" content="Leave your land, draw a loop, get home and it's yours. Cut other players' trails, don't get cut. A quick .io-style territory game against bots. Free.">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/rubik@5.2.8/500.css"><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/rubik@5.2.8/800.css">
+<style>
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0;height:100%;overflow:hidden;background:#eef1f7;font:500 15px Rubik,system-ui,sans-serif;color:#1a1d2e;overscroll-behavior:none}
+canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none}
+.hud{position:fixed;pointer-events:none;z-index:2}
+.me{top:.7rem;left:.7rem;background:#fffd;border-radius:12px;padding:.45rem .8rem;box-shadow:0 2px 8px #0001}
+.me b{font-size:1.5rem;font-weight:800}
+.me small{display:block;color:#5d6380}
+.lb{top:.7rem;right:.7rem;background:#fffd;border-radius:12px;padding:.45rem .7rem;min-width:10.5rem;box-shadow:0 2px 8px #0001;font-size:.85rem}
+.lb div{display:flex;justify-content:space-between;gap:.8rem;padding:.08rem 0}
+.lb .you{font-weight:800}
+.lb i{display:inline-block;width:.6rem;height:.6rem;border-radius:3px;margin-right:.35rem}
+.feed{bottom:.7rem;left:.7rem;display:flex;flex-direction:column;gap:.25rem;font-size:.85rem}
+.feed div{background:#fffd;border-radius:8px;padding:.25rem .55rem;animation:fin .2s}
+@keyframes fin{from{opacity:0;transform:translateX(-8px)}}
+#mini{position:fixed;right:.7rem;bottom:.7rem;width:110px;height:110px;border-radius:10px;background:#fff;box-shadow:0 2px 8px #0002;z-index:2;inset:auto .7rem .7rem auto}
+.banner{position:fixed;left:50%;top:22%;transform:translateX(-50%);font:800 1.8rem Rubik,sans-serif;color:#fff;text-shadow:0 3px 0 #0003;pointer-events:none;z-index:3;animation:pop .9s forwards}
+@keyframes pop{0%{transform:translateX(-50%) scale(.6);opacity:0}20%{transform:translateX(-50%) scale(1.1);opacity:1}80%{opacity:1}100%{opacity:0;transform:translateX(-50%) translateY(-20px)}}
+.screen{position:fixed;inset:0;display:grid;place-items:center;z-index:5;background:#eef1f7aa;backdrop-filter:blur(3px)}
+.card{background:#fff;border-radius:22px;padding:1.6rem 1.5rem;width:min(22rem,92vw);text-align:center;box-shadow:0 20px 50px #0002}
+.card h1{font:800 2.6rem Rubik,sans-serif;margin:0;letter-spacing:-.03em}
+.card h1 span{color:#1c7ed6}
+.card p{color:#5d6380;margin:.3rem 0 1rem}
+.card input{width:100%;font:500 1.1rem Rubik,sans-serif;padding:.7rem .9rem;border:2px solid #dde1ee;border-radius:12px;text-align:center;outline:none}
+.card input:focus{border-color:#1c7ed6}
+.sw{display:flex;gap:.4rem;justify-content:center;margin:.8rem 0}
+.sw button{width:1.9rem;height:1.9rem;border-radius:50%;border:3px solid #fff;box-shadow:0 0 0 2px #dde1ee;cursor:pointer}
+.sw button[aria-pressed=true]{box-shadow:0 0 0 3px #1a1d2e}
+.play{width:100%;font:800 1.3rem Rubik,sans-serif;background:#2f9e44;color:#fff;border:0;border-radius:14px;padding:.85rem;cursor:pointer;box-shadow:0 4px 0 #237032}
+.play:active{transform:translateY(3px);box-shadow:0 1px 0 #237032}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:.5rem;margin:.8rem 0 1rem}
+.stats div{background:#f2f4fb;border-radius:12px;padding:.5rem}
+.stats b{display:block;font-size:1.3rem}
+.stats small{color:#5d6380}
+.small{font-size:.8rem;color:#8a90aa;margin-top:.8rem}
+.small a{color:#8a90aa}
+.mute{position:fixed;left:.7rem;top:4.6rem;z-index:2;background:#fffd;border:0;border-radius:10px;padding:.3rem .5rem;cursor:pointer}
+</style></head><body>
+<canvas id="c"></canvas><canvas id="mini" width="220" height="220"></canvas>
+<div class="hud me" id="me" hidden><b id="pct">0%</b><small id="rank"></small></div>
+<div class="hud lb" id="lb"></div>
+<div class="hud feed" id="feed"></div>
+<button class="mute" id="mute" aria-label="sound">🔊</button>
+<div class="screen" id="start"><div class="card">
+  <h1>Turf<span>.io</span></h1><p>Leave your land, draw a loop, get home and it's yours.</p>
+  <input id="name" maxlength="14" placeholder="Your name" autocomplete="off">
+  <div class="sw" id="sw"></div>
+  <button class="play" id="play">Play</button>
+  <p class="small">Arrow keys / WASD, or swipe. Cut trails to knock players out; never cross your own.<br>You play against bots. <a href="../">More games</a></p>
+</div></div>
+<div class="screen" id="dead" hidden><div class="card">
+  <h1 id="dead-h" style="font-size:1.9rem">Cut!</h1><p id="dead-p"></p>
+  <div class="stats"><div><b id="s-best">0%</b><small>best land</small></div><div><b id="s-kills">0</b><small>knockouts</small></div><div><b id="s-time">0:00</b><small>alive</small></div><div><b id="s-rank">#1</b><small>best rank</small></div></div>
+  <button class="play" id="again">Play again</button><p class="small" id="record"></p>
+</div></div>
+<script src="../kit/sfx.js"></script><script src="logic.js"></script>
+<script>
+const $ = id => document.getElementById(id), cv = $("c"), cx = cv.getContext("2d"), mini = $("mini"), mx = mini.getContext("2d");
+const N = 90, STEP = 1 / 8, BOTS = 11;
+let W, me = null, acc = 0, last = 0, camX = N / 2, camY = N / 2, shake = 0, flashAt = new Float32Array(N * N), floats = [], usedNames = new Set(), bestRank = 99, playing = false;
+let myColor = localStorage.getItem("turf-color") || COLORS[1];
+function pickName() { const left = NAMES.filter(n => !usedNames.has(n)); const n = left[Math.floor(Math.random() * left.length)] || "guest" + Math.floor(Math.random() * 999); usedNames.add(n); return n; }
+function setup() {
+  W = newWorld(N); usedNames = new Set(); flashAt.fill(0);
+  const cols = COLORS.filter(c => c !== myColor);
+  for (let k = 0; k < BOTS; k++) { const b = addPlayer(W, pickName(), cols[k % cols.length], true); b.greed = 3 + Math.floor(Math.random() * 8); }
+}
+function startGame() {
+  const nm = ($("name").value.trim() || "you").slice(0, 14); localStorage.setItem("turf-name", nm);
+  if (!W) setup();
+  if (me) { me.alive = false; } me = W.players.find(p => !p.bot);
+  if (!me) { me = addPlayer(W, nm, myColor, false); } else { me.name = nm; me.color = myColor; spawn(W, me); }
+  for (const b of W.players) if (b.bot && b.color === myColor) b.color = COLORS.find(c => !W.players.some(o => o.color === c)) || "#868e96";
+  me.name = nm; bestRank = 99; playing = true; $("start").hidden = true; $("dead").hidden = true; $("me").hidden = false;
+  camX = me.x; camY = me.y;
+}
+// ---- input
+const KEYS = {ArrowUp: "up", w: "up", W: "up", ArrowDown: "down", s: "down", S: "down", ArrowLeft: "left", a: "left", A: "left", ArrowRight: "right", d: "right", D: "right"};
+addEventListener("keydown", e => { if (document.activeElement === $("name")) { if (e.key === "Enter") $("play").click(); return; } const d = KEYS[e.key]; if (d && me?.alive) { e.preventDefault(); turn(me, d); } if (e.key === "Enter" && !$("dead").hidden) $("again").click(); });
+let sw = null;
+cv.addEventListener("pointerdown", e => sw = [e.clientX, e.clientY]);
+cv.addEventListener("pointermove", e => { if (!sw || !me?.alive) return; const dx = e.clientX - sw[0], dy = e.clientY - sw[1]; if (Math.hypot(dx, dy) < 22) return;
+  turn(me, Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? "right" : "left") : (dy > 0 ? "down" : "up")); sw = [e.clientX, e.clientY]; });
+addEventListener("pointerup", () => sw = null);
+// ---- game loop
+function feed(html) { const d = document.createElement("div"); d.innerHTML = html; $("feed").prepend(d); while ($("feed").children.length > 4) $("feed").lastChild.remove(); setTimeout(() => d.remove(), 5000); }
+const tag = p => `<b style="color:${p.color}">${p.name}</b>`;
+function banner(t, color) { const b = document.createElement("div"); b.className = "banner"; b.textContent = t; b.style.color = color || "#fff"; document.body.append(b); setTimeout(() => b.remove(), 900); }
+function simStep() {
+  for (const p of W.players) if (p.bot) botThink(W, p);
+  const before = me && me.alive ? area(W, me.id) : 0, ownSnap = W.own.slice();
+  for (const e of stepWorld(W)) {
+    if (e.type === "capture") { const now = performance.now(); for (let i = 0; i < N * N; i++) if (W.own[i] === e.p.id && ownSnap[i] !== e.p.id) flashAt[i] = now;
+      if (e.p === me) { const g = (area(W, me.id) - before) / (N * N) * 100; SFX.play("capture"); floats.push({x: me.x, y: me.y, t: now, v: "+" + g.toFixed(1) + "%"}); } }
+    if (e.type === "kill") { const v = e.victim, by = e.by;
+      if (v === me) { SFX.play("die"); shake = 1; dead(e); }
+      else if (by === me) { SFX.play("pop"); shake = .5; banner("You cut " + v.name + "!", me.color); feed(`${tag(me)} cut ${tag(v)}`); }
+      else feed(by ? `${tag(by)} cut ${tag(v)}` : `${tag(v)} ${e.why}`);
+      if (v.bot) { usedNames.delete(v.name); setTimeout(() => { v.name = pickName(); spawn(W, v); v.greed = 3 + Math.floor(Math.random() * 8); feed(`${tag(v)} joined`); }, 2500 + Math.random() * 4000); }
+    }
+  }
+  if (me?.alive) { const r = rankOf(me); bestRank = Math.min(bestRank, r); }
+}
+function rankOf(p) { const a = area(W, p.id); return 1 + W.players.filter(o => o.alive && o !== p && area(W, o.id) > a).length; }
+function dead(e) {
+  playing = false; const t = (W.step - me.born) * STEP, best = me.best / (N * N) * 100;
+  $("dead-h").textContent = e.by ? "Cut by " + e.by.name : e.why === "hit the wall" ? "You hit the wall" : e.why === "crashed" ? "Head-on crash" : "You crossed your own trail";
+  $("dead-p").textContent = e.by ? "They ran over your trail before you got home." : "";
+  $("s-best").textContent = best.toFixed(1) + "%"; $("s-kills").textContent = me.kills; $("s-time").textContent = Math.floor(t / 60) + ":" + String(Math.floor(t % 60)).padStart(2, "0"); $("s-rank").textContent = "#" + bestRank;
+  const rec = JSON.parse(localStorage.getItem("turf-best") || "{}"); let msg = "";
+  if (!rec.land || best > rec.land) { rec.land = best; msg = "New best land!"; } if (!rec.kills || me.kills > rec.kills) rec.kills = Math.max(rec.kills || 0, me.kills);
+  localStorage.setItem("turf-best", JSON.stringify(rec)); $("record").textContent = msg || `Your best: ${rec.land.toFixed(1)}% land, ${rec.kills || 0} knockouts in one life.`;
+  setTimeout(() => { $("dead").hidden = false; }, 900);
+}
+// ---- drawing
+let cell = 24;
+function lerpPos(p, a) { return [p.px + (p.x - p.px) * a, p.py + (p.y - p.py) * a]; }
+function shade(hex, f) { const n = parseInt(hex.slice(1), 16), r = n >> 16, g = n >> 8 & 255, b = n & 255, m = v => Math.round(f > 0 ? v + (255 - v) * f : v * (1 + f)); return `rgb(${m(r)},${m(g)},${m(b)})`; }
+const tint = {}, dark = {}; const T = c => tint[c] ??= shade(c, .55), D = c => dark[c] ??= shade(c, -.25);
+function draw(a, now) {
+  const w = cv.clientWidth, h = cv.clientHeight, dpr = devicePixelRatio || 1; if (cv.width !== w * dpr) { cv.width = w * dpr; cv.height = h * dpr; }
+  cell = Math.max(16, Math.min(w, h) / 22);
+  const focus = me && (me.alive || !playing) && me.x !== undefined ? lerpPos(me, a) : [N / 2 + Math.sin(now / 4000) * 20, N / 2 + Math.cos(now / 5000) * 20];
+  camX += (focus[0] - camX) * .12; camY += (focus[1] - camY) * .12;
+  const sx = (Math.random() - .5) * shake * 10, sy = (Math.random() - .5) * shake * 10; shake = Math.max(0, shake - .04);
+  cx.setTransform(dpr, 0, 0, dpr, 0, 0); cx.fillStyle = "#dfe3ee"; cx.fillRect(0, 0, w, h);
+  cx.translate(w / 2 - (camX + .5) * cell + sx, h / 2 - (camY + .5) * cell + sy);
+  const x0 = Math.max(0, Math.floor(camX - w / 2 / cell) - 1), x1 = Math.min(N, Math.ceil(camX + w / 2 / cell) + 2), y0 = Math.max(0, Math.floor(camY - h / 2 / cell) - 1), y1 = Math.min(N, Math.ceil(camY + h / 2 / cell) + 2);
+  cx.fillStyle = "#f6f7fb"; cx.fillRect(0, 0, N * cell, N * cell);
+  cx.strokeStyle = "#e7eaf2"; cx.lineWidth = 1; cx.beginPath(); for (let x = x0; x <= x1; x++) { cx.moveTo(x * cell, y0 * cell); cx.lineTo(x * cell, y1 * cell); } for (let y = y0; y <= y1; y++) { cx.moveTo(x0 * cell, y * cell); cx.lineTo(x1 * cell, y * cell); } cx.stroke();
+  // land with a little depth
+  for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) { const i = y * N + x, o = W.own[i]; if (!o) continue; const c = W.players[o - 1].color;
+    cx.fillStyle = D(c); cx.fillRect(x * cell, y * cell + 3, cell + .5, cell + .5); }
+  for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) { const i = y * N + x, o = W.own[i]; if (!o) continue; const c = W.players[o - 1].color, f = Math.max(0, 1 - (now - flashAt[i]) / 450);
+    cx.fillStyle = f > 0 ? shade(c, .55 + .45 * f) : T(c); cx.fillRect(x * cell, y * cell, cell + .5, cell + .5); }
+  // trails
+  for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) { const t = W.trail[y * N + x]; if (!t) continue; cx.fillStyle = W.players[t - 1].color + "99"; cx.fillRect(x * cell + cell * .12, y * cell + cell * .12, cell * .76, cell * .76); }
+  // walls
+  cx.strokeStyle = "#ff6b6b"; cx.lineWidth = 4; cx.strokeRect(-2, -2, N * cell + 4, N * cell + 4);
+  // heads
+  cx.textAlign = "center"; cx.font = `800 ${Math.round(cell * .55)}px Rubik,sans-serif`;
+  for (const p of W.players) { if (!p.alive || p.x === undefined) continue; const [hx, hy] = lerpPos(p, a);
+    cx.fillStyle = D(p.color); cx.beginPath(); cx.roundRect(hx * cell - 1, hy * cell + 2, cell + 2, cell + 2, cell * .25); cx.fill();
+    cx.fillStyle = p.color; cx.beginPath(); cx.roundRect(hx * cell - 1, hy * cell - 2, cell + 2, cell + 2, cell * .25); cx.fill();
+    const [dx, dy] = DIRS[p.dir]; cx.fillStyle = "#fff"; for (const s of [-1, 1]) { cx.beginPath(); cx.arc(hx * cell + cell / 2 + dx * cell * .18 + (dy ? s * cell * .18 : 0), hy * cell + cell / 2 - 2 + dy * cell * .18 + (dx ? s * cell * .18 : 0), cell * .12, 0, 7); cx.fill(); }
+    cx.lineWidth = 4; cx.strokeStyle = "#fff"; cx.lineJoin = "round"; cx.strokeText(p.name, hx * cell + cell / 2, hy * cell - cell * .35); cx.fillStyle = p === me ? "#1a1d2e" : "#5d6380"; cx.fillText(p.name, hx * cell + cell / 2, hy * cell - cell * .35); }
+  floats = floats.filter(f => now - f.t < 1100);
+  for (const f of floats) { const k = (now - f.t) / 1100; cx.globalAlpha = 1 - k; cx.lineWidth = 5; cx.strokeStyle = "#fff"; cx.strokeText(f.v, f.x * cell + cell / 2, f.y * cell - cell - k * 40); cx.fillStyle = me.color; cx.fillText(f.v, f.x * cell + cell / 2, f.y * cell - cell - k * 40); cx.globalAlpha = 1; }
+}
+function drawMini() {
+  const s = 220 / N; mx.clearRect(0, 0, 220, 220); mx.fillStyle = "#f6f7fb"; mx.fillRect(0, 0, 220, 220);
+  for (let i = 0; i < N * N; i++) { const o = W.own[i]; if (!o) continue; mx.fillStyle = W.players[o - 1].color + (W.players[o - 1] === me ? "" : "88"); mx.fillRect((i % N) * s, ((i / N) | 0) * s, s + .3, s + .3); }
+  if (me?.alive) { mx.strokeStyle = "#1a1d2e"; mx.lineWidth = 3; mx.strokeRect(me.x * s - 6, me.y * s - 6, 12, 12); }
+}
+function hud() {
+  const rows = W.players.filter(p => p.alive).map(p => [p, area(W, p.id)]).sort((a, b) => b[1] - a[1]);
+  const top = rows.slice(0, 5); if (me?.alive && !top.some(r => r[0] === me)) top.push(rows.find(r => r[0] === me));
+  $("lb").innerHTML = "<b>Leaderboard</b>" + top.map(([p, a]) => `<div class="${p === me ? "you" : ""}"><span><i style="background:${p.color}"></i>${rows.indexOf(rows.find(r => r[0] === p)) + 1}. ${p.name}</span><span>${(a / (N * N) * 100).toFixed(1)}%</span></div>`).join("");
+  if (me?.alive) { $("pct").textContent = (area(W, me.id) / (N * N) * 100).toFixed(1) + "%"; $("rank").textContent = `Rank ${rankOf(me)} of ${rows.length} · ${me.kills} knockout${me.kills === 1 ? "" : "s"}`; }
+}
+let hudAcc = 0;
+function loop(t) {
+  const dt = Math.min(.1, (t - (last || t)) / 1000); last = t; acc += dt;
+  while (acc >= STEP) { acc -= STEP; simStep(); }
+  draw(acc / STEP, t); hudAcc += dt; if (hudAcc > .25) { hudAcc = 0; hud(); drawMini(); }
+  requestAnimationFrame(loop);
+}
+// ---- menus
+$("name").value = localStorage.getItem("turf-name") || "";
+$("sw").replaceChildren(...COLORS.slice(0, 8).map(c => { const b = document.createElement("button"); b.style.background = c; b.setAttribute("aria-label", "colour"); b.setAttribute("aria-pressed", c === myColor);
+  b.onclick = () => { myColor = c; localStorage.setItem("turf-color", c); document.querySelectorAll("#sw button").forEach(x => x.setAttribute("aria-pressed", x === b)); }; return b; }));
+$("play").onclick = startGame; $("again").onclick = startGame;
+$("mute").onclick = () => { $("mute").textContent = SFX.toggle() ? "🔇" : "🔊"; }; $("mute").textContent = SFX.muted ? "🔇" : "🔊";
+setup(); requestAnimationFrame(loop);
+</script>
+</body></html>

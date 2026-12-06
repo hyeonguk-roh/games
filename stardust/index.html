@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Stardust – an idle space game</title>
+<meta name="description" content="Tap the star, gather stardust, build comets, moons and galaxies that orbit it. Catch shooting stars and go supernova. Free, saves in your browser.">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/rubik@5.2.8/500.css"><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/rubik@5.2.8/700.css">
+<style>
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:#0b0d1a;color:#e9ecf5;font:500 15px/1.4 Rubik,system-ui,sans-serif;overscroll-behavior:none}
+a{color:#8f96b8}
+.app{max-width:68rem;margin:0 auto;padding:.6rem .9rem 2rem;display:grid;grid-template-columns:1fr 26rem;gap:1rem}
+@media (max-width:52rem){.app{grid-template-columns:1fr}}
+.top{display:flex;justify-content:space-between;align-items:center;grid-column:1/-1}
+.top h1{margin:0;font-size:1.4rem;letter-spacing:-.02em}
+.top .r{display:flex;gap:.8rem;align-items:center}
+.icon{background:none;border:1px solid #2a2f4a;color:#c5cae0;border-radius:10px;padding:.3rem .6rem;cursor:pointer;font:inherit}
+.left{position:relative}
+.count{text-align:center}
+.count b{display:block;font-size:clamp(2rem,6vw,2.8rem);font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.count small{color:#8f96b8;font-size:1rem}
+.count .fz{color:#ffd43b}
+canvas{width:100%;height:min(62vh,30rem);}
+@media (max-width:52rem){canvas{height:42vh}}
+canvas{display:block;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+.panel{background:#131630;border:1px solid #23284a;border-radius:16px;padding:.6rem;display:flex;flex-direction:column;gap:.5rem;max-height:calc(100vh - 5rem);overflow:auto}
+@media (max-width:52rem){.panel{max-height:none}}
+.tabs{display:flex;gap:.3rem}
+.tabs button{flex:1;font:inherit;background:#1b1f3d;border:0;color:#8f96b8;border-radius:10px;padding:.45rem;cursor:pointer;position:relative}
+.tabs button[aria-selected=true]{background:#2c3266;color:#fff}
+.tabs .dot{position:absolute;top:.25rem;right:.4rem;width:.5rem;height:.5rem;border-radius:50%;background:#ffd43b}
+.amt{display:flex;gap:.3rem;justify-content:flex-end}
+.amt button{font:inherit;font-size:.8rem;background:#1b1f3d;border:0;color:#8f96b8;border-radius:8px;padding:.2rem .6rem;cursor:pointer}
+.amt button[aria-pressed=true]{background:#e9ecf5;color:#0b0d1a}
+.gen{display:grid;grid-template-columns:2.6rem 1fr auto;gap:.6rem;align-items:center;background:#1b1f3d;border:1px solid transparent;border-radius:12px;padding:.5rem .6rem;cursor:pointer;text-align:left;font:inherit;color:inherit;width:100%;transition:transform .08s,border-color .2s}
+.gen:active{transform:scale(.98)}
+.gen.can{border-color:#3d4ba0}
+.gen.no{opacity:.55;cursor:default}
+.gen.locked{opacity:.35;cursor:default}
+.gen .orb{width:2.6rem;height:2.6rem;border-radius:50%;display:grid;place-items:center;font-weight:700;color:#0b0d1a;font-size:1.05rem}
+.gen .nm{font-weight:700}
+.gen .sub{font-size:.78rem;color:#8f96b8}
+.gen .pr{text-align:right;font-size:.85rem}
+.gen .pr b{display:block;font-size:.95rem}
+.gen .bar{grid-column:1/-1;height:4px;background:#0b0d1a;border-radius:9px;overflow:hidden;margin-top:-.15rem}
+.gen .bar i{display:block;height:100%;background:#4c6ef5}
+.up{display:flex;justify-content:space-between;align-items:center;gap:.6rem;background:#1b1f3d;border:1px solid transparent;border-radius:12px;padding:.55rem .7rem;cursor:pointer;font:inherit;color:inherit;text-align:left;width:100%}
+.up.can{border-color:#f59f00}
+.up.no{opacity:.55;cursor:default}
+.up .sub{font-size:.78rem;color:#8f96b8}
+.up.new{animation:glow 1.2s 2}
+@keyframes glow{50%{box-shadow:0 0 0 3px #ffd43b66}}
+.empty{color:#8f96b8;font-size:.9rem;padding:.6rem;text-align:center}
+.ach{display:grid;grid-template-columns:repeat(auto-fill,minmax(7rem,1fr));gap:.4rem}
+.ach span{background:#1b1f3d;border-radius:10px;padding:.45rem;font-size:.78rem;text-align:center;color:#4a5078}
+.ach span.got{color:#ffd43b;background:#2a2547}
+.nova{background:linear-gradient(135deg,#3b1f5c,#5c1f3b);border-radius:12px;padding:.7rem;display:none}
+.nova b{font-size:1.05rem}
+.nova .btn{margin-top:.5rem;width:100%}
+.btn{font:700 1rem Rubik,sans-serif;background:#ffd43b;color:#0b0d1a;border:0;border-radius:12px;padding:.7rem 1rem;cursor:pointer;box-shadow:0 3px 0 #b08900}
+.btn:disabled{opacity:.4;cursor:default}
+.btn.ghost{background:#1b1f3d;color:#e9ecf5;box-shadow:none}
+dialog{background:#131630;color:#e9ecf5;border:1px solid #2c3266;border-radius:18px;padding:1.4rem;max-width:22rem;text-align:center}
+dialog::backdrop{background:#000a}
+dialog h2{margin:0 0 .3rem}dialog p{color:#a5abc8}
+.toasts{position:fixed;left:50%;top:.6rem;transform:translateX(-50%);display:flex;flex-direction:column;gap:.4rem;align-items:center;z-index:9;pointer-events:none}
+.toast{background:#e9ecf5;color:#0b0d1a;padding:.5rem .9rem;border-radius:10px;font-weight:700;animation:tin .25s}
+.toast small{display:block;font-weight:500;color:#555b75}
+@keyframes tin{from{transform:translateY(-10px);opacity:0}}
+.tut{position:absolute;left:50%;top:58%;transform:translateX(-50%);background:#e9ecf5;color:#0b0d1a;padding:.4rem .8rem;border-radius:99px;font-weight:700;pointer-events:none;animation:bob 1s infinite alternate}
+@keyframes bob{to{transform:translate(-50%,-6px)}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style></head><body>
+<div class="app">
+<div class="top"><h1>Stardust</h1><div class="r"><button class="icon" id="mute" aria-label="sound">🔊</button><a href="../">All games</a></div></div>
+<div class="left">
+  <div class="count"><b id="dust">0</b><small id="rate">0 per second</small></div>
+  <canvas id="c" aria-label="The star. Tap to gather stardust."></canvas>
+  <div class="tut" id="tut">Tap the star</div>
+</div>
+<div class="panel">
+  <div class="nova" id="nova"><b>Supernova</b><div class="sub" id="nova-t"></div><button class="btn" id="nova-b">Go supernova</button></div>
+  <div class="tabs" role="tablist"><button data-t="build" aria-selected="true">Build</button><button data-t="ups">Upgrades<span class="dot" id="updot" hidden></span></button><button data-t="ach">Trophies</button></div>
+  <div id="tab-build"><div class="amt" id="amt"><button data-n="1" aria-pressed="true">×1</button><button data-n="10">×10</button><button data-n="max">Max</button></div><div id="gens" style="display:flex;flex-direction:column;gap:.4rem;margin-top:.4rem"></div></div>
+  <div id="tab-ups" hidden></div>
+  <div id="tab-ach" hidden><div class="ach" id="ach"></div></div>
+  <p class="sub" style="color:#5c6390;font-size:.75rem;margin:.3rem 0 0">Saves automatically in this browser. Keeps earning while you're away (up to 8 hours). <a href="#" id="wipe">Start over</a></p>
+</div>
+</div>
+<dialog id="dlg"><h2 id="dlg-h"></h2><p id="dlg-p"></p><div style="display:flex;gap:.5rem"><button class="btn ghost" id="dlg-no" hidden>Cancel</button><button class="btn" id="dlg-ok" style="flex:1">Nice</button></div></dialog>
+<div class="toasts" id="toasts"></div>
+<script src="../kit/sfx.js"></script><script src="logic.js"></script>
+<script>
+const $ = id => document.getElementById(id), cv = $("c"), cx = cv.getContext("2d");
+let S = load(), amt = "1", tab = "build", seenUps = new Set(JSON.parse(localStorage.getItem("stardust-seen") || "[]"));
+function load() { try { const s = JSON.parse(localStorage.getItem("stardust")); if (s && s.owned) return Object.assign(newState(), s); } catch {} return newState(); }
+function save() { S.saved = Date.now(); localStorage.setItem("stardust", JSON.stringify(S)); }
+// ---- toasts & dialog
+function toast(h, sub) { while ($("toasts").children.length >= 3) $("toasts").firstChild.remove(); const t = document.createElement("div"); t.className = "toast"; t.innerHTML = h + (sub ? `<small>${sub}</small>` : ""); $("toasts").append(t); setTimeout(() => t.remove(), 2600); }
+function dialog(h, p, ok = "Nice", onOk, cancel) { $("dlg-h").textContent = h; $("dlg-p").textContent = p; $("dlg-ok").textContent = ok; $("dlg-no").hidden = !cancel;
+  $("dlg-ok").onclick = () => { $("dlg").close(); onOk?.(); }; $("dlg-no").onclick = () => $("dlg").close(); $("dlg").showModal(); }
+// ---- canvas scene
+let W = 0, H = 0, dpr = 1, pulse = 0, parts = [], floats = [], bg = [], shoot = null, nextShoot = 40 + Math.random() * 40, tPrev = 0;
+function resize() { dpr = devicePixelRatio || 1; W = cv.clientWidth; H = cv.clientHeight; cv.width = W * dpr; cv.height = H * dpr;
+  bg = [...Array(90)].map(() => ({x: Math.random() * W, y: Math.random() * H, r: Math.random() * 1.3 + .2, p: Math.random() * 6})); }
+const R = () => Math.min(W, H) * .16;
+function tapAt(x, y) {
+  if (shoot && Math.hypot(x - shoot.x, y - shoot.y) < 40) return catchShoot();
+  const cxm = W / 2, cym = H / 2; if (Math.hypot(x - cxm, y - cym) > R() * 1.6) return;
+  const v = click(S); pulse = 1; SFX.play("click"); $("tut").hidden = true;
+  for (let i = 0; i < 8; i++) { const a = Math.random() * 6.28, s = 1.5 + Math.random() * 3; parts.push({x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: 1, c: S.frenzy > 0 ? "#ffd43b" : "#a5d8ff"}); }
+  floats.push({x: x + (Math.random() - .5) * 30, y: y - 10, v: "+" + fmt(v), life: 1});
+}
+cv.addEventListener("pointerdown", e => { const r = cv.getBoundingClientRect(); tapAt(e.clientX - r.left, e.clientY - r.top); });
+addEventListener("keydown", e => { if (e.key === " " && document.activeElement === document.body) { e.preventDefault(); tapAt(W / 2, H / 2); } });
+function catchShoot() {
+  const r = catchStar(S); SFX.play("win");
+  for (let i = 0; i < 30; i++) { const a = Math.random() * 6.28, s = 2 + Math.random() * 5; parts.push({x: shoot.x, y: shoot.y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: 1.4, c: "#ffd43b"}); }
+  toast(r.kind === "frenzy" ? "Star frenzy! ×7 for 15s" : "Wish granted: +" + fmt(r.v));
+  shoot = null; nextShoot = (40 + Math.random() * 60) / effects(S).starRate;
+}
+function scene(t, dt) {
+  cx.setTransform(dpr, 0, 0, dpr, 0, 0); cx.clearRect(0, 0, W, H);
+  for (const s of bg) { cx.globalAlpha = .35 + .35 * Math.sin(t / 900 + s.p); cx.fillStyle = "#fff"; cx.beginPath(); cx.arc(s.x, s.y, s.r, 0, 7); cx.fill(); }
+  cx.globalAlpha = 1;
+  const cxm = W / 2, cym = H / 2, r = R() * (1 + pulse * .08), E = effects(S);
+  // orbits
+  GENS.forEach((g, i) => { const n = S.owned[i]; if (!n) return; const rr = R() * (1.45 + i * .26), dots = Math.min(n, 14), sp = (.00035 - i * .00003) * (i % 2 ? -1 : 1);
+    cx.strokeStyle = "#ffffff10"; cx.lineWidth = 1; cx.beginPath(); cx.ellipse(cxm, cym, rr, rr * .55, 0, 0, 7); cx.stroke();
+    for (let k = 0; k < dots; k++) { const a = t * sp + k / dots * 6.283 + i; cx.fillStyle = g.color; cx.beginPath(); cx.arc(cxm + Math.cos(a) * rr, cym + Math.sin(a) * rr * .55, 2.5 + i * .55, 0, 7); cx.fill(); } });
+  // star
+  const glow = cx.createRadialGradient(cxm, cym, r * .2, cxm, cym, r * 2.4); const hot = S.frenzy > 0;
+  glow.addColorStop(0, hot ? "#ffe066cc" : "#a5d8ffaa"); glow.addColorStop(1, "#0b0d1a00"); cx.fillStyle = glow; cx.beginPath(); cx.arc(cxm, cym, r * 2.4, 0, 7); cx.fill();
+  const core = cx.createRadialGradient(cxm - r * .3, cym - r * .3, r * .1, cxm, cym, r); core.addColorStop(0, "#fff"); core.addColorStop(1, hot ? "#ffd43b" : "#74c0fc");
+  cx.fillStyle = core; cx.beginPath(); cx.arc(cxm, cym, r, 0, 7); cx.fill();
+  pulse = Math.max(0, pulse - dt * 6);
+  // shooting star
+  if (shoot) { shoot.x += shoot.vx * dt; shoot.y += shoot.vy * dt; shoot.t += dt;
+    const tail = cx.createLinearGradient(shoot.x, shoot.y, shoot.x - shoot.vx * .25, shoot.y - shoot.vy * .25); tail.addColorStop(0, "#ffd43b"); tail.addColorStop(1, "#ffd43b00");
+    cx.strokeStyle = tail; cx.lineWidth = 4; cx.lineCap = "round"; cx.beginPath(); cx.moveTo(shoot.x, shoot.y); cx.lineTo(shoot.x - shoot.vx * .25, shoot.y - shoot.vy * .25); cx.stroke();
+    cx.fillStyle = "#fff"; cx.beginPath(); cx.arc(shoot.x, shoot.y, 5 + Math.sin(t / 80) * 1.5, 0, 7); cx.fill();
+    if (shoot.x < -50 || shoot.x > W + 50 || shoot.y > H + 50) { shoot = null; nextShoot = (40 + Math.random() * 60) / E.starRate; } }
+  // particles + floating numbers
+  parts = parts.filter(p => (p.x += p.vx, p.y += p.vy, p.vy += .05, p.life -= dt * 1.6) > 0);
+  for (const p of parts) { cx.globalAlpha = Math.min(1, p.life); cx.fillStyle = p.c; cx.fillRect(p.x - 2, p.y - 2, 4, 4); }
+  floats = floats.filter(f => (f.y -= 40 * dt, f.life -= dt * 1.1) > 0);
+  cx.font = "700 18px Rubik,sans-serif"; cx.textAlign = "center";
+  cx.lineWidth = 4; cx.strokeStyle = "#0b0d1a"; cx.lineJoin = "round";
+  for (const f of floats) { cx.globalAlpha = Math.min(1, f.life * 1.5); cx.strokeText(f.v, f.x, f.y); cx.fillStyle = "#fff"; cx.fillText(f.v, f.x, f.y); }
+  cx.globalAlpha = 1;
+}
+// ---- panel
+const ui = {gens: [], ups: new Map()};
+function buildGens() {
+  ui.gens = GENS.map((g, i) => { const b = document.createElement("button"); b.className = "gen"; b.innerHTML = `<span class="orb" style="background:${g.color}"></span><span><span class="nm"></span><br><span class="sub"></span></span><span class="pr"><b></b><span class="sub"></span></span><span class="bar"><i></i></span>`;
+    b.onclick = () => { const n = amt === "max" ? maxAfford(S, i) : +amt; if (n && buy(S, i, n)) { SFX.play("buy"); pulse = .6; const before = MILESTONES.filter(m => S.owned[i] - n >= m).length, after = MILESTONES.filter(m => S.owned[i] >= m).length;
+      if (after > before) { SFX.play("up"); toast(`${g.name}s ×2!`, `${S.owned[i]} owned`); } refresh(); } };
+    return b; });
+  $("gens").replaceChildren(...ui.gens);
+}
+function refresh() {
+  const E = effects(S), r = rate(S, E);
+  $("dust").textContent = fmt(S.dust); $("rate").innerHTML = (S.frenzy > 0 ? `<span class="fz">×7 frenzy ${Math.ceil(S.frenzy)}s · </span>` : "") + fmt(r) + " per second" + (S.novas ? ` · ${S.novas} nova${S.novas > 1 ? "s" : ""} (+${S.novas * 10}%)` : "");
+  let shown = 0;
+  GENS.forEach((g, i) => { const b = ui.gens[i], n = amt === "max" ? Math.max(1, maxAfford(S, i)) : +amt, c = cost(S, i, n);
+    const prevOwned = i === 0 || S.owned[i - 1] > 0 || S.owned[i] > 0, reveal = prevOwned || S.total >= g.cost * .5;
+    b.hidden = !reveal && shown > 0; if (!b.hidden) shown++;
+    const locked = !reveal; b.className = "gen " + (locked ? "locked" : c <= S.dust ? "can" : "no");
+    b.querySelector(".nm").textContent = locked ? "???" : g.name + (S.owned[i] ? ` · ${S.owned[i]}` : "");
+    const each = g.rate * E.gen[i] * E.all; b.querySelector(".sub").textContent = locked ? "Keep gathering" : `+${fmt(each)}/s each`;
+    b.querySelector(".pr b").textContent = fmt(c); b.querySelector(".pr .sub").textContent = n > 1 ? "×" + n : "";
+    const next = MILESTONES.find(m => m > S.owned[i]), prev = [...MILESTONES].reverse().find(m => m <= S.owned[i]) || 0;
+    b.querySelector(".bar i").style.width = next ? ((S.owned[i] - prev) / (next - prev) * 100) + "%" : "100%";
+    b.title = next ? `${next} owned doubles their output` : "";
+  });
+  // upgrades
+  const av = available(S).sort((a, b) => a.cost - b.cost);
+  const nw = av.some(u => !seenUps.has(u.id)); $("updot").hidden = !nw || tab === "ups";
+  if (tab === "ups") { av.forEach(u => seenUps.add(u.id)); localStorage.setItem("stardust-seen", JSON.stringify([...seenUps])); }
+  const key = av.map(u => u.id).join();
+  if (key !== ui.upKey) { ui.upKey = key; $("tab-ups").replaceChildren(...(av.length ? av.map(u => { const b = document.createElement("button"); b.className = "up" + (ui.ups.has(u.id) ? "" : " new"); ui.ups.set(u.id, 1);
+      b.innerHTML = `<span><b>${u.name}</b><br><span class="sub">${u.text}</span></span><b class="c">${fmt(u.cost)}</b>`; b.dataset.id = u.id;
+      b.onclick = () => { if (buyUp(S, u.id)) { SFX.play("up"); toast(u.name, u.text); refresh(); } }; return b; }) : [Object.assign(document.createElement("div"), {className: "empty", textContent: "New upgrades appear as you grow. Own 10 of something, click more, catch shooting stars…"})])); }
+  [...$("tab-ups").querySelectorAll(".up")].forEach(b => { const u = UPGRADES.find(x => x.id === b.dataset.id); b.classList.toggle("can", u.cost <= S.dust); b.classList.toggle("no", u.cost > S.dust); });
+  // supernova
+  const nv = novasFor(S.total); $("nova").style.display = S.total >= 1e8 || S.novas ? "block" : "none";
+  $("nova-t").textContent = nv ? `Reset this universe for ${nv} nova${nv > 1 ? "s" : ""}: +${nv * 10}% to everything, forever.` : `Gather ${fmt(1e9)} stardust in one universe to go supernova (${Math.floor(S.total / 1e9 * 100)}%).`;
+  $("nova-b").disabled = !nv;
+}
+function drawAch() { $("ach").replaceChildren(...ACH.map(a => a[0]).map(n => Object.assign(document.createElement("span"), {textContent: n, className: S.ach.includes(n) ? "got" : ""}))); }
+document.querySelector(".tabs").onclick = e => { const b = e.target.closest("button"); if (!b) return; tab = b.dataset.t;
+  document.querySelectorAll(".tabs button").forEach(x => x.setAttribute("aria-selected", x === b)); ["build", "ups", "ach"].forEach(t => $("tab-" + t).hidden = t !== tab); if (tab === "ach") drawAch(); refresh(); };
+$("amt").onclick = e => { const b = e.target.closest("button"); if (!b) return; amt = b.dataset.n; document.querySelectorAll("#amt button").forEach(x => x.setAttribute("aria-pressed", x === b)); refresh(); };
+$("nova-b").onclick = () => { const n = novasFor(S.total); dialog("Go supernova?", `Your stardust, builds and upgrades reset. You keep trophies and gain ${n} nova${n > 1 ? "s" : ""} (+${n * 10}% to everything, forever).`, "Explode", () => { supernova(S); SFX.play("win"); pulse = 3; for (let i = 0; i < 120; i++) { const a = Math.random() * 6.28, s = 2 + Math.random() * 9; parts.push({x: W / 2, y: H / 2, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: 2, c: ["#ffd43b", "#ff8787", "#b197fc"][i % 3]}); } ui.upKey = null; save(); refresh(); }, true); };
+$("wipe").onclick = e => { e.preventDefault(); dialog("Start over?", "This deletes everything, novas and trophies included.", "Delete", () => { localStorage.removeItem("stardust"); location.reload(); }, true); };
+$("mute").onclick = () => { $("mute").textContent = SFX.toggle() ? "🔇" : "🔊"; }; $("mute").textContent = SFX.muted ? "🔇" : "🔊";
+// ---- loop
+let acc = 0, uiAcc = 0, saveAcc = 0;
+function loop(t) {
+  const dt = Math.min(.25, (t - (tPrev || t)) / 1000); tPrev = t;
+  tick(S, dt);
+  nextShoot -= dt; if (!shoot && nextShoot <= 0 && S.total > 50) { const fromLeft = Math.random() < .5; shoot = {x: fromLeft ? -20 : W + 20, y: H * (.1 + Math.random() * .3), vx: (fromLeft ? 1 : -1) * (W * .18), vy: H * .05, t: 0}; SFX.play("tick"); }
+  scene(t, dt);
+  uiAcc += dt; if (uiAcc > .1) { uiAcc = 0; refresh(); for (const a of newAch(S)) { toast("🏆 " + a); SFX.play("coin"); if (tab === "ach") drawAch(); } }
+  saveAcc += dt; if (saveAcc > 5) { saveAcc = 0; save(); }
+  requestAnimationFrame(loop);
+}
+addEventListener("resize", resize); document.addEventListener("visibilitychange", () => { if (document.hidden) save(); else offline(); });
+function offline() { if (!S.saved) return; const away = Math.min(8 * 3600, (Date.now() - S.saved) / 1000); if (away < 30) return; const before = S.total, f = S.frenzy; S.frenzy = 0; tick(S, away); S.frenzy = f; const got = S.total - before; S.saved = Date.now();
+  if (got > 0) dialog("While you were away", `Your universe made ${fmt(got)} stardust in ${away > 3600 ? (away / 3600).toFixed(1) + " hours" : Math.round(away / 60) + " minutes"}.`); }
+resize(); buildGens(); if (S.clicks > 3) $("tut").hidden = true; offline(); refresh(); requestAnimationFrame(loop);
+</script>
+</body></html>
