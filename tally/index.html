@@ -45,6 +45,7 @@ h1{font-weight:800;font-size:2rem;margin:.25rem 0;letter-spacing:-.02em}
 <section class="done" id="done" hidden>
   <p id="summary"></p>
   <button class="big" id="share">Share result</button>
+  <p id="stats" class="label" style="margin:.75rem 0 0"></p>
   <p id="next" class="label" style="margin:1rem 0 0"></p>
 </section>
 <section class="how"><h2 style="font-size:1.1rem;color:var(--ink)">How to play</h2>
@@ -79,7 +80,7 @@ function render() {
   for (const id of ["undo", "reset", "giveup"]) $(id).hidden = g.over;
   const all = games.every(x => x.over); $("done").hidden = !all;
   if (all) { const n = games.filter(x => x.best === x.p.target).length;
-    $("summary").textContent = `Tally #${day}: ${games.map(square).join("")}. ${n} of 3 solved.`; countdown(); }
+    $("summary").textContent = `Tally #${day}: ${games.map(square).join("")}. ${n} of 3 solved.`; recordDay(); countdown(); }
 }
 
 function tap(i) {
@@ -101,10 +102,18 @@ $("undo").onclick = () => { const g = games[cur]; if (g.hist.length) { g.tiles =
 $("reset").onclick = () => { const g = games[cur]; g.tiles = g.p.nums.slice(); g.hist = []; sel = op = null; render(); };
 $("giveup").onclick = () => { const g = games[cur]; finish(g, `Closest: ${closest(g)}`); render(); };
 $("share").onclick = async () => {
-  const text = `Tally #${day} ${games.map(square).join("")}\n${location.origin}${location.pathname}`;
+  const text = `Tally #${day} ${games.map(square).join("")}${stats && stats.streak > 1 ? ` 🔥${stats.streak}` : ""}\n${location.origin}${location.pathname}`;
   try { if (navigator.share) await navigator.share({text}); else { await navigator.clipboard.writeText(text); $("share").textContent = "Copied"; } }
   catch { /* share sheet closed */ }
 };
+let stats = null;
+function recordDay() {
+  try {
+    const old = JSON.parse(localStorage.getItem("tally-stats") || "null");
+    stats = updateStreak(old, day); localStorage.setItem("tally-stats", JSON.stringify(stats));
+  } catch { stats = updateStreak(null, day); }
+  $("stats").textContent = `Streak: ${stats.streak} day${stats.streak === 1 ? "" : "s"} · Best: ${stats.best} · Days played: ${stats.played}`;
+}
 function countdown() {
   const now = new Date(), mid = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1), m = Math.ceil((mid - now) / 6e4);
   $("next").textContent = `Next puzzles in ${Math.floor(m / 60)}h ${m % 60}m`;

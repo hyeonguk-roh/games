@@ -29,4 +29,13 @@ function dailyPuzzles(day) {
   const r = rng(day * 7919);
   return [makePuzzle(r, 2, [10, 15, 20], 20), makePuzzle(r, 3, [10, 20, 25], 100), makePuzzle(r, 4, [25, 50, 75, 100], 150)];
 }
-if (typeof module !== "undefined") module.exports = {dailyPuzzles, apply, dayNumber};
+// Streak: consecutive days with all three puzzles finished. Pure so it can be tested.
+function updateStreak(s, day) {
+  s = s && typeof s === "object" ? {...s} : {};
+  s.streak = s.streak | 0; s.best = s.best | 0; s.played = s.played | 0;
+  if (s.last === day) return s;
+  s.streak = s.last === day - 1 ? s.streak + 1 : 1;
+  s.last = day; s.played++; s.best = Math.max(s.best, s.streak);
+  return s;
+}
+if (typeof module !== "undefined") module.exports = {dailyPuzzles, apply, dayNumber, updateStreak};
