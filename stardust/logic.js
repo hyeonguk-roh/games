@@ -92,6 +92,7 @@ function autobuy(S) { if (!S.auto || !effects(S).auto) return 0; let n = 0; for 
 function gain(S, v) { S.dust += v; S.total += v; S.life += v; }
 function click(S) {
   const E = effects(S); if (S.trial === "dark") return 0;
+  if (S.t - S.lastTap < .06) return null; // faster than a hand can tap (autoclickers): ignored
   S.combo = S.t - S.lastTap < .6 ? S.combo + 1 : 0; S.lastTap = S.t;
   let v = clickValue(S, E); S.clicks++; if (E.burst && S.clicks % 100 === 0) v += rate(S, E) * 120; gain(S, v); return v;
 }

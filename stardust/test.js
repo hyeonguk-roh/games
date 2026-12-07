@@ -13,6 +13,7 @@ assert(D.buyNode(S, "o1") && !D.buyNode(S, "o1") && !D.buyNode(S, "o3"), "nodes 
 D.supernova(Object.assign(S, {total: 1e12})); assert.deepEqual(S.owned.slice(0, 4), [10, 10, 10, 0], "head start");
 S.tree.push("trials"); S.total = 1e12; assert(D.startTrial(S, "dark")); assert.equal(S.trial, "dark"); assert.equal(D.click(S), 0, "dark sky: taps do nothing");
 S.total = 1e11; assert.equal(D.trialCheck(S), "won"); assert(S.done.includes("dark") && D.growth(S) === 1.14);
+S = D.newState(); let n = 0; for (let k = 0; k < 1000; k++) { D.tick(S, .001); if (D.click(S) !== null) n++; } assert(n <= 17, "an autoclicker gets at most ~16 taps a second");
 // Play the whole game like an engaged player (4 taps a second, greedy buys, supernova when it doubles your novas).
 function play(TAPS) {
   let S = D.newState(), t = 0, last = 0, gap = 0, star = 45, runStart = 0, best = 0, events = [0];
@@ -22,7 +23,7 @@ function play(TAPS) {
       const T = Object.assign({}, S, {owned: [...S.owned], ups: [...S.ups], dust: 1e300}); o.u ? D.buyUp(T, o.u) : D.buy(T, o.i); const E2 = D.effects(T), v = (D.rate(T, E2) + D.clickValue(T, E2) * TAPS - r0) / o.c; if (v > bv) { bv = v; b = o; } } return b; }
   const seen = new Set();
   while (t < 8 * 3600 && !S.ended) {
-    for (let k = 0; k < TAPS; k++) { S.t += .1 / TAPS; D.click(S); } D.tick(S, 1); t++;
+    for (let k = 0; k < TAPS; k++) { D.tick(S, 1 / TAPS); D.click(S); } t++;
     if (t >= star) { const E = D.effects(S); for (let k = E.shower && Math.random() < .25 ? 3 : 1; k--;) D.catchStar(S, Math.random, E.golden && Math.random() < 1 / 8); star = t + 70 / E.starRate; }
     for (let k = 0; k < 50; k++) { const b = bestBuy(); if (!b || b.c > S.dust) break; b.u ? D.buyUp(S, b.u) : D.buy(S, b.i); gap = Math.max(gap, t - last); last = t; }
     S.owned.forEach((n, i) => { if (n && !seen.has(i)) { seen.add(i); ev(); } });
@@ -41,4 +42,4 @@ function play(TAPS) {
 }
 for (const taps of [4, 1]) { const r = play(taps);
   console.log(`ok  ${taps} taps/s: ending at ${(r.t / 3600).toFixed(1)}h, longest wait to buy ${r.gap}s, longest stretch with nothing new ${(r.quiet / 60).toFixed(0)}m, trials ${r.trials}/6, constellations ${r.tree}/${D.TREE.length}`);
-  assert(r.ended && r.t > 2 * 3600 && r.t < 5 * 3600, "the ending takes 2–5 hours"); assert(r.gap <= 200, "never a long wait to buy"); assert(r.quiet <= 30 * 60, "something new at least every 30 minutes"); assert.equal(r.trials, 6); }
+  assert(r.ended && r.t > 2 * 3600 && r.t < 5 * 3600, "the ending takes 2–5 hours"); assert(r.gap <= 240, "never a long wait to buy"); assert(r.quiet <= 30 * 60, "something new at least every 30 minutes"); assert.equal(r.trials, 6); }

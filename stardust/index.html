@@ -140,7 +140,7 @@ function burst(x, y, n, cols, sp = 5, life = 1.4) { for (let i = 0; i < n; i++) 
 function tapAt(x, y) {
   const hit = shots.find(s => Math.hypot(x - s.x, y - s.y) < 44); if (hit) return catchShoot(hit);
   const cxm = W / 2, cym = H / 2; if (Math.hypot(x - cxm, y - cym) > R() * 1.7) return;
-  const v = click(S); pulse = 1; $("tut").hidden = true;
+  const v = click(S); if (v === null) return; pulse = 1; $("tut").hidden = true;
   if (S.trial === "dark") { floats.push({x, y: y - 10, v: "dark sky", life: .8}); return; }
   SFX.play("click");
   burst(x, y, 8, [S.frenzy > 0 ? "#ffd43b" : S.combo > 20 ? "#74c0fc" : "#a5d8ff"], 3, 1);
