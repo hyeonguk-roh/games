@@ -31,5 +31,14 @@ const SFX = (() => {
     die: () => { tone(400, 50, .5, "sawtooth", .25); noise(.3, .2, 200); },
     tick: () => tone(1200, 1200, .02, "square", .05),
   };
-  return {play(n) { try { lib[n]?.(); } catch {} }, get muted() { return muted; }, toggle() { muted = !muted; localStorage.setItem("sfx-muted", muted ? "1" : "0"); return muted; }};
+  // Adds a small Sound on/off button next to the "All games" link (kit pages with a .top bar).
+  function mount() {
+    const top = document.querySelector(".top"); if (!top || top.querySelector(".sfx-btn")) return;
+    const b = document.createElement("button"); b.className = "sfx-btn"; b.type = "button";
+    const paint = () => { b.textContent = muted ? "Sound off" : "Sound on"; b.setAttribute("aria-pressed", String(!muted)); };
+    b.style.cssText = "font:500 .8rem Rubik,sans-serif;background:none;border:1px solid var(--line,#ccc);color:var(--dim,#666);border-radius:99px;padding:.2rem .7rem;cursor:pointer;margin-left:auto";
+    b.onclick = () => { muted = !muted; try { localStorage.setItem("sfx-muted", muted ? "1" : "0"); } catch {} paint(); };
+    paint(); top.insertBefore(b, top.lastElementChild);
+  }
+  return {mount, play(n) { try { lib[n]?.(); } catch {} }, get muted() { return muted; }, toggle() { muted = !muted; localStorage.setItem("sfx-muted", muted ? "1" : "0"); return muted; }};
 })();

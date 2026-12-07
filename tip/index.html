@@ -39,8 +39,9 @@
 <div class="row"><button class="btn ghost" id="new">New game</button></div>
 </div>
 <dialog id="end"><h2 id="end-h"></h2><p id="end-p"></p><div class="row"><button class="btn ghost" id="share">Share</button><button class="btn" id="again">Play again</button></div></dialog>
-<script src="../kit/kit.js"></script><script src="logic.js"></script>
+<script src="../kit/kit.js"></script><script src="../kit/sfx.js"></script><script src="logic.js"></script>
 <script>
+SFX.mount();
 const $ = id => document.getElementById(id);
 let G, slots;
 function reset() {
@@ -71,10 +72,12 @@ function draw() {
 function go(i) {
   if (G.over) return;
   const before = limit(G.clears), r = place(G, i); if (!r) return;
+  SFX.play(r.clear ? "coin" : "click");
   if (r.clear) { const p = document.createElement("div"); p.className = "pop"; p.textContent = "+" + (r.gained - 1); document.querySelector(".scene").append(p); setTimeout(() => p.remove(), 800); navigator.vibrate?.(20); }
-  if (limit(G.clears) < before) K.toast("Tighter! Limit is now " + limit(G.clears));
+  if (limit(G.clears) < before) SFX.play("up"); K.toast("Tighter! Limit is now " + limit(G.clears));
   draw();
   if (G.over) { const nb = K.best("tip-best", G.score); $("best").textContent = K.get("tip-best", 0);
+    SFX.play("die");
     if (G.over === "tipped") { $("beam").style.transform = `rotate(${tilt(G.stacks) < 0 ? -14 : 14}deg)`; navigator.vibrate?.([30, 40, 30]); }
     $("end-h").textContent = G.over === "tipped" ? "It tipped!" : "No safe spot left";
     $("end-p").textContent = `${G.score} points, ${G.clears} clears.` + (nb ? " A new best!" : "");

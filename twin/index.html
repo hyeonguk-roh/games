@@ -32,8 +32,9 @@
 <p class="help"><span class="key" style="background:var(--a)"></span> Blue moves the way you press. <span class="key" style="background:var(--o)"></span> Orange moves the same way up and down, but left and right are swapped. A token that hits a wall or the edge stays where it is, which is how you shift one against the other. Get both onto their rings at once. Swipe, use the arrow keys, or tap the buttons.</p>
 </div>
 <dialog id="end"><h2 id="end-h"></h2><p id="end-p"></p><div class="row"><button class="btn ghost" id="retry">Retry</button><button class="btn" id="next">Next level</button></div></dialog>
-<script src="../kit/kit.js"></script><script src="logic.js"></script>
+<script src="../kit/kit.js"></script><script src="../kit/sfx.js"></script><script src="logic.js"></script>
 <script>
+SFX.mount();
 const $ = id => document.getElementById(id);
 let n, L, hist, toks;
 function load(k) {
@@ -54,12 +55,13 @@ function draw() {
 function go(d) {
   if ($("end").open) return;
   const s = hist[hist.length - 1], t = move(L, s, d);
-  if (t[0] === s[0] && t[1] === s[1]) { toks.forEach(e => { e.classList.remove("bump"); void e.offsetWidth; e.classList.add("bump"); }); return; }
+  if (t[0] === s[0] && t[1] === s[1]) { toks.forEach(e => { e.classList.remove("bump"); void e.offsetWidth; e.classList.add("bump"); }); SFX.play("land"); return; }
+  SFX.play("click");
   hist.push(t); draw();
   if (won(L, t)) { const m = hist.length - 1, st = stars(m, L.par), b = K.get("twin-stars", {}); if (st > (b[n] || 0)) { b[n] = st; K.set("twin-stars", b); }
     $("end-h").innerHTML = `<span class="stars">${"★".repeat(st)}${"☆".repeat(3 - st)}</span>`;
     $("end-p").textContent = st === 3 ? `Level ${n} in ${m} moves. That's the best possible.` : `${m} moves. It can be done in ${L.par}.`;
-    navigator.vibrate?.(30); setTimeout(() => $("end").showModal(), 250); }
+    SFX.play("win"); navigator.vibrate?.(30); setTimeout(() => $("end").showModal(), 250); }
 }
 $("pad").onclick = e => { const d = e.target.dataset.d; if (d) go(d); };
 addEventListener("keydown", e => { const d = {ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "right", w: "up", s: "down", a: "left", d: "right"}[e.key];

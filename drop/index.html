@@ -31,8 +31,9 @@
 <p class="help">Tap a column to drop a marble. Each switch pushes it one column the way it leans (at the edge it falls straight), then flips. Fill the bins in the order shown at the top. A marble that lands in the wrong bin is taken back and counts as a miss. No misses = 3 stars.</p>
 </div>
 <dialog id="end"><h2 id="end-h"></h2><p id="end-p"></p><div class="row"><button class="btn ghost" id="retry">Replay</button><button class="btn" id="next">Next level</button></div></dialog>
-<script src="../kit/kit.js"></script><script src="logic.js"></script>
+<script src="../kit/kit.js"></script><script src="../kit/sfx.js"></script><script src="logic.js"></script>
 <script>
+SFX.mount();
 const $ = id => document.getElementById(id);
 const COL = ["#e03131", "#1c7ed6", "#2b8a3e", "#f08c00", "#ae3ec9", "#0c8599"], NAME = "ABCDEF";
 let n, L, hist, miss, busy = false, btns, sws, bins;
@@ -61,13 +62,13 @@ async function play(c) {
   for (let y = 0; y < L.rows; y++) { await new Promise(r => setTimeout(r, 75)); at(sws[y][path[y]]); sws[y][path[y]].classList.add("hit"); sws[y][path[y]].className = "sw hit " + (s[y][path[y]] ? "r" : "l"); }
   await new Promise(r => setTimeout(r, 75)); at(bins[path[L.rows]]); await new Promise(r => setTimeout(r, 120));
   const got = path[L.rows]; ball.remove(); busy = false;
-  if (got !== want) { miss++; K.toast(`Landed in ${NAME[got]}, needed ${NAME[want]}`); navigator.vibrate?.([20, 30, 20]); draw(); return; }
-  hist.push(s); draw();
+  if (got !== want) { miss++; SFX.play("hurt"); K.toast(`Landed in ${NAME[got]}, needed ${NAME[want]}`); navigator.vibrate?.([20, 30, 20]); draw(); return; }
+  hist.push(s); SFX.play("pop"); draw();
   if (hist.length - 1 === L.seq.length) {
     const st = miss === 0 ? 3 : miss <= 2 ? 2 : 1, b = K.get("drop-stars", {}); if (st > (b[n] || 0)) { b[n] = st; K.set("drop-stars", b); }
     $("end-h").innerHTML = `<span class="stars">${"★".repeat(st)}${"☆".repeat(3 - st)}</span>`;
     $("end-p").textContent = miss ? `Level ${n} done with ${miss} miss${miss > 1 ? "es" : ""}.` : `Level ${n}, no misses.`;
-    setTimeout(() => $("end").showModal(), 250);
+    SFX.play("win"); setTimeout(() => $("end").showModal(), 250);
   }
 }
 $("board").onclick = e => { const c = e.target.closest(".dropb"); if (c) play(+c.dataset.c); };

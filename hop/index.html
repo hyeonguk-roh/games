@@ -22,8 +22,9 @@
 <p class="help">The number you stand on is how far you jump: exactly that many squares up, down, left or right. You can't land on a square twice. Visit every square for 3 stars; 70% earns 1 star and opens the next level. Every board has a full route.</p>
 </div>
 <dialog id="end"><h2 id="end-h"></h2><p id="end-p"></p><div class="row"><button class="btn ghost" id="close">Keep trying</button><button class="btn" id="go">Next level</button></div></dialog>
-<script src="../kit/kit.js"></script><script src="logic.js"></script>
+<script src="../kit/kit.js"></script><script src="../kit/sfx.js"></script><script src="logic.js"></script>
 <script>
+SFX.mount();
 const $ = id => document.getElementById(id);
 let level, B, path, seen, cells, N;
 const best = () => K.get("hop-stars", {});
@@ -53,9 +54,10 @@ function stuck() {
   $("end-h").textContent = s === 3 ? "Every square!" : s ? "★".repeat(s) + "☆".repeat(3 - s) : "Stuck";
   $("end-p").textContent = s === 3 ? `Level ${level} done perfectly.` : `${path.length} of ${N} squares. ` + (s ? "Undo to chase the full route, or move on." : `Reach ${Math.ceil(N * .7)} to open the next level. Try Undo.`);
   $("go").hidden = Math.max(s, b[level] || 0) < 1;
+  SFX.play(s ? "win" : "hurt");
   setTimeout(() => $("end").showModal(), 350);
 }
-$("board").onclick = e => { const i = +e.target.dataset.i; if (isNaN(i) || !e.target.classList.contains("can")) return; path.push(i); navigator.vibrate?.(10); draw(); };
+$("board").onclick = e => { const i = +e.target.dataset.i; if (isNaN(i) || !e.target.classList.contains("can")) return; path.push(i); SFX.play("jump"); navigator.vibrate?.(10); draw(); };
 $("undo").onclick = () => { if (path.length > 1) { path.pop(); draw(); } };
 $("restart").onclick = () => { path = [B.start]; draw(); };
 $("next").onclick = $("go").onclick = () => { $("end").close(); load(level + 1); };
