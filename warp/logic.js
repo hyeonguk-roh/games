@@ -85,10 +85,10 @@ function newState(seed = Math.floor(Math.random() * 1e9)) { return {seed, world:
 function enter(S) { const Q = effects(S); S.E = 1; S.L = Array(TIERS).fill(NEG); S.b = Array(TIERS).fill(0); S.surgeT = 0; S.worldT = 0;
   if (Q.head) for (let k = 0; k < 4; k++) { S.b[k] = Q.head; S.L[k] = Math.log10(Q.head); }
   // The gate follows a fixed curve, kept between what idle play reaches in 45 s and in 180 s: strong picks let you race ahead, and no world is a wall.
-  const fast = reach(S, 45), slow = reach(S, 180); S.goal = Math.max(fast, Math.min(slow, goalFor(S.world))); }
-// log10 energy that buying everything each second (no taps) reaches after T seconds in this world.
-function reach(S, T) { const C = {...S, L: [...S.L], b: [...S.b], surgeT: 0}, Q = effects(C); let hit = C.E;
-  for (let t = 0; t < T; t++) { tick(C, 1, Q); buyAll(C, Q); hit = Math.max(hit, C.E); } return hit; }
+  const [fast, slow] = reach(S, [45, 180]); S.goal = Math.max(fast, Math.min(slow, goalFor(S.world))); }
+// log10 energy that buying everything each second (no taps) reaches by each of the given seconds in this world.
+function reach(S, marks) { const C = {...S, L: [...S.L], b: [...S.b], surgeT: 0}, Q = effects(C), out = []; let hit = C.E;
+  for (let t = 1; t <= marks.at(-1); t++) { tick(C, 1, Q); buyAll(C, Q); hit = Math.max(hit, C.E); if (marks.includes(t)) out.push(hit); } return out; }
 function canBuy(S, k, Q = effects(S)) { return k < Q.tiers && (k === 0 || S.b[k - 1] > 0) && S.E >= price(S, Q, k); }
 function buy(S, k, Q = effects(S)) { if (!canBuy(S, k, Q)) return false; S.E = lsub(S.E, price(S, Q, k)); if (S.E < 0) S.E = Math.max(S.E, NEG); S.b[k]++; S.L[k] = ladd(S.L[k], 0); return true; }
 function buyMax(S, k, Q = effects(S)) { let n = 0; while (n < 5000 && buy(S, k, Q)) n++; return n; }
