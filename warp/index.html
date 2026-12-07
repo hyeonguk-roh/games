@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Warp – an endless idle game</title>
+<meta name="description" content="Grow production chains on endless generated worlds, charge the warp gate and draft artifacts with ×10,000 multipliers. Numbers with no ceiling. Free, saves in your browser.">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/rubik@5.2.8/500.css"><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/rubik@5.2.8/800.css">
+<style>
+*{box-sizing:border-box}[hidden]{display:none!important}
+:root{--h:200}
+body{margin:0;background:#080a14;color:#e9ecf5;font:500 15px/1.35 Rubik,system-ui,sans-serif;overscroll-behavior:none}
+a{color:#8f96b8}
+.app{max-width:70rem;margin:0 auto;padding:.6rem .9rem 2rem;display:grid;grid-template-columns:1fr 27rem;gap:1rem}
+@media (max-width:54rem){.app{grid-template-columns:1fr}}
+.top{grid-column:1/-1;display:flex;justify-content:space-between;align-items:center;gap:.6rem}
+.top h1{margin:0;font:800 1.5rem Rubik,sans-serif;letter-spacing:-.02em}
+.top .r{display:flex;gap:.7rem;align-items:center}
+.icon{background:none;border:1px solid #262b47;color:#c5cae0;border-radius:10px;padding:.3rem .6rem;cursor:pointer;font:inherit}
+.wname{display:flex;flex-wrap:wrap;gap:.35rem;align-items:center;justify-content:center;margin-bottom:.3rem}
+.wname b{font:800 1.15rem Rubik,sans-serif}
+.chip{font-size:.75rem;border-radius:99px;padding:.15rem .55rem;background:hsl(var(--h) 40% 22%);color:hsl(var(--h) 80% 85%)}
+.chip.q{background:#2b2140;color:#d0bfff}.chip.q.hard{background:#43202a;color:#ffa8a8}
+.chip.boss{background:#fa5252;color:#fff;font-weight:800}
+.count{text-align:center}
+.count .e{display:block;font:800 clamp(2.1rem,6vw,3rem) Rubik,sans-serif;font-variant-numeric:tabular-nums;letter-spacing:-.02em;transition:transform .12s}
+.count .e.pop{transform:scale(1.12);color:hsl(var(--h) 90% 75%)}
+.count small{color:#8f96b8;font-size:.95rem}
+.spike{color:#ffd43b;font-weight:800}
+canvas{display:block;width:100%;height:min(52vh,26rem);cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+@media (max-width:54rem){canvas{height:36vh}}
+.gate{background:#11142a;border:1px solid #20254a;border-radius:14px;padding:.6rem .8rem}
+.gate .row{display:flex;justify-content:space-between;font-size:.85rem;color:#a5abc8}
+.gate .bar{height:10px;background:#080a14;border-radius:9px;overflow:hidden;margin:.35rem 0 .2rem}
+.gate .bar i{display:block;height:100%;background:linear-gradient(90deg,hsl(var(--h) 80% 45%),hsl(var(--h) 90% 70%));transition:width .2s}
+.warp{width:100%;margin-top:.5rem;font:800 1.3rem Rubik,sans-serif;border:0;border-radius:14px;padding:.75rem;cursor:pointer;color:#080a14;background:linear-gradient(90deg,#ffd43b,#ff922b);box-shadow:0 4px 0 #b35c00;animation:pulse 1.2s infinite}
+@keyframes pulse{50%{box-shadow:0 4px 0 #b35c00,0 0 24px #ffd43b88}}
+.warp small{display:block;font:500 .8rem Rubik,sans-serif}
+.panel{background:#11142a;border:1px solid #20254a;border-radius:16px;padding:.6rem;display:flex;flex-direction:column;gap:.5rem;max-height:calc(100vh - 4.5rem);overflow:auto}
+@media (max-width:54rem){.panel{max-height:none}}
+.tabs{display:flex;gap:.3rem}
+.tabs button{flex:1;font:inherit;background:#191d3a;border:0;color:#8f96b8;border-radius:10px;padding:.45rem;cursor:pointer}
+.tabs button[aria-selected=true]{background:hsl(var(--h) 45% 30%);color:#fff}
+.tools{display:flex;gap:.4rem}
+.tools button{font:inherit;font-size:.85rem;background:#191d3a;border:0;color:#c5cae0;border-radius:9px;padding:.35rem .7rem;cursor:pointer}
+.tools .on{background:#2b8a3e;color:#fff}
+.tier{display:grid;grid-template-columns:1fr auto;gap:.15rem .6rem;align-items:center;background:#191d3a;border:1px solid transparent;border-radius:12px;padding:.5rem .65rem;cursor:pointer;font:inherit;color:inherit;text-align:left;width:100%;transition:transform .08s,border-color .2s}
+.tier:active{transform:scale(.985)}
+.tier.can{border-color:hsl(var(--h) 60% 45%)}
+.tier.no{opacity:.6;cursor:default}
+.tier.lock{opacity:.3;cursor:default}
+.tier .nm{font-weight:800}
+.tier .sub{font-size:.78rem;color:#8f96b8}
+.tier .pr{text-align:right;font-size:.85rem}
+.tier .pr b{display:block}
+.tier .x{color:hsl(var(--h) 90% 75%);font-weight:800}
+.tier .bar{grid-column:1/-1;height:4px;background:#080a14;border-radius:9px;overflow:hidden}
+.tier .bar i{display:block;height:100%;background:hsl(var(--h) 70% 55%)}
+.tier.flash{animation:fl .5s}
+@keyframes fl{30%{background:hsl(var(--h) 60% 35%)}}
+.arts{display:flex;flex-direction:column;gap:.35rem}
+.art{border-left:4px solid;background:#191d3a;border-radius:8px;padding:.4rem .6rem;font-size:.85rem}
+.art small{display:block;color:#8f96b8}
+.sum{background:#191d3a;border-radius:12px;padding:.6rem .7rem;font-size:.85rem;color:#c5cae0;display:grid;grid-template-columns:1fr 1fr;gap:.3rem}
+.sum b{color:#fff}
+.empty{color:#8f96b8;font-size:.9rem;padding:.5rem;text-align:center}
+dialog{background:#11142a;color:#e9ecf5;border:1px solid #2c3266;border-radius:20px;padding:1.3rem;max-width:min(44rem,94vw);text-align:center}
+dialog::backdrop{background:#000c}
+dialog h2{margin:0 0 .2rem;font:800 1.6rem Rubik,sans-serif}dialog p{color:#a5abc8;margin:.2rem 0 .8rem}
+.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:.6rem}
+@media (max-width:40rem){.cards{grid-template-columns:1fr}}
+.card{background:#191d3a;border:2px solid;border-radius:16px;padding:1rem .8rem;cursor:pointer;font:inherit;color:inherit;display:flex;flex-direction:column;gap:.35rem;align-items:center;transition:transform .12s;animation:deal .4s backwards}
+.card:nth-child(2){animation-delay:.12s}.card:nth-child(3){animation-delay:.24s}
+@keyframes deal{from{transform:translateY(30px) rotate(-4deg);opacity:0}}
+.card:hover{transform:translateY(-4px)}
+.card .rar{font-size:.75rem;font-weight:800;letter-spacing:.08em;text-transform:uppercase}
+.card .nm{font:800 1.15rem Rubik,sans-serif}
+.card .tx{font-size:.95rem}
+.card.legendary{box-shadow:0 0 30px #fcc41966;background:linear-gradient(160deg,#3a2f0b,#191d3a)}
+.card.epic{box-shadow:0 0 18px #cc5de844}
+.btn{font:800 1rem Rubik,sans-serif;background:#ffd43b;color:#080a14;border:0;border-radius:12px;padding:.7rem 1.2rem;cursor:pointer;box-shadow:0 3px 0 #b08900}
+.btn.ghost{background:#191d3a;color:#e9ecf5;box-shadow:none}
+.big{position:fixed;left:50%;top:38%;transform:translate(-50%,-50%);z-index:9;text-align:center;pointer-events:none;font:800 clamp(2rem,7vw,4rem) Rubik,sans-serif;text-shadow:0 4px 30px #000;animation:big 1.8s forwards;white-space:nowrap}
+.big small{display:block;font-size:.35em;font-weight:500;color:#e9ecf5}
+@keyframes big{0%{transform:translate(-50%,-50%) scale(.3);opacity:0}12%{transform:translate(-50%,-50%) scale(1.15);opacity:1}22%{transform:translate(-50%,-50%) scale(1)}80%{opacity:1}100%{opacity:0;transform:translate(-50%,-60%)}}
+.flashbg{position:fixed;inset:0;z-index:8;pointer-events:none;animation:fb .6s forwards}
+@keyframes fb{from{opacity:.7}to{opacity:0}}
+.toasts{position:fixed;left:50%;bottom:1rem;transform:translateX(-50%);display:flex;flex-direction:column;gap:.4rem;align-items:center;z-index:9;pointer-events:none}
+.toast{background:#e9ecf5;color:#080a14;padding:.45rem .9rem;border-radius:10px;font-weight:800;animation:tin .25s}
+.toast small{display:block;font-weight:500;color:#555b75}
+@keyframes tin{from{transform:translateY(10px);opacity:0}}
+.tut{text-align:center;color:#ffd43b;font-weight:800;min-height:1.3em;margin:.2rem 0}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style></head><body>
+<div class="app">
+<div class="top"><h1>Warp</h1><div class="r"><button class="icon" id="mute" aria-label="sound">🔊</button><a href="../">All games</a></div></div>
+<div class="left">
+  <div class="wname" id="wname"></div>
+  <div class="count"><span class="e" id="E">0</span><small id="rate">0 per second</small></div>
+  <canvas id="c" aria-label="The world. Tap it for energy."></canvas>
+  <div class="tut" id="tut"></div>
+  <div class="gate"><div class="row"><span>Warp gate</span><span id="gate-t"></span></div><div class="bar"><i id="gate-bar"></i></div><div class="row"><span id="gate-s"></span><span></span></div>
+    <button class="warp" id="warp" hidden>WARP<small id="warp-s"></small></button></div>
+</div>
+<div class="panel">
+  <div class="tabs" role="tablist"><button data-t="tiers" aria-selected="true">Build</button><button data-t="arts">Artifacts</button><button data-t="rec">Records</button></div>
+  <div id="tab-tiers"><div class="tools"><button id="maxall">Buy max (M)</button><button id="autob" hidden>Autobuilder</button></div><div id="tiers" style="display:flex;flex-direction:column;gap:.4rem;margin-top:.45rem"></div></div>
+  <div id="tab-arts" hidden><div class="sum" id="sum"></div><div class="arts" id="arts" style="margin-top:.5rem"></div></div>
+  <div id="tab-rec" hidden><div class="sum" id="rec"></div><p class="empty" style="text-align:left">Each world's gate scales with you: good artifacts let you race through worlds, and no world takes more than a few minutes. Every 5th world is a boss with two quirks, and its draft is at least Epic. <a href="#" id="wipe">Start over</a></p></div>
+</div>
+</div>
+<dialog id="draft"><h2>Gate charged</h2><p id="draft-p">Pick one artifact. It lasts forever.</p><div class="cards" id="cards"></div></dialog>
+<dialog id="dlg"><h2 id="dlg-h"></h2><p id="dlg-p"></p><div style="display:flex;gap:.5rem;justify-content:center"><button class="btn ghost" id="dlg-no" hidden>Cancel</button><button class="btn" id="dlg-ok">OK</button></div></dialog>
+<div class="toasts" id="toasts"></div>
+<script src="../kit/sfx.js"></script><script src="logic.js"></script>
+<script>
+const $ = id => document.getElementById(id), cv = $("c"), cx = cv.getContext("2d");
+let S = load(), W = world(S.world, S.seed), tab = "tiers";
+function load() { try { const s = JSON.parse(localStorage.getItem("warp")); if (s && s.b) { const S = Object.assign(newState(), s); S.E = s.E ?? NEG; S.L = s.L.map(x => x ?? NEG); return S; } } catch {} const S = newState(); enter(S); return S; }
+function save() { S.saved = Date.now(); localStorage.setItem("warp", JSON.stringify(S)); }
+function toast(h, sub) { while ($("toasts").children.length >= 3) $("toasts").firstChild.remove(); const t = document.createElement("div"); t.className = "toast"; t.innerHTML = h + (sub ? `<small>${sub}</small>` : ""); $("toasts").append(t); setTimeout(() => t.remove(), 2600); }
+function dialog(h, p, ok = "OK", onOk, cancel) { $("dlg-h").textContent = h; $("dlg-p").textContent = p; $("dlg-ok").textContent = ok; $("dlg-no").hidden = !cancel;
+  $("dlg-ok").onclick = () => { $("dlg").close(); onOk?.(); }; $("dlg-no").onclick = () => $("dlg").close(); $("dlg").showModal(); }
+function bigText(text, sub, col = "#ffd43b") { const d = document.createElement("div"); d.className = "big"; d.style.color = col; d.innerHTML = text + (sub ? `<small>${sub}</small>` : ""); document.body.append(d); setTimeout(() => d.remove(), 1800); }
+function flash(col) { const d = document.createElement("div"); d.className = "flashbg"; d.style.background = col; document.body.append(d); setTimeout(() => d.remove(), 600); }
+// ---- world header
+function showWorld() { W = world(S.world, S.seed); document.documentElement.style.setProperty("--h", W.hue);
+  $("wname").innerHTML = `<b>World ${S.world} · ${W.name}</b><span class="chip">${W.biome.name}</span>` + (boss(S.world) ? `<span class="chip boss">BOSS</span>` : "") +
+    W.quirks.map(id => { const q = QUIRKS.find(x => x.id === id); return `<span class="chip q${q.hard ? " hard" : ""}" title="${q.text}">${q.name}: ${q.text}</span>`; }).join("");
+  buildTiers(); planet.seed = rng(S.seed + S.world * 17); planet.bands = [...Array(6)].map(() => ({y: planet.seed() * 2 - 1, w: .08 + planet.seed() * .2, l: planet.seed() < .5 ? -12 : 10})); }
+// ---- canvas
+let CW = 0, CH = 0, dpr = 1, pulse = 0, parts = [], floats = [], stars = [], orb = null, nextOrb = 30, warpFx = 0, tPrev = 0; const planet = {};
+function resize() { dpr = devicePixelRatio || 1; CW = cv.clientWidth; CH = cv.clientHeight; cv.width = CW * dpr; cv.height = CH * dpr; stars = [...Array(120)].map(() => ({x: Math.random() - .5, y: Math.random() - .5, z: Math.random()})); }
+const PR = () => Math.min(CW, CH) * .2;
+function burst(x, y, n, col, sp = 4, life = 1) { for (let i = 0; i < n; i++) { const a = Math.random() * 6.28, s = 1 + Math.random() * sp; parts.push({x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life, c: col}); } }
+function tapAt(x, y) {
+  if (orb && Math.hypot(x - orb.x, y - orb.y) < 40) { surge(S); SFX.play("win"); flash("#ffd43b"); burst(orb.x, orb.y, 40, "#ffd43b", 7, 1.4); bigText("SURGE ×" + fmtL(effects(S).surge), "10 seconds"); orb = null; return; }
+  if (Math.hypot(x - CW / 2, y - CH / 2) > PR() * 1.5) return;
+  const v = tap(S); if (v === null) return; SFX.play("click"); pulse = 1; $("tut").textContent = "";
+  burst(x, y, 6, `hsl(${W.hue} 90% 75%)`, 3); floats.push({x: x + (Math.random() - .5) * 30, y: y - 10, v: "+" + fmtL(v), life: 1});
+}
+cv.addEventListener("pointerdown", e => { const r = cv.getBoundingClientRect(); tapAt(e.clientX - r.left, e.clientY - r.top); });
+addEventListener("keydown", e => { if (e.target.closest("dialog")) return; if (e.key === " ") { e.preventDefault(); tapAt(CW / 2, CH / 2); } if (e.key === "m" || e.key === "M") $("maxall").click(); });
+function scene(t, dt) {
+  cx.setTransform(dpr, 0, 0, dpr, 0, 0); cx.clearRect(0, 0, CW, CH);
+  const cxm = CW / 2, cym = CH / 2, r = PR() * (1 + pulse * .06), sp = 1 + warpFx * 40;
+  for (const s of stars) { s.z -= dt * .03 * sp; if (s.z <= .02) { s.z = 1; s.x = Math.random() - .5; s.y = Math.random() - .5; }
+    const px = cxm + s.x / s.z * CW * .5, py = cym + s.y / s.z * CH * .5; cx.strokeStyle = cx.fillStyle = `rgba(255,255,255,${Math.min(1, (1 - s.z) * 1.2)})`;
+    if (warpFx > .05) { cx.lineWidth = 1.5; cx.beginPath(); cx.moveTo(px, py); cx.lineTo(cxm + s.x / (s.z + .05 * warpFx) * CW * .5, cym + s.y / (s.z + .05 * warpFx) * CH * .5); cx.stroke(); }
+    else { cx.beginPath(); cx.arc(px, py, (1 - s.z) * 1.6, 0, 7); cx.fill(); } }
+  warpFx = Math.max(0, warpFx - dt * .8);
+  // tier orbits: one ring per tier you own
+  const Q = effects(S);
+  for (let k = 0; k < TIERS; k++) { if (!S.b[k]) continue; const rr = r * (1.35 + k * .16), n = Math.min(3 + Math.floor(Math.log10(S.b[k] + 1) * 3), 12), spd = (.0004 - k * .00003) * (k % 2 ? -1 : 1);
+    cx.strokeStyle = `hsla(${W.hue + k * 18},70%,70%,.12)`; cx.lineWidth = 1; cx.beginPath(); cx.ellipse(cxm, cym, rr * 1.3, rr * .45, 0, 0, 7); cx.stroke();
+    cx.fillStyle = `hsl(${W.hue + k * 18} 80% ${60 + k * 3}%)`; for (let i = 0; i < n; i++) { const a = t * spd + i / n * 6.283 + k; cx.beginPath(); cx.arc(cxm + Math.cos(a) * rr * 1.3, cym + Math.sin(a) * rr * .45, 2 + k * .35, 0, 7); cx.fill(); } }
+  const hot = S.surgeT > 0, glow = cx.createRadialGradient(cxm, cym, r * .5, cxm, cym, r * 2.2);
+  glow.addColorStop(0, hot ? "#ffd43b77" : `hsla(${W.hue},90%,60%,.35)`); glow.addColorStop(1, "#0000"); cx.fillStyle = glow; cx.beginPath(); cx.arc(cxm, cym, r * 2.2, 0, 7); cx.fill();
+  if (W.rings) { cx.strokeStyle = `hsla(${W.hue + 40},60%,75%,.5)`; cx.lineWidth = r * .08; cx.beginPath(); cx.ellipse(cxm, cym, r * 1.6, r * .35, -.25, Math.PI, 2 * Math.PI); cx.stroke(); }
+  cx.save(); cx.beginPath(); cx.arc(cxm, cym, r, 0, 7); cx.clip();
+  cx.fillStyle = `hsl(${W.hue} 55% 45%)`; cx.fillRect(cxm - r, cym - r, r * 2, r * 2);
+  for (const b of planet.bands || []) { cx.fillStyle = `hsl(${W.hue} 55% ${45 + b.l}%)`; const y = cym + b.y * r, off = (t / 60 * (b.l > 0 ? 1 : -1)) % (r * 4); cx.beginPath(); cx.ellipse(cxm + off * 0, y, r * 1.2, r * b.w, 0, 0, 7); cx.fill(); }
+  const shade = cx.createRadialGradient(cxm - r * .4, cym - r * .4, r * .1, cxm, cym, r * 1.05); shade.addColorStop(0, "#ffffff40"); shade.addColorStop(.6, "#0000"); shade.addColorStop(1, "#000a"); cx.fillStyle = shade; cx.fillRect(cxm - r, cym - r, r * 2, r * 2);
+  cx.restore();
+  if (W.rings) { cx.strokeStyle = `hsla(${W.hue + 40},60%,75%,.6)`; cx.lineWidth = r * .08; cx.beginPath(); cx.ellipse(cxm, cym, r * 1.6, r * .35, -.25, 0, Math.PI); cx.stroke(); }
+  for (let m = 0; m < W.moons; m++) { const a = t * .0005 * (m + 1) + m * 2, rr = r * (1.9 + m * .35); cx.fillStyle = `hsl(${W.hue + 150 + m * 30} 30% 75%)`; cx.beginPath(); cx.arc(cxm + Math.cos(a) * rr, cym + Math.sin(a) * rr * .35, r * (.09 + m * .02), 0, 7); cx.fill(); }
+  pulse = Math.max(0, pulse - dt * 6);
+  // surge orb
+  nextOrb -= dt; if (!orb && nextOrb <= 0) { const a = Math.random() * 6.28; orb = {x: cxm + Math.cos(a) * r * 1.9, y: cym + Math.sin(a) * r * .9, life: 7}; SFX.play("tick"); }
+  if (orb) { orb.life -= dt; const s = 14 + Math.sin(t / 90) * 3; cx.fillStyle = "#ffd43b"; cx.beginPath(); cx.arc(orb.x, orb.y, s, 0, 7); cx.fill(); cx.strokeStyle = "#fff"; cx.lineWidth = 2; cx.beginPath(); cx.arc(orb.x, orb.y, s + 6 + Math.sin(t / 60) * 3, 0, 7); cx.stroke();
+    cx.fillStyle = "#080a14"; cx.font = "800 16px Rubik"; cx.textAlign = "center"; cx.textBaseline = "middle"; cx.fillText("⚡", orb.x, orb.y + 1); if (orb.life <= 0) { orb = null; } if (!orb) nextOrb = (40 + Math.random() * 40) / Q.surgeRate; }
+  parts = parts.filter(p => (p.x += p.vx, p.y += p.vy, p.vy += .04, p.life -= dt * 1.5) > 0);
+  for (const p of parts) { cx.globalAlpha = Math.min(1, p.life); cx.fillStyle = p.c; cx.fillRect(p.x - 2, p.y - 2, 4, 4); } cx.globalAlpha = 1;
+  floats = floats.filter(f => (f.y -= 40 * dt, f.life -= dt * 1.1) > 0);
+  cx.font = "800 17px Rubik,sans-serif"; cx.textAlign = "center"; cx.textBaseline = "alphabetic"; cx.lineWidth = 4; cx.strokeStyle = "#080a14"; cx.lineJoin = "round";
+  for (const f of floats) { cx.globalAlpha = Math.min(1, f.life * 1.5); cx.strokeText(f.v, f.x, f.y); cx.fillStyle = "#fff"; cx.fillText(f.v, f.x, f.y); } cx.globalAlpha = 1;
+}
+// ---- tiers panel
+let rows = [];
+function buildTiers() { rows = W.biome.tiers.map((name, k) => { const b = document.createElement("button"); b.className = "tier";
+  b.innerHTML = `<span><span class="nm"></span> <span class="x"></span><br><span class="sub"></span></span><span class="pr"><b></b><span class="sub"></span></span><span class="bar"><i></i></span>`;
+  b.onclick = () => buyTier(k, false); return b; }); $("tiers").replaceChildren(...rows); }
+function buyTier(k, max) { const before = Math.floor(S.b[k] / 10), n = max ? buyMax(S, k) : +buy(S, k); if (!n) return; SFX.play("buy"); pulse = .5;
+  if (Math.floor(S.b[k] / 10) > before) milestone(k); refresh(); }
+function milestone(k) { const r = rows[k]; r.classList.remove("flash"); void r.offsetWidth; r.classList.add("flash"); SFX.play("up"); }
+$("maxall").onclick = () => { const before = S.b.map(b => Math.floor(b / 10)), n = buyAll(S); if (!n) return; SFX.play("buy"); pulse = .6; S.b.forEach((b, k) => { if (Math.floor(b / 10) > before[k]) milestone(k); }); refresh(); };
+$("autob").onclick = () => { S.auto = !S.auto; refresh(); };
+// ---- refresh
+let shownE = 0, rateHist = [];
+function refresh() {
+  const Q = effects(S), r = rate(S, Q);
+  $("E").textContent = fmtL(S.E);
+  rateHist.push(r); if (rateHist.length > 30) rateHist.shift(); const jump = r - rateHist[0];
+  $("rate").innerHTML = `${fmtL(r)} per second` + (S.surgeT > 0 ? ` · <span class="spike">SURGE ${Math.ceil(S.surgeT)}s</span>` : "") + (jump >= 3 && isFinite(jump) ? ` · <span class="spike">▲ ×${fmtL(jump)}</span>` : "");
+  const toGo = S.goal - Math.max(0, S.E), pct = Math.max(0, Math.min(100, Math.max(0, S.E) / S.goal * 100));
+  $("gate-t").textContent = `${fmtL(Math.max(0, S.E))} / ${fmtL(S.goal)}`; $("gate-bar").style.width = pct + "%";
+  $("gate-s").textContent = charged(S) ? (overcharge(S) < 10 ? `Charged. Every 3 more powers of ten = +1 luck for rarer artifacts.` : "Fully overcharged: luck +10") : `${Math.ceil(toGo)} powers of ten to go`;
+  $("warp").hidden = !charged(S); $("warp-s").textContent = overcharge(S) ? `luck +${overcharge(S)}` : "pick an artifact";
+  for (let k = 0; k < TIERS; k++) { const b = rows[k], open = k < Q.tiers && (k === 0 || S.b[k - 1] > 0);
+    if (!open) { b.className = "tier lock"; b.querySelector(".nm").textContent = k >= Q.tiers ? "Not on this world" : "???"; b.querySelector(".x").textContent = ""; b.querySelector(".sub").textContent = k >= Q.tiers ? "" : "Buy the tier above first"; b.querySelector(".pr b").textContent = ""; b.querySelector(".pr .sub").textContent = ""; b.querySelector(".bar i").style.width = 0; continue; }
+    const p = price(S, Q, k); b.className = "tier " + (S.E >= p ? "can" : "no");
+    b.querySelector(".nm").textContent = W.biome.tiers[k]; b.querySelector(".x").textContent = "×" + fmtL(mult(S, Q, k) - (k === 0 ? Q.all : 0) + (k === 0 ? Q.all : 0));
+    b.querySelector(".sub").textContent = S.L[k] === NEG ? (k ? `Makes ${W.biome.tiers[k - 1]}s` : "Makes energy") : `${fmtL(S.L[k])} (${S.b[k]} bought) · ${k ? "makes " + W.biome.tiers[k - 1] + "s" : "makes energy"}`;
+    b.querySelector(".pr b").textContent = fmtL(p); b.querySelector(".pr .sub").textContent = `${10 - S.b[k] % 10} to ×${fmtL(Q.per10)}`;
+    b.querySelector(".bar i").style.width = (S.b[k] % 10) * 10 + "%"; }
+  $("autob").hidden = !Q.auto; $("autob").className = S.auto ? "on" : ""; $("autob").textContent = S.auto ? "Autobuilder on" : "Autobuilder off";
+  if (!S.taps && S.world === 1) $("tut").textContent = S.E < 1.5 ? "Tap the world" : S.b[0] ? "" : "Buy a " + W.biome.tiers[0];
+  if (tab === "arts") drawArts(); if (tab === "rec") drawRec();
+}
+function totals() { const Q = effects(S), sum = Q.tier.reduce((a, b) => Math.min(a, b), Infinity);
+  return [["Every tier", "×" + fmtL(sum)], ["Every 10 bought", "×" + fmtL(Q.per10)], ["Prices", Q.cost < 0 ? "÷" + fmtL(-Q.cost) : "×1"], ["Taps", "×" + fmtL(Q.tap)], ["Surges", "×" + fmtL(Q.surge)], ["Head start", Q.head ? Q.head + " of tiers 1–4" : "none"]]; }
+let artKey = "";
+function drawArts() { const k = S.arts.length + ":" + S.world; if (k === artKey) return; artKey = k;
+  $("sum").innerHTML = totals().map(([a, b]) => `<span>${a}</span><b>${b}</b>`).join("");
+  $("arts").replaceChildren(...(S.arts.length ? [...S.arts].reverse().map(x => { const d = document.createElement("div"), R = RARITY[x.r]; d.className = "art"; d.style.borderColor = R.col; d.innerHTML = `<b style="color:${R.col}">${R.name} ${ART.find(a => a.id === x.id).name}</b><small>${artText(S, x)}</small>`; return d; }) : [Object.assign(document.createElement("div"), {className: "empty", textContent: "Charge the warp gate to draft your first artifact."})])); }
+function drawRec() { const f = Object.entries(S.fastest).sort((a, b) => b[0] - a[0])[0];
+  $("rec").innerHTML = [["Furthest world", S.best], ["Artifacts", S.arts.length], ["Legendaries", S.arts.filter(x => x.r === 3).length], ["Taps", S.taps.toLocaleString("en")], ["Time played", Math.floor(S.played / 3600) + "h " + Math.floor(S.played % 3600 / 60) + "m"], ["This world", Math.floor(S.worldT) + "s"]].map(([a, b]) => `<span>${a}</span><b>${b}</b>`).join(""); }
+document.querySelector(".tabs").onclick = e => { const b = e.target.closest("button"); if (!b) return; tab = b.dataset.t; artKey = "";
+  document.querySelectorAll(".tabs button").forEach(x => x.setAttribute("aria-selected", x === b)); ["tiers", "arts", "rec"].forEach(t => $("tab-" + t).hidden = t !== tab); refresh(); };
+// ---- warp + draft
+$("warp").onclick = () => { if (!charged(S)) return; S.luck = overcharge(S); let opts = draft(S); if (boss(S.world)) opts = opts.map(o => ({...o, r: Math.max(2, o.r)}));
+  SFX.play("win"); $("draft-p").textContent = (boss(S.world) ? "Boss beaten: every pick is Epic or better. " : "") + "Pick one artifact. It lasts forever.";
+  $("cards").replaceChildren(...opts.map(o => { const R = RARITY[o.r], A = ART.find(a => a.id === o.id), b = document.createElement("button"); b.className = "card " + R.id; b.style.borderColor = R.col;
+    b.innerHTML = `<span class="rar" style="color:${R.col}">${R.name}</span><span class="nm">${A.name}</span><span class="tx">${artText(S, o)}</span>`;
+    b.onclick = () => choose(o); return b; }));
+  $("draft").showModal(); if (opts.some(o => o.r === 3)) setTimeout(() => SFX.play("win"), 300); };
+$("draft").addEventListener("cancel", e => e.preventDefault());
+function choose(o) { $("draft").close(); const R = RARITY[o.r], before = rateWith(S);
+  warp(S, o); W = world(S.world, S.seed); showWorld(); warpFx = 1; SFX.play("spring"); flash(R.col); save();
+  bigText(artText(S, o), `${R.name} · World ${S.world}: ${W.name}`, R.col); rateHist = []; artKey = ""; refresh();
+  setTimeout(() => { if (W.quirks.length) toast(boss(S.world) ? "Boss world!" : "World quirk", W.quirks.map(id => QUIRKS.find(q => q.id === id).text).join(" · ")); }, 1600); }
+const rateWith = S => rate(S);
+// ---- loop
+let uiAcc = 0, saveAcc = 0, autoAcc = 0;
+function loop(t) {
+  const dt = Math.min(.25, (t - (tPrev || t)) / 1000); tPrev = t; const Q = effects(S), wasCharged = charged(S);
+  tick(S, dt, Q);
+  autoAcc += dt; if (autoAcc > .5) { autoAcc = 0; if (Q.auto && S.auto) { const before = S.b.map(b => Math.floor(b / 10)); if (buyAll(S, Q)) S.b.forEach((b, k) => { if (Math.floor(b / 10) > before[k]) { rows[k].classList.remove("flash"); void rows[k].offsetWidth; rows[k].classList.add("flash"); } }); } }
+  if (!wasCharged && charged(S)) { SFX.play("win"); bigText("GATE CHARGED", "Warp now, or stay for better luck"); }
+  scene(t, dt);
+  uiAcc += dt; if (uiAcc > .1) { uiAcc = 0; refresh(); }
+  saveAcc += dt; if (saveAcc > 5) { saveAcc = 0; save(); }
+  requestAnimationFrame(loop);
+}
+$("wipe").onclick = e => { e.preventDefault(); dialog("Start over?", "This deletes every artifact and record.", "Delete", () => { localStorage.removeItem("warp"); location.reload(); }, true); };
+$("mute").onclick = () => { $("mute").textContent = SFX.toggle() ? "🔇" : "🔊"; }; $("mute").textContent = SFX.muted ? "🔇" : "🔊";
+addEventListener("resize", resize); document.addEventListener("visibilitychange", () => { if (document.hidden) save(); else offline(); });
+// Away: catch up second by second (up to 2 hours), buying everything if the Autobuilder is on.
+function offline() { if (!S.saved) return; const away = Math.min(7200, (Date.now() - S.saved) / 1000); if (away < 30) return; const Q = effects(S), e0 = S.E;
+  for (let s = 0; s < away; s++) { tick(S, 1, Q); if (Q.auto && S.auto) buyAll(S, Q); } S.saved = Date.now();
+  if (S.E > e0) dialog("While you were away", `Your world grew from ${fmtL(e0)} to ${fmtL(S.E)} energy in ${away > 3600 ? (away / 3600).toFixed(1) + " hours" : Math.round(away / 60) + " minutes"}.`, "Nice"); }
+resize(); showWorld(); offline(); refresh(); requestAnimationFrame(loop);
+</script>
+</body></html>
