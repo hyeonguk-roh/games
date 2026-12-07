@@ -230,14 +230,14 @@ function refresh() {
   $("nova-t").textContent = S.trial ? "Finish or give up the trial first." : nv ? `Reset this universe for ${plural(nv, "nova")} (next at ${fmt(totalFor(nv + 1))}). Spend them on constellations, or keep them for +10% each.` : `Gather ${fmt(first)} stardust in one universe to go supernova (${Math.min(99, Math.floor(S.total / first * 100))}%).`;
   $("nova-b").disabled = !nv || !!S.trial; $("nova-b").textContent = nv ? `Go supernova: +${plural(nv, "nova")}` : "Go supernova";
   $("end-b").hidden = !done || S.ended;
-  if (S.runs && !S.ended && !done) $("nova-t").textContent += ` The goal: ${fmt(END)} stardust in one universe lights a new one (${(Math.log10(Math.max(1, S.total)) / Math.log10(END) * 100).toFixed(0)}%).`;
+  if (S.runs && !S.ended && !done) $("nova-t").textContent += ` The goal: ${fmt(END)} stardust in one universe lights a new one (${fmt(S.total)} so far this universe).`;
   // tabs that unlock
   $("t-sky").hidden = !S.runs && !S.novas; $("t-trials").hidden = !S.tree.includes("trials");
   $("skydot").hidden = tab === "sky" || !TREE.some(n => canNode(n) && n.cost <= S.novas);
   // trial banner
   const T = TRIALS.find(t => t.id === S.trial); $("banner").hidden = !T;
-  if (T) { $("bn-h").textContent = "Trial: " + T.name; $("bn-t").textContent = `${T.rule} Reach ${fmt(T.goal)}` + (T.limit ? ` in ${Math.max(0, Math.ceil((T.limit - S.trialT) / 60))} min` : "") + ".";
-    $("bn-bar").style.width = Math.min(100, Math.log10(Math.max(1, S.total)) / Math.log10(T.goal) * 100) + "%"; }
+  if (T) { $("bn-h").textContent = "Trial: " + T.name; $("bn-t").textContent = `${T.rule} Gathered ${fmt(S.total)} of ${fmt(T.goal)}` + (T.limit ? `, ${Math.max(0, Math.ceil((T.limit - S.trialT) / 60))} min left` : "") + ".";
+    $("bn-bar").style.width = Math.min(100, S.total / T.goal * 100) + "%"; }
   if (tab === "sky") drawSky(); if (tab === "trials") drawTrials();
 }
 const canNode = n => !S.tree.includes(n.id) && (!n.req || S.tree.includes(n.req));
