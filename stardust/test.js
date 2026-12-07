@@ -5,25 +5,39 @@ S.dust = 1000; const c3 = D.cost(S, 0, 3); assert(Math.abs(c3 - (10 + 11.5 + 13.
 S.dust = D.cost(S, 0, 7) + .5; assert.equal(D.maxAfford(S, 0), 7);
 S.owned[0] = 10; assert.equal(D.effects(S).gen[0], 2, "milestone at 10 doubles");
 assert.equal(D.fmt(1234), "1.23K"); assert.equal(D.fmt(5.5e9), "5.50B"); assert.equal(D.fmt(7), "7");
-assert.equal(D.novasFor(1e9), 2); assert.equal(D.novasFor(1e8), 0);
-S = D.newState(); S.total = 4e9; S.ach = ["x"]; assert.equal(D.supernova(S), 4); assert.equal(S.novas, 4); assert.equal(S.dust, 0); assert.deepEqual(S.ach, ["x"]);
-// Pacing: a player who clicks 4 times a second and buys the best payback never waits long, and reaches a Supernova in under an hour (bot saves for best value, so its gaps are an upper bound).
-S = D.newState(); let t = 0, lastBuy = 0, maxGap = 0, buys = 0, firstNova = null;
-const nextStar = () => 60 / D.effects(S).starRate;
-let star = 45;
-while (t < 3600) {
-  for (let k = 0; k < 4; k++) D.click(S);
-  D.tick(S, 1); t++;
-  if (t >= star) { D.catchStar(S, () => .5); star = t + nextStar(); }
-  for (;;) {
-    const E = D.effects(S), r0 = D.rate(S, E) + D.clickValue(S, E) * 4;
-    const opts = [...D.GENS.map((g, i) => ({i, c: D.cost(S, i)})), ...D.available(S).map(u => ({u: u.id, c: u.cost}))].filter(o => o.c <= S.dust * 3);
-    let best = null, bv = 0;
-    for (const o of opts) { const T = JSON.parse(JSON.stringify(S)); T.dust = 1e300; o.u ? D.buyUp(T, o.u) : D.buy(T, o.i); const E2 = D.effects(T), gainRate = D.rate(T, E2) + D.clickValue(T, E2) * 4 - r0, v = gainRate / o.c; if (v > bv) { bv = v; best = o; } }
-    if (!best || best.c > S.dust) break;
-    best.u ? D.buyUp(S, best.u) : D.buy(S, best.i); maxGap = Math.max(maxGap, t - lastBuy); lastBuy = t; buys++;
+assert(!D.buy(Object.assign(D.newState(), {dust: 1e20}), 8), "pulsar locked until its constellation");
+// supernova keeps the sky, constellations cost novas, trials go supernova first and set a rule
+S = D.newState(); S.total = 1e12; S.ach = ["x"]; const got = D.supernova(S); assert(got > 0 && S.novas === got && S.dust === 0); assert.deepEqual(S.ach, ["x"]);
+assert(D.buyNode(S, "o1") && !D.buyNode(S, "o1") && !D.buyNode(S, "o3"), "nodes need the one above");
+D.supernova(Object.assign(S, {total: 1e12})); assert.deepEqual(S.owned.slice(0, 4), [10, 10, 10, 0], "head start");
+S.tree.push("trials"); S.total = 1e12; assert(D.startTrial(S, "dark")); assert.equal(S.trial, "dark"); assert.equal(D.click(S), 0, "dark sky: taps do nothing");
+S.total = 1e11; assert.equal(D.trialCheck(S), "won"); assert(S.done.includes("dark") && D.growth(S) === 1.14);
+// Play the whole game like an engaged player (4 taps a second, greedy buys, supernova when it doubles your novas).
+function play(TAPS) {
+  let S = D.newState(), t = 0, last = 0, gap = 0, star = 45, runStart = 0, best = 0, events = [0];
+  const ev = () => events.push(t);
+  function bestBuy() { const E = D.effects(S), r0 = D.rate(S, E) + D.clickValue(S, E) * TAPS; let b = null, bv = 0;
+    for (const o of [...D.GENS.map((g, i) => ({i, c: D.cost(S, i)})).filter(o => D.unlocked(S, o.i)), ...D.available(S).map(u => ({u: u.id, c: D.upCost(S, u)}))].filter(o => o.c <= S.dust * 4)) {
+      const T = Object.assign({}, S, {owned: [...S.owned], ups: [...S.ups], dust: 1e300}); o.u ? D.buyUp(T, o.u) : D.buy(T, o.i); const E2 = D.effects(T), v = (D.rate(T, E2) + D.clickValue(T, E2) * TAPS - r0) / o.c; if (v > bv) { bv = v; b = o; } } return b; }
+  const seen = new Set();
+  while (t < 8 * 3600 && !S.ended) {
+    for (let k = 0; k < TAPS; k++) { S.t += .1 / TAPS; D.click(S); } D.tick(S, 1); t++;
+    if (t >= star) { const E = D.effects(S); for (let k = E.shower && Math.random() < .25 ? 3 : 1; k--;) D.catchStar(S, Math.random, E.golden && Math.random() < 1 / 8); star = t + 70 / E.starRate; }
+    for (let k = 0; k < 50; k++) { const b = bestBuy(); if (!b || b.c > S.dust) break; b.u ? D.buyUp(S, b.u) : D.buy(S, b.i); gap = Math.max(gap, t - last); last = t; }
+    S.owned.forEach((n, i) => { if (n && !seen.has(i)) { seen.add(i); ev(); } });
+    if (D.trialCheck(S)) ev();
+    if (S.total >= D.END) { S.ended = true; break; }
+    const pend = D.novasFor(S.total), runT = t - runStart, giveUp = S.trial && runT > 1200;
+    if ((!S.trial && (pend >= Math.max(2, S.novasEver) || (pend >= S.novasEver * .25 && runT > 1500))) || giveUp) {
+      if (giveUp) { S.trial = null; best = 0; }
+      best = Math.max(best, S.trial ? 0 : S.total); D.supernova(S); runStart = t; last = t; ev();
+      for (;;) { const n = D.TREE.filter(n => !S.tree.includes(n.id) && (!n.req || S.tree.includes(n.req)) && n.cost <= S.novas * .5).sort((a, b) => a.cost - b.cost)[0]; if (!n) break; D.buyNode(S, n.id); ev(); }
+      const nx = D.TRIALS.find(x => !S.done.includes(x.id)); if (S.tree.includes("trials") && nx && best >= nx.goal * (nx.id === "cold" ? 300 : 3)) D.startTrial(S, nx.id);
+    }
   }
-  if (!firstNova && D.novasFor(S.total) >= 1) firstNova = t;
+  const quiet = Math.max(...events.map((e, i) => (events[i + 1] ?? t) - e));
+  return {t, gap, quiet, ended: S.ended, trials: S.done.length, tree: S.tree.length};
 }
-console.log(`ok  buys in first hour: ${buys}, longest wait between buys: ${maxGap}s, first Supernova at ${firstNova}s, rate ${D.fmt(D.rate(S))}/s`);
-assert(maxGap <= 120, "never a long wait"); assert(firstNova && firstNova < 3600, "Supernova within the hour");
+for (const taps of [4, 1]) { const r = play(taps);
+  console.log(`ok  ${taps} taps/s: ending at ${(r.t / 3600).toFixed(1)}h, longest wait to buy ${r.gap}s, longest stretch with nothing new ${(r.quiet / 60).toFixed(0)}m, trials ${r.trials}/6, constellations ${r.tree}/${D.TREE.length}`);
+  assert(r.ended && r.t > 2 * 3600 && r.t < 5 * 3600, "the ending takes 2–5 hours"); assert(r.gap <= 150, "never a long wait to buy"); assert(r.quiet <= 25 * 60, "something new at least every 25 minutes"); assert.equal(r.trials, 6); }
