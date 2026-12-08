@@ -32,7 +32,7 @@
 <div class="row"><button class="btn ghost" id="new">New game</button></div>
 </div>
 <dialog id="over"><h2>Overrun</h2><p id="over-p"></p><div class="row"><button class="btn ghost" id="share">Share</button><button class="btn" id="again">Play again</button></div></dialog>
-<script src="../kit/kit.js"></script><script src="logic.js"></script>
+<script src="../kit/kit.js"></script><script src="../kit/sfx.js"></script><script src="logic.js"></script>
 <script>
 const $ = id => document.getElementById(id);
 let G, sel = -1, hover = -1, cells, ending = false;
@@ -62,15 +62,15 @@ function tap(i) {
   if (u === sel) { sel = -1; return draw(); }
   if (u >= 0) {
     const r = swap(G, sel, u); if (!r) { K.toast("That pair already swapped this turn"); sel = u; return draw(); }
-    sel = -1; draw(r.hit); if (r.dead) { navigator.vibrate?.(25); K.toast(r.dead === 1 ? "Zap!" : `${r.dead} at once!`); }
-  } else if (step(G, sel, i)) { sel = -1; draw(); }
+    sel = -1; draw(r.hit); SFX.play(r.dead ? "stomp" : "click"); if (r.dead) { navigator.vibrate?.(25); K.toast(r.dead === 1 ? "Zap!" : `${r.dead} at once!`); }
+  } else if (step(G, sel, i)) { SFX.play("click"); sel = -1; draw(); }
   else { sel = -1; draw(); return; }
   if (!G.acts) finishTurn();
 }
 function finishTurn() {
   ending = true;
-  setTimeout(() => { const hits = endTurn(G); ending = false; if (hits) navigator.vibrate?.([30, 40, 30]); draw();
-    if (G.over) { const nb = K.best("arc-best", G.kills); $("best").textContent = K.get("arc-best", 0);
+  setTimeout(() => { const hits = endTurn(G); ending = false; if (hits) { navigator.vibrate?.([30, 40, 30]); SFX.play("hurt"); } draw();
+    if (G.over) SFX.play("die"); if (G.over) { const nb = K.best("arc-best", G.kills); $("best").textContent = K.get("arc-best", 0);
       $("over-p").textContent = `You defeated ${G.kills} and lasted ${G.turn - 1} turns.` + (nb ? " A new best!" : ""); setTimeout(() => $("over").showModal(), 400); } }, 300);
 }
 $("board").onclick = e => { const b = e.target.closest(".q"); if (b) tap(+b.dataset.i); };
@@ -79,6 +79,6 @@ $("end").onclick = () => { if (!G.over && !ending) { sel = -1; finishTurn(); } }
 $("new").onclick = reset; $("again").onclick = () => { $("over").close(); reset(); };
 $("share").onclick = () => K.share(`Arc: I defeated ${G.kills} with lightning and lasted ${G.turn - 1} turns. ${location.href}`);
 addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); $("end").click(); } if (e.key === "Escape") { sel = -1; draw(); } });
-reset();
+SFX.mount(); reset();
 </script>
 </body></html>
