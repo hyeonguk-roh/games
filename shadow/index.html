@@ -24,6 +24,7 @@
 .kb button{font:600 1rem Rubik,sans-serif;min-width:2.1rem;height:3rem;border:0;border-radius:8px;background:#dee2e6;color:var(--ink);cursor:pointer;padding:0 .4rem;text-transform:uppercase;touch-action:manipulation}
 .kb button.off{opacity:.3}
 .kb button.wide{min-width:3.6rem;font-size:.8rem}
+.row[hidden]{display:none}
 .msg{text-align:center;min-height:1.4rem;color:var(--dim);margin:.2rem 0 .5rem}
 .legend{display:flex;gap:1rem;justify-content:center;font-size:.8rem;color:var(--dim);margin-bottom:.5rem}
 @media (max-width:24rem){.slot{width:2.9rem}.kb button{min-width:1.8rem}}
@@ -31,16 +32,17 @@
 <div class="wrap">
 <div class="top"><h1>Shadow</h1><a href="../">All games</a></div>
 <div class="modes" id="modes"><button data-m="daily">Today's word</button><button data-m="practice">Practice</button></div>
-<div class="stats"><div class="stat"><small>Guesses left</small><b id="left">5</b></div><div class="stat"><small>Streak</small><b id="streak">0</b></div><div class="stat"><small>Solved</small><b id="solved">0</b></div></div>
+<div class="stats"><div class="stat"><small>Guesses left</small><b id="left">5</b></div><div class="stat"><small>Streak</small><b id="streak">0</b></div><div class="stat"><small>Best streak</small><b id="bestst">0</b></div><div class="stat"><small>Solved</small><b id="solved">0</b></div></div>
 <div class="word" id="word" aria-live="polite"></div>
 <div class="legend"><span>Tall: b d f h k l t</span><span>Low: g j p q y</span><span>Short: the rest</span></div>
 <div class="past" id="past"></div>
+<div class="row" id="done" hidden><button class="btn" id="result">Result &amp; share</button></div>
 <p class="msg" id="msg"></p>
 <div class="kb" id="kb"></div>
 <p class="help">The word's outline shows which letters are tall, which hang low, and which are short. Each guess must be a real word with exactly that outline. Letters in the right place turn green and stay. You have 5 guesses.</p>
 </div>
 <dialog id="end"><h2 id="end-h"></h2><p id="end-p"></p><div class="row"><button class="btn ghost" id="share">Share</button><button class="btn" id="again">Practice word</button></div></dialog>
-<script src="../kit/kit.js"></script><script src="words.js"></script><script src="logic.js"></script>
+<script src="../kit/kit.js"></script><script src="../kit/sfx.js"></script><script src="words.js"></script><script src="logic.js"></script>
 <script>
 const $ = id => document.getElementById(id);
 const ROWS = ["qwertyuiop", "asdfghjkl", "zxcvbnm"];
@@ -70,7 +72,7 @@ function draw() {
     d.append(...[...row].map(c => { const b = key(c, c); if (cls && shapeOf(c) !== cls) b.classList.add("off"); return b; }));
     if (ri === 2) d.append(key("back", "⌫", "wide")); return d; }));
   $("left").textContent = GUESSES - past.length;
-  const st = K.get("shadow-stats", {streak: 0, solved: 0}); $("streak").textContent = st.streak; $("solved").textContent = st.solved;
+  const st = K.get("shadow-stats", {streak: 0, solved: 0}); $("streak").textContent = st.streak; $("bestst").textContent = Math.max(st.best || 0, st.streak); $("done").hidden = !over; $("solved").textContent = st.solved;
 }
 function key(k, label, cls) { const b = document.createElement("button"); b.textContent = label; b.dataset.k = k; if (cls) b.className = cls; return b; }
 function press(k) {
@@ -85,27 +87,32 @@ function submit() {
   const g = guessWord(); if (nextSlot() >= 0) { $("msg").textContent = "Fill every spot first."; return; }
   if (!WORDS.has(g)) { $("msg").textContent = `"${g.toUpperCase()}" isn't in the word list.`; return; }
   if (past.includes(g)) { $("msg").textContent = "Already tried that one."; return; }
-  past.push(g); typed = []; marks(g, answer).forEach((h, i) => h && (known[i] = g[i]));
+  SFX.play("click"); past.push(g); typed = []; marks(g, answer).forEach((h, i) => h && (known[i] = g[i]));
   const won = g === answer; if (won || past.length === GUESSES) finish(won);
   if (mode === "daily") K.set("shadow-day", {day, past, over});
   draw();
 }
+function fillEnd() {
+  const won = past.at(-1) === answer;
+  $("end-h").textContent = won ? ["", "First try!", "Sharp eyes", "Got it", "Close one", "Just made it"][past.length] : "The word was " + answer.toUpperCase();
+  $("end-p").textContent = won ? `${answer.toUpperCase()} in ${past.length} of ${GUESSES}.` : "Same outline, new word tomorrow. Or try a practice word.";
+  const st = K.get("shadow-stats", {}); if (st.dist && st.dist.some(Boolean)) $("end-p").textContent += "  Your solves by guess count: " + st.dist.map((n, i) => (i + 1) + ":" + n).join("  ");
+}
 function finish(won) {
   over = true; const st = K.get("shadow-stats", {streak: 0, solved: 0, last: 0});
   if (mode === "daily" && st.last !== day) { st.streak = won ? (st.last === day - 1 ? st.streak + 1 : 1) : 0; st.last = day; }
-  if (won) st.solved++; K.set("shadow-stats", st);
-  $("end-h").textContent = won ? ["", "First try!", "Sharp eyes", "Got it", "Close one", "Just made it"][past.length] : "The word was " + answer.toUpperCase();
-  $("end-p").textContent = won ? `${answer.toUpperCase()} in ${past.length} of ${GUESSES}.` : "Same outline, new word tomorrow. Or try a practice word.";
-  setTimeout(() => $("end").showModal(), 500);
+  if (won) { st.solved++; st.dist = st.dist || [0, 0, 0, 0, 0]; st.dist[past.length - 1]++; } st.best = Math.max(st.best || 0, st.streak); SFX.play(won ? "win" : "die"); K.set("shadow-stats", st);
+  setTimeout(() => { fillEnd(); $("end").showModal(); }, 500);
 }
 $("kb").onclick = e => { const k = e.target.dataset.k; if (k) press(k); };
 addEventListener("keydown", e => { if (e.ctrlKey || e.metaKey || $("end").open) return; const k = e.key === "Backspace" ? "back" : e.key === "Enter" ? "enter" : e.key.toLowerCase(); press(k); });
 $("modes").onclick = e => { if (e.target.dataset.m) start(e.target.dataset.m); };
+$("result").onclick = () => { fillEnd(); $("end").showModal(); };
 $("again").onclick = () => { $("end").close(); start("practice"); };
 $("share").onclick = () => { const won = past.at(-1) === answer;
   const grid = past.map(g => marks(g, answer).map(h => h ? "🟩" : "⬛").join("")).join("\n");
   const sil = [...shape].map(s => ({t: "▀", d: "▄", s: "■"})[s]).join("");
   K.share(`Shadow ${mode === "daily" ? "#" + day : "practice"} ${won ? past.length : "X"}/${GUESSES}  ${sil}\n${grid}\n${location.href}`); };
-start("daily");
+SFX.mount(); start("daily");
 </script>
 </body></html>
