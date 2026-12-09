@@ -39,7 +39,7 @@ h3{font-size:.85rem;color:var(--dim);margin:.7rem 0 .3rem;font-weight:500}
 </div>
 <dialog id="perk"><h2>Round cleared</h2><p>Pick one perk for the rest of the run.</p><div class="perks" id="perklist"></div></dialog>
 <dialog id="end"><h2 id="end-h"></h2><p id="end-p"></p><div class="row"><button class="btn ghost" id="share">Share</button><button class="btn" id="again">New run</button></div></dialog>
-<script src="../kit/kit.js"></script><script src="logic.js"></script>
+<script src="../kit/kit.js"></script><script src="../kit/sfx.js"></script><script src="logic.js"></script>
 <script>
 const $ = id => document.getElementById(id);
 let S;
@@ -48,8 +48,8 @@ const handSize = () => 7 + (S.P.hand ? 1 : 0);
 function fill() { while (S.hand.length < handSize()) { if (!S.deck.length) S.deck = K.shuffle(deck()); S.hand.push(S.deck.pop()); } }
 const cardEl = (k, sm) => { const b = document.createElement(sm ? "span" : "button"); b.className = "card " + k.c + (sm ? " sm" : ""); b.textContent = k.v; if (!sm) b.setAttribute("aria-label", {r: "red", b: "blue", g: "green"}[k.c] + " " + k.v); return b; };
 function draw() {
-  $("hand").replaceChildren(...S.hand.map((k, i) => { const b = cardEl(k); b.hidden = S.row.includes(k); b.onclick = () => { S.row.push(k); draw(); }; return b; }));
-  $("row").replaceChildren(...(S.row.length ? S.row.map((k, i) => { const b = cardEl(k); b.onclick = () => { S.row.splice(i, 1); draw(); }; return b; }) : [Object.assign(document.createElement("small"), {textContent: "empty"})]));
+  $("hand").replaceChildren(...S.hand.map((k, i) => { const b = cardEl(k); b.hidden = S.row.includes(k); b.onclick = () => { S.row.push(k); SFX.play("click"); draw(); }; return b; }));
+  $("row").replaceChildren(...(S.row.length ? S.row.map((k, i) => { const b = cardEl(k); b.onclick = () => { S.row.splice(i, 1); SFX.play("pop"); draw(); }; return b; }) : [Object.assign(document.createElement("small"), {textContent: "empty"})]));
   const st = S.row.length ? fold(S.row, S.P) : [];
   $("stages").replaceChildren(...st.slice(1).map(s => { const d = document.createElement("div"); d.append(...s.map(k => cardEl(k, true))); return d; }));
   const sc = score(S.row, S.P), t = target(S.round);
@@ -62,10 +62,11 @@ function draw() {
 function doFold() {
   const sc = score(S.row, S.P); S.total += sc; S.folds--;
   S.hand = S.hand.filter(k => !S.row.includes(k)); S.row = []; fill();
-  K.toast("+" + sc.toLocaleString()); navigator.vibrate?.(15);
+  K.toast("+" + sc.toLocaleString()); navigator.vibrate?.(15); SFX.play("capture");
   const t = target(S.round);
   if (S.total >= t) {
     if (S.round === 10) return end(true);
+    SFX.play("up");
     const left = Object.keys(PERKS).filter(p => !S.P[p]), pick = K.shuffle(left).slice(0, 3), next = () => { S.round++; S.total = 0; S.folds = 3; S.redraws = 2 + (S.P.refill ? 1 : 0); fill(); draw(); };
     if (!pick.length) { K.toast("Round cleared!"); return next(); }
     $("perklist").replaceChildren(...pick.map(p => { const b = document.createElement("button"); b.innerHTML = `<b>${PERKS[p].name}</b><br><small>${PERKS[p].text}</small>`;
@@ -76,16 +77,16 @@ function doFold() {
   draw();
 }
 function end(win) {
-  draw(); const r = win ? 11 : S.round, nb = K.best("crease-best", r - 1);
+  SFX.play(win ? "win" : "die"); draw(); const r = win ? 11 : S.round, nb = K.best("crease-best", r - 1);
   $("end-h").textContent = win ? "You won the run!" : "Out of folds";
   $("end-p").textContent = win ? "All 10 rounds cleared." : `${S.total.toLocaleString()} of ${target(S.round).toLocaleString()} in round ${S.round}. ` + (nb ? "Furthest yet!" : `Best: cleared ${K.get("crease-best", 0)} rounds.`);
   setTimeout(() => $("end").showModal(), 300);
 }
 $("fold").onclick = doFold;
-$("redraw").onclick = () => { if (!S.redraws) return; S.redraws--; S.deck.push(...S.hand.filter(k => !S.row.includes(k))); S.deck = K.shuffle(S.deck); S.hand = S.hand.filter(k => S.row.includes(k)); fill(); draw(); };
+$("redraw").onclick = () => { if (!S.redraws) return; S.redraws--; SFX.play("buy"); S.deck.push(...S.hand.filter(k => !S.row.includes(k))); S.deck = K.shuffle(S.deck); S.hand = S.hand.filter(k => S.row.includes(k)); fill(); draw(); };
 $("again").onclick = () => { $("end").close(); newRun(); };
 $("share").onclick = () => K.share(`Crease: I cleared ${S.round - 1} of 10 rounds folding cards. ${location.href}`);
 $("perk").addEventListener("cancel", e => e.preventDefault());
-newRun();
+SFX.mount(); newRun();
 </script>
 </body></html>

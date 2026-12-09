@@ -24,10 +24,10 @@ canvas{width:100%;display:block;background:#fff;border:1px solid var(--line);bor
 <p class="help">Arrow keys or A/D to move, Space/W/↑ to jump. When you land a jump, the path you flew turns solid: stand on it, walk up it, jump off it. Only your last 3 arcs stay. Reach the green door.</p>
 </div>
 <dialog id="end"><h2 id="end-h">Made it!</h2><p id="end-p"></p><div class="row"><button class="btn" id="go">Next level</button></div></dialog>
-<script src="../kit/kit.js"></script><script src="logic.js"></script>
+<script src="../kit/kit.js"></script><script src="../kit/sfx.js"></script><script src="logic.js"></script>
 <script>
 const $ = id => document.getElementById(id), cv = $("c"), cx = cv.getContext("2d");
-let n, L, S, deaths, keys = {}, jumpBuf = 0, acc = 0, last = 0, scale = 1;
+let pj = 0, pg = true, n, L, S, deaths, keys = {}, jumpBuf = 0, acc = 0, last = 0, scale = 1;
 function load(k) { n = Math.max(0, Math.min(LEVELS.length - 1, k)); K.set("leap-level", n); L = parse(LEVELS[n].rows); S = newRun(L); deaths = 0;
   $("lvl").textContent = `${n + 1}/${LEVELS.length}`; $("name").textContent = LEVELS[n].name; $("hint").textContent = LEVELS[n].hint; $("deaths").textContent = 0;
   $("next").disabled = n >= Math.min(LEVELS.length - 1, K.get("leap-done", 0)); $("prev").disabled = n === 0; size(); }
@@ -49,8 +49,10 @@ function frame(t) {
   acc += Math.min(.1, (t - last) / 1000 || 0); last = t;
   while (acc >= 1 / 60) { acc -= 1 / 60;
     tick(L, S, {left: keys.l, right: keys.r, jump: jumpBuf > 0}); if (jumpBuf > 0) jumpBuf--;
-    if (S.dead) { deaths++; $("deaths").textContent = deaths; navigator.vibrate?.(30); S = newRun(L); break; }
-    if (S.won) { K.set("leap-done", Math.max(K.get("leap-done", 0), n + 1)); const last = n === LEVELS.length - 1;
+    if (S.jumps < pj) pj = S.jumps;
+    if (S.jumps > pj) SFX.play("jump"); else if (S.ground && !pg && !S.dead && !S.won) SFX.play("land"); pj = S.jumps; pg = S.ground;
+    if (S.dead) { SFX.play("hurt"); deaths++; $("deaths").textContent = deaths; navigator.vibrate?.(30); S = newRun(L); break; }
+    if (S.won) { SFX.play("win"); K.set("leap-done", Math.max(K.get("leap-done", 0), n + 1)); const last = n === LEVELS.length - 1;
       $("end-h").textContent = last ? "All levels cleared!" : "Made it!"; $("end-p").textContent = `${LEVELS[n].name} in ${(S.t / 60).toFixed(1)}s` + (deaths ? `, ${deaths} fall${deaths > 1 ? "s" : ""}.` : ", no falls.") + (last ? " More levels are coming." : "");
       $("go").hidden = last; $("end").showModal(); S = newRun(L); break; }
   }
@@ -67,6 +69,6 @@ $("restart").onclick = () => { S = newRun(L); };
 $("prev").onclick = () => load(n - 1); $("next").onclick = () => load(n + 1);
 $("go").onclick = () => { $("end").close(); load(n + 1); };
 addEventListener("resize", size);
-load(K.get("leap-level", 0)); requestAnimationFrame(frame);
+SFX.mount(); load(K.get("leap-level", 0)); requestAnimationFrame(frame);
 </script>
 </body></html>
