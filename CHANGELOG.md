@@ -13,3 +13,4 @@
 - 2026-12-06 Mines: long-press-to-flag now only for touch/pen; a slow mouse click used to flag instead of open. Reason: real bug on desktop.
 - 2026-12-08 Shadow: sound effects with Sound on/off button, best streak, solves-by-guess-count histogram (saved inside existing shadow-stats, old saves untouched), and a 'Result & share' button so a finished daily can be viewed and shared again after reload. Reason: the result screen vanished on reload, so people couldn't share later; the game was silent.
 - 2026-12-08 Arc and Wick: sound effects (step, zap, hit, game over; Wick spark pickup and crossing warning) with the shared Sound on/off button. Reason: both were silent; feedback makes quick games feel better.
+- 2026-12-10 Turf.io: land milestone banners (5/10/20/35/50/75% of the map) and a Share result button on the game-over card (tested helpers milestone and shareText). Reason: gives mid-run goals and a way to share; Turf had not changed since it was added.

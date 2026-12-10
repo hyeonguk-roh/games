@@ -21,3 +21,6 @@ for (let s = 0; s < 3000; s++) { for (const b of W.players) T.botThink(W, b); fo
   for (const b of W.players) if (!b.alive && W.step - b.diedAt > 20) T.spawn(W, b); }
 console.log(`ok  bot captures ${caps}, knockouts ${kills} (${selfOut} by walls/own trail) in 3000 steps`);
 assert(caps > 200 && kills > 3 && selfOut < kills);
+
+assert.equal(T.milestone(4.9, 5), 5); assert.equal(T.milestone(5, 5.5), 0); assert.equal(T.milestone(4, 12), 10); assert.equal(T.milestone(0, 80), 75);
+assert(T.shareText(12.34, 1, 65, 2).includes("12.3%") && T.shareText(1, 2, 5, 1).includes("2 knockouts") && T.shareText(1, 1, 5, 1).includes("1 knockout,"));

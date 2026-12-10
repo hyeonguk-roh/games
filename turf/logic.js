@@ -85,4 +85,8 @@ function botThink(W, p, r = Math.random) {
 }
 const NAMES = ["mika", "zed", "Panda_9", "lumen", "Kiko", "orbitz", "nova", "tofu", "Rexy", "sable", "Juno", "pix", "Moss", "quill", "bunbun", "Vex", "cleo", "Okra", "rumble", "Ziggy", "Hal", "peach", "Taro", "wisp", "Bolt", "nyx", "Dot", "frodo22", "Inky", "maple"];
 const COLORS = ["#e03131", "#1c7ed6", "#2f9e44", "#f08c00", "#ae3ec9", "#0c8599", "#e8590c", "#5f3dc4", "#c2255c", "#66a80f", "#1098ad", "#d6336c"];
-if (typeof module !== "undefined") module.exports = {DIRS, newWorld, addPlayer, spawn, area, capture, turn, stepWorld, botThink, kill, NAMES, COLORS};
+// Land milestones (percent of the map): returns the highest one newly crossed going from prev to now, or 0.
+const MILESTONES = [5, 10, 20, 35, 50, 75];
+function milestone(prev, now) { let m = 0; for (const t of MILESTONES) if (prev < t && now >= t) m = t; return m; }
+function shareText(best, kills, secs, rank) { return `Turf.io: claimed ${best.toFixed(1)}% of the map, ${kills} knockout${kills === 1 ? "" : "s"}, best rank #${rank}, alive ${Math.floor(secs / 60)}:${String(Math.floor(secs % 60)).padStart(2, "0")}. Beat it: https://hyeonguk-roh.github.io/games/turf/`; }
+if (typeof module !== "undefined") module.exports = {milestone, shareText, MILESTONES, DIRS, newWorld, addPlayer, spawn, area, capture, turn, stepWorld, botThink, kill, NAMES, COLORS};
