@@ -51,7 +51,7 @@ canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none}
   <p class="keys">← → or A D to run · Space / W / ↑ to jump (hold for higher) · jump into a wall to wall-jump · X or Shift to dash · Esc to pause<br><a href="../">More games</a></p></div>
 <div class="card" id="pausec" hidden><h2>Paused</h2><button class="big" id="b-resume">Resume</button><button class="big alt" id="b-restart">Restart level</button><button class="big alt" id="b-menu">Menu</button></div>
 <div class="card" id="done" hidden><h2 id="done-h">Level clear!</h2><p id="done-p"></p><div class="grid"><div><b id="d-coins">0</b><small>coins</small></div><div><b id="d-stomps">0</b><small>stomps</small></div><div><b id="d-time">0:00</b><small>time</small></div><div><b id="d-best">–</b><small>best time</small></div></div>
-  <button class="big" id="b-next">Next level</button><button class="big alt" id="b-shop2">Shop</button></div>
+  <button class="big" id="b-next">Next level</button><button class="big alt" id="b-share">Share result</button><button class="big alt" id="b-shop2">Shop</button></div>
 <div class="card" id="shopc" hidden><h2>Shop</h2><p><span class="coin"></span> <b id="bank">0</b> coins</p><div class="shop" id="shop"></div><button class="big" id="b-shopgo">Play level <span id="shop-n">1</span></button></div>
 <div class="card" id="over" hidden><h2>Out of hearts</h2><p>Coins picked up on this level are lost. Try again: the level stays the same.</p><button class="big" id="b-retry">Try again</button><button class="big alt" id="b-shop3">Shop</button></div>
 <script src="../kit/sfx.js"></script><script src="logic.js"></script>
@@ -72,12 +72,18 @@ function startLevel(n) {
 }
 function hud() { $("hearts").textContent = "♥".repeat(Math.max(0, hearts)) + "♡".repeat(Math.max(0, maxHearts() - hearts)); $("coins").textContent = save.bank + levelCoins; }
 function finish() {
-  state = "done"; SFX.play("win"); const t = timeF / 60, prev = save.best[L.n]; if (!prev || t < prev) save.best[L.n] = t;
+  state = "done"; SFX.play("win"); const t = timeF / 60, prev = save.best[L.n], isBest = !!prev && t < prev; if (!prev || t < prev) save.best[L.n] = t;
+  lastShare = `Bounder level ${L.n} "${L.name}": ${fmtT(t)}, ${stomps} stomp${stomps === 1 ? "" : "s"}${isBest ? " (new best!)" : ""}\n${location.href.split("#")[0]}`;
   save.bank += levelCoins; save.level = L.n + 1; store();
   $("done-h").textContent = ["Level clear!", "Nice run!", "Smooth!", "Onward!"][L.n % 4]; $("done-p").textContent = L.name;
   $("d-coins").textContent = "+" + levelCoins; $("d-stomps").textContent = stomps; $("d-time").textContent = fmtT(t); $("d-best").textContent = fmtT(save.best[L.n]);
   setTimeout(() => show("done"), 600);
 }
+let lastShare = "";
+$("b-share").onclick = async () => { const b = $("b-share");
+  try { if (navigator.share) await navigator.share({text: lastShare}); else await navigator.clipboard.writeText(lastShare); b.textContent = navigator.share ? "Shared" : "Copied!"; }
+  catch (e) { b.textContent = "Share result"; return; }
+  setTimeout(() => b.textContent = "Share result", 1500); };
 const fmtT = t => Math.floor(t / 60) + ":" + (t % 60).toFixed(1).padStart(4, "0");
 function openShop() {
   state = "shop"; $("bank").textContent = save.bank; $("shop-n").textContent = save.level;
