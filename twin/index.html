@@ -25,25 +25,25 @@
 </style></head><body>
 <div class="wrap">
 <div class="top"><h1>Twin</h1><a href="../">All games</a></div>
-<div class="stats"><div class="stat"><small>Level</small><b id="lvl">1</b></div><div class="stat"><small>Moves</small><b id="moves">0</b></div><div class="stat"><small>Best possible</small><b id="par">0</b></div></div>
+<div class="stats"><div class="stat"><small>Level</small><b id="lvl">1</b></div><div class="stat"><small>Moves</small><b id="moves">0</b></div><div class="stat"><small>Best possible</small><b id="par">0</b></div><div class="stat"><small>Total ★</small><b id="tot">0</b></div></div>
 <div class="board" id="board"></div>
 <div class="pad" id="pad"><button class="btn" data-d="up" aria-label="up">↑</button><button class="btn" data-d="left" aria-label="left">←</button><button class="btn" data-d="down" aria-label="down">↓</button><button class="btn" data-d="right" aria-label="right">→</button></div>
 <div class="row"><button class="btn ghost" id="undo">Undo</button><button class="btn ghost" id="restart">Restart</button></div>
 <p class="help"><span class="key" style="background:var(--a)"></span> Blue moves the way you press. <span class="key" style="background:var(--o)"></span> Orange moves the same way up and down, but left and right are swapped. A token that hits a wall or the edge stays where it is, which is how you shift one against the other. Get both onto their rings at once. Swipe, use the arrow keys, or tap the buttons.</p>
 </div>
-<dialog id="end"><h2 id="end-h"></h2><p id="end-p"></p><div class="row"><button class="btn ghost" id="retry">Retry</button><button class="btn" id="next">Next level</button></div></dialog>
+<dialog id="end"><h2 id="end-h"></h2><p id="end-p"></p><div class="row"><button class="btn ghost" id="retry">Retry</button><button class="btn ghost" id="share">Share</button><button class="btn" id="next">Next level</button></div></dialog>
 <script src="../kit/kit.js"></script><script src="../kit/sfx.js"></script><script src="logic.js"></script>
 <script>
 SFX.mount();
 const $ = id => document.getElementById(id);
-let n, L, hist, toks;
+let n, L, hist, toks, lastShare = "";
 function load(k) {
   n = k; K.set("twin-level", n); L = level(n); hist = [L.s];
   $("board").style.gridTemplateColumns = `repeat(${L.w},1fr)`;
   const qs = L.wall.map((w, i) => { const d = document.createElement("div"); d.className = "q" + (w ? " w" : i === L.g[0] ? " gb" : i === L.g[1] ? " go" : ""); return d; });
   toks = ["b", "o"].map(c => { const t = document.createElement("div"); t.className = "tok " + c; return t; });
   $("board").replaceChildren(...qs, ...toks); $("board").style.position = "relative";
-  $("lvl").textContent = n; $("par").textContent = L.par;
+  $("tot").textContent = totalStars(K.get("twin-stars", {})); $("lvl").textContent = n; $("par").textContent = L.par;
   toks.forEach(t => t.style.transition = "none"); draw(); requestAnimationFrame(() => requestAnimationFrame(() => toks.forEach(t => t.style.transition = "")));
 }
 function draw() {
@@ -61,6 +61,7 @@ function go(d) {
   if (won(L, t)) { const m = hist.length - 1, st = stars(m, L.par), b = K.get("twin-stars", {}); if (st > (b[n] || 0)) { b[n] = st; K.set("twin-stars", b); }
     $("end-h").innerHTML = `<span class="stars">${"★".repeat(st)}${"☆".repeat(3 - st)}</span>`;
     $("end-p").textContent = st === 3 ? `Level ${n} in ${m} moves. That's the best possible.` : `${m} moves. It can be done in ${L.par}.`;
+    lastShare = shareText(n, m, L.par); $("tot").textContent = totalStars(b);
     SFX.play("win"); navigator.vibrate?.(30); setTimeout(() => $("end").showModal(), 250); }
 }
 $("pad").onclick = e => { const d = e.target.dataset.d; if (d) go(d); };
@@ -72,6 +73,7 @@ $("board").addEventListener("pointerup", e => { if (!sw) return; const dx = e.cl
   if (Math.max(Math.abs(dx), Math.abs(dy)) < 20) return; go(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? "right" : "left") : (dy > 0 ? "down" : "up")); });
 $("undo").onclick = () => { if (hist.length > 1) { hist.pop(); draw(); } };
 $("restart").onclick = () => { hist = [L.s]; draw(); };
+$("share").onclick = () => K.share(lastShare);
 $("retry").onclick = () => { $("end").close(); $("restart").click(); };
 $("next").onclick = () => { $("end").close(); load(n + 1); };
 addEventListener("resize", () => draw());

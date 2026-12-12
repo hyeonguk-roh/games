@@ -22,4 +22,6 @@ function level(n, r = K.rng(n * 104729 + 3)) {
   }
 }
 const stars = (moves, par) => moves <= par ? 3 : moves <= par + 4 ? 2 : 1;
-if (typeof module !== "undefined") module.exports = {DIRS, move, won, solve, level, stars};
+const shareText = (level, moves, par) => `Twin level ${level} ${"★".repeat(stars(moves, par))}${"☆".repeat(3 - stars(moves, par))} (${moves} moves, best ${par})\nhttps://hyeonguk-roh.github.io/games/twin/`;
+const totalStars = b => Object.values(b || {}).reduce((a, v) => a + (+v || 0), 0);
+if (typeof module !== "undefined") module.exports = {DIRS, move, won, solve, level, stars, shareText, totalStars};

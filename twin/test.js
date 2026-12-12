@@ -12,4 +12,5 @@ for (let n = 1; n <= 25; n++) {
 }
 assert(Date.now() - t0 < 5000, "levels build fast");
 assert.equal(T.stars(10, 10), 3); assert.equal(T.stars(14, 10), 2); assert.equal(T.stars(15, 10), 1);
+assert(T.shareText(2,5,5).includes("★★★ (5 moves, best 5)")); assert(T.shareText(2,12,5).includes("★☆☆")); assert.equal(T.totalStars({1:3,4:2}),5);
 console.log("ok");
