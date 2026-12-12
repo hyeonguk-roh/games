@@ -27,4 +27,6 @@ function level(n, r = K.rng(n * 15485863 + 11)) {
     if ((w >= lo && w <= hi) || tries > 400) return L;
   }
 }
-if (typeof module !== "undefined") module.exports = {drop, copy, tier, shortSighted, level};
+const shareText = (level, miss) => { const st = miss === 0 ? 3 : miss <= 2 ? 2 : 1; return `Drop level ${level} ${"★".repeat(st)}${"☆".repeat(3 - st)} (${miss} miss${miss === 1 ? "" : "es"})\nhttps://hyeonguk-roh.github.io/games/drop/`; };
+const totalStars = b => Object.values(b || {}).reduce((a, v) => a + (+v || 0), 0);
+if (typeof module !== "undefined") module.exports = {drop, copy, tier, shortSighted, level, shareText, totalStars};

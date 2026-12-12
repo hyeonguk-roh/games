@@ -14,4 +14,5 @@ for (let n = 1; n <= 25; n++) {
 assert(Date.now() - t0 < 8000, "levels build fast");
 const avg = a => a.reduce((x, y) => x + y) / a.length;
 assert(avg(rates.slice(15)) < avg(rates.slice(0, 5)), "later levels need more planning");
+assert(D.shareText(4,0).includes("★★★ (0 misses)")); assert(D.shareText(4,1).includes("★★☆ (1 miss)")); assert(D.shareText(4,5).includes("★☆☆")); assert.equal(D.totalStars({1:3,2:1}),4);
 console.log("ok", rates.map(x => x.toFixed(2)).join(" "));
