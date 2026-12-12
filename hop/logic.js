@@ -29,4 +29,6 @@ const sizeFor = level => level <= 3 ? 4 : level <= 12 ? 5 : 6;
 const board = level => gen(sizeFor(level), K.rng(level * 7919 + 17));
 // Stars for squares visited: all = 3, 90% = 2, 70% = 1.
 const stars = (k, N) => k === N ? 3 : k >= Math.ceil(N * .9) ? 2 : k >= Math.ceil(N * .7) ? 1 : 0;
-if (typeof module !== "undefined") module.exports = {gen, jumps, sizeFor, stars, board};
+const shareText = (level, k, N) => `Hop level ${level} ${"★".repeat(stars(k, N))}${"☆".repeat(3 - stars(k, N))} (${k}/${N} squares)\nhttps://hyeonguk-roh.github.io/games/hop/`;
+const totalStars = b => Object.values(b || {}).reduce((a, v) => a + (+v || 0), 0);
+if (typeof module !== "undefined") module.exports = {gen, jumps, sizeFor, stars, board, shareText, totalStars};

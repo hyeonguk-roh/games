@@ -8,4 +8,5 @@ for (let level = 1; level <= 30; level++) {
   assert.deepEqual(H.board(level).v, B.v, "same board for everyone");
 }
 assert.equal(H.stars(25, 25), 3); assert.equal(H.stars(23, 25), 2); assert.equal(H.stars(18, 25), 1); assert.equal(H.stars(17, 25), 0);
+assert(H.shareText(3,16,16).startsWith("Hop level 3 ★★★ (16/16 squares)")); assert(H.shareText(2,12,16).includes("★☆☆")); assert.equal(H.totalStars({1:3,2:1}),4); assert.equal(H.totalStars(null),0);
 console.log("ok");
