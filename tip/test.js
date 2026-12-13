@@ -18,4 +18,8 @@ const bot = smart => { const G = T.newGame(); let n = 0; while (!G.over && n < 3
   const i = smart ? ok.sort((a, b) => { const A = T.preview(G, a), B = T.preview(G, b); return (B.clear - A.clear) || Math.abs(A.tilt) - Math.abs(B.tilt); })[0] : ok[Math.floor(Math.random() * ok.length)]; T.place(G, i); n++; } return n; };
 const avg = s => { let t = 0; for (let i = 0; i < 200; i++) t += bot(s); return t / 200; };
 assert(avg(true) > 1.5 * avg(false));
+const a = T.rng("tip-2026-12-14"), b = T.rng("tip-2026-12-14"), c = T.rng("tip-2026-12-15");
+const sa = [a(), a(), a()], sb = [b(), b(), b()], sc = [c(), c(), c()];
+assert.deepEqual(sa, sb); assert.notDeepEqual(sa, sc); assert(sa.every(x => x >= 0 && x < 1));
+assert.equal(T.dayKey(new Date(2026, 0, 5)), "2026-01-05");
 console.log("ok");

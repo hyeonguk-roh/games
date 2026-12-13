@@ -36,16 +36,18 @@
 <div class="prev" id="prev" aria-hidden="true"></div>
 <div class="meter" aria-hidden="true"><i id="bar"></i></div>
 <p class="help">Tap a spot to put the weight there. Weight × distance from the middle tilts the beam; past the limit it tips. A stack that adds up to exactly 10 clears, worth 10 points per weight in it. Every 8 clears the limit gets 1 tighter. The numbers under the beam show the tilt you'd get.</p>
-<div class="row"><button class="btn ghost" id="new">New game</button></div>
+<div class="row"><button class="btn ghost" id="new">New game</button><button class="btn ghost" id="daily">Daily run</button></div><p class="help" id="mode"></p>
 </div>
 <dialog id="end"><h2 id="end-h"></h2><p id="end-p"></p><div class="row"><button class="btn ghost" id="share">Share</button><button class="btn" id="again">Play again</button></div></dialog>
 <script src="../kit/kit.js"></script><script src="../kit/sfx.js"></script><script src="logic.js"></script>
 <script>
 SFX.mount();
 const $ = id => document.getElementById(id);
-let G, slots;
-function reset() {
-  G = newGame();
+let G, slots, daily = null;
+function reset(d) {
+  daily = d ? dayKey() : null;
+  G = newGame(daily ? rng("tip-" + daily) : Math.random);
+  $("mode").textContent = daily ? `Daily run ${daily}: everyone gets the same weights today. Your best today: ${K.get("tip-daily-" + daily, 0)}.` : "";
   slots = SLOTS.map((x, i) => { const b = document.createElement("button"); b.className = "slot"; b.dataset.i = i; b.setAttribute("aria-label", (x < 0 ? "left " : "right ") + Math.abs(x)); return b; });
   const gap = document.createElement("span"); $("beam").replaceChildren(...slots.slice(0, 4), gap, ...slots.slice(4));
   draw();
@@ -74,19 +76,21 @@ function go(i) {
   const before = limit(G.clears), r = place(G, i); if (!r) return;
   SFX.play(r.clear ? "coin" : "click");
   if (r.clear) { const p = document.createElement("div"); p.className = "pop"; p.textContent = "+" + (r.gained - 1); document.querySelector(".scene").append(p); setTimeout(() => p.remove(), 800); navigator.vibrate?.(20); }
-  if (limit(G.clears) < before) SFX.play("up"); K.toast("Tighter! Limit is now " + limit(G.clears));
+  if (limit(G.clears) < before) { SFX.play("up"); K.toast("Tighter! Limit is now " + limit(G.clears)); }
   draw();
   if (G.over) { const nb = K.best("tip-best", G.score); $("best").textContent = K.get("tip-best", 0);
     SFX.play("die");
     if (G.over === "tipped") { $("beam").style.transform = `rotate(${tilt(G.stacks) < 0 ? -14 : 14}deg)`; navigator.vibrate?.([30, 40, 30]); }
     $("end-h").textContent = G.over === "tipped" ? "It tipped!" : "No safe spot left";
-    $("end-p").textContent = `${G.score} points, ${G.clears} clears.` + (nb ? " A new best!" : "");
+    let extra = "";
+    if (daily) { const prev = K.get("tip-daily-" + daily, 0); if (G.score > prev) K.set("tip-daily-" + daily, G.score); extra = ` Daily best: ${Math.max(prev, G.score)}.`; $("mode").textContent = `Daily run ${daily}. Your best today: ${Math.max(prev, G.score)}.`; }
+    $("end-p").textContent = `${G.score} points, ${G.clears} clears.` + (nb ? " A new best!" : "") + extra;
     setTimeout(() => $("end").showModal(), 700); }
 }
 $("beam").onclick = e => { const b = e.target.closest(".slot"); if (b) go(+b.dataset.i); };
 addEventListener("keydown", e => { const n = +e.key; if (n >= 1 && n <= 8) go(n - 1); });
-$("new").onclick = reset; $("again").onclick = () => { $("end").close(); reset(); };
-$("share").onclick = () => K.share(`Tip: ${G.score} points, ${G.clears} clears without tipping the beam. ${location.href}`);
+$("new").onclick = () => reset(); $("daily").onclick = () => reset(true); $("again").onclick = () => { $("end").close(); reset(!!daily); };
+$("share").onclick = () => K.share(`Tip${daily ? " daily " + daily : ""}: ${G.score} points, ${G.clears} clears without tipping the beam. https://hyeonguk-roh.github.io/games/tip/`);
 reset();
 </script>
 </body></html>

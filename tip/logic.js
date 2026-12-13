@@ -22,4 +22,8 @@ function place(G, i) {
   if (!G.over && !canMove(G)) G.over = "stuck";
   return {...p, gained};
 }
-if (typeof module !== "undefined") module.exports = {SLOTS, CAP, limit, tilt, newGame, preview, place, canMove};
+// Seeded run for the daily challenge: everyone gets the same weights on the same date.
+const dayKey = (d = new Date()) => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+function rng(str) { let h = 1779033703 ^ str.length; for (let i = 0; i < str.length; i++) { h = Math.imul(h ^ str.charCodeAt(i), 3432918353); h = h << 13 | h >>> 19; }
+  let a = h >>> 0; return () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+if (typeof module !== "undefined") module.exports = {dayKey, rng, SLOTS, CAP, limit, tilt, newGame, preview, place, canMove};
