@@ -18,7 +18,7 @@ canvas{width:100%;display:block;background:#1a1d2e;border-radius:16px;touch-acti
 <script src="../kit/kit.js"></script><script src="../kit/sfx.js"></script><script src="logic.js"></script>
 <script>
 const $ = id => document.getElementById(id), cv = $("c"), cx = cv.getContext("2d");
-let F, state = "ready", t0 = 0, now = 0, sparks = [], score = 0, tip = null, lifted = 0, last = 0, flash = 0, AR = 1.3;
+let lastRun = null, F, state = "ready", t0 = 0, now = 0, sparks = [], score = 0, tip = null, lifted = 0, last = 0, flash = 0, AR = 1.3;
 function size() { const w = cv.clientWidth; AR = Math.min(1.3, (innerHeight * .68) / w); cv.width = w * devicePixelRatio; cv.height = w * AR * devicePixelRatio; cv.style.height = w * AR + "px"; }
 const toField = e => { const r = cv.getBoundingClientRect(); return [Math.max(.01, Math.min(.99, (e.clientX - r.left) / r.width)), Math.max(.01, Math.min(AR - .01, (e.clientY - r.top) / r.width))]; };
 function addSpark() { for (let k = 0; k < 30; k++) { const p = [.08 + Math.random() * .84, .08 + Math.random() * (AR - .16)]; if (!tip || Math.hypot(p[0] - tip[0], p[1] - tip[1]) > .2) { sparks.push(p); return; } } }
@@ -40,8 +40,8 @@ cv.addEventListener("pointermove", e => {
 });
 for (const ev of ["pointerup", "pointercancel"]) cv.addEventListener(ev, () => { if (state === "run") lifted = performance.now(); });
 function over(why) {
-  state = "over"; const secs = (now - t0) / 1000, pts = score, nb = K.best("wick-best", pts);
-  $("end-h").textContent = why; $("end-p").textContent = `${pts} spark${pts === 1 ? "" : "s"} in ${secs.toFixed(1)} seconds.` + (nb ? " A new best!" : ` Best: ${K.get("wick-best", 0)}.`);
+  state = "over"; const secs = (now - t0) / 1000, pts = score, nb = K.best("wick-best", pts), rk = rank(pts); lastRun = {pts, secs, rk};
+  $("end-h").textContent = why; $("end-p").textContent = `${pts} spark${pts === 1 ? "" : "s"} in ${secs.toFixed(1)} seconds.` + (nb ? " A new best!" : ` Best: ${K.get("wick-best", 0)}.`) + ` Rank: ${rk.title}` + (rk.next ? `, ${rk.next} more spark${rk.next === 1 ? "" : "s"} for ${rk.nextTitle}.` : ", the top rank.");
   navigator.vibrate?.([40, 40, 40]); SFX.play("die"); setTimeout(() => $("end").showModal(), 500);
 }
 function frame(t) {
@@ -69,7 +69,7 @@ function draw() {
   if (flash > 0) { cx.fillStyle = `rgba(255,107,107,${flash * .25})`; cx.fillRect(0, 0, 1, AR); flash = Math.max(0, flash - .05); }
 }
 $("again").onclick = () => { $("end").close(); reset(); };
-$("share").onclick = () => K.share(`Wick: ${score} sparks before the flame caught me. ${location.href}`);
+$("share").onclick = () => K.share(`Wick: ${score} sparks in ${lastRun ? lastRun.secs.toFixed(1) : "0"}s, rank ${lastRun ? lastRun.rk.title : "Ember"}. https://hyeonguk-roh.github.io/games/wick/`);
 addEventListener("resize", size); size(); SFX.mount(); reset(); requestAnimationFrame(frame);
 </script>
 </body></html>

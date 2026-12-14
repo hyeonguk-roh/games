@@ -33,4 +33,7 @@ function pointAt(F, d) {
   return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
 }
 const speed = t => .16 + .012 * t;                    // field widths per second, t in seconds
-if (typeof module !== "undefined") module.exports = {newFuse, extend, burn, pointAt, total, speed};
+// Rank titles give a goal to aim for each run: [minimum sparks, title].
+const RANKS = [[0, "Ember"], [5, "Flicker"], [10, "Torch"], [20, "Blaze"], [35, "Inferno"], [50, "Wildfire"]];
+function rank(sparks) { let r = RANKS[0]; for (const x of RANKS) if (sparks >= x[0]) r = x; const n = RANKS[RANKS.indexOf(r) + 1]; return {title: r[1], next: n ? n[0] - sparks : 0, nextTitle: n ? n[1] : ""}; }
+if (typeof module !== "undefined") module.exports = {newFuse, extend, burn, pointAt, total, speed, rank};

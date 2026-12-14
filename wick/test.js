@@ -11,4 +11,5 @@ assert(W.total(F) - F.burn < before - 2, "shortcut skipped the loop");
 F = W.newFuse(0, 0); W.extend(F, 1, 0); W.extend(F, 1, 1); W.extend(F, .5, 1); W.burn(F, .9);
 assert(!W.extend(F, .5, -1));
 assert(W.speed(60) > 3 * W.speed(0) * .9);
+assert.equal(W.rank(0).title, "Ember"); assert.deepEqual(W.rank(7), {title: "Flicker", next: 3, nextTitle: "Torch"}); assert.equal(W.rank(50).next, 0); assert.equal(W.rank(999).title, "Wildfire");
 console.log("ok");
