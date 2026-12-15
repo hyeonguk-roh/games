@@ -27,3 +27,7 @@ const avg = (f, n) => { let t = 0; for (let i = 0; i < n; i++) t += run(f); retu
 const smart = avg(smartTurn, 12), rand = avg(randTurn, 100);
 assert(smart > 2.5 * rand, `planner ${smart} vs random ${rand}`);
 console.log("ok", "turns survived: planner", smart.toFixed(1), "random", rand.toFixed(1));
+// Daily run: the same seed gives the same arrivals for every player.
+{ const K = require("../kit/kit.js"), a = A.newGame(K.rng(42)), b = A.newGame(K.rng(42)), c = A.newGame(K.rng(43));
+  for (let t = 0; t < 12; t++) { assert.deepEqual(a.warn, b.warn); A.endTurn(a); A.endTurn(b); if (a.over) break; }
+  assert(JSON.stringify(a.warn) === JSON.stringify(b.warn)); void c; console.log("ok daily seed"); }

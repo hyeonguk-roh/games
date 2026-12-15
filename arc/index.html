@@ -28,15 +28,21 @@
 <div class="stats"><div class="stat"><small>Hearts</small><b id="hearts" class="hearts"></b></div><div class="stat"><small>Defeated</small><b id="kills">0</b></div><div class="stat"><small>Best</small><b id="best">0</b></div></div>
 <div class="board" id="board"></div>
 <div class="row" style="align-items:center"><div class="acts" id="acts"></div><button class="btn" id="end">End turn</button></div>
-<p class="help">You get 2 actions a turn. <b>Step:</b> tap a unit, then an outlined square next to it. <b>Swap:</b> tap a unit, then another unit. They trade places and lightning runs along the whole straight line through them, edge to edge, hitting every enemy on it (yellow shows the line). Each pair swaps once a turn. Red-striped squares are where enemies arrive next. An enemy with <b>!</b> will strike next turn: you lose a heart and it's spent.</p>
-<div class="row"><button class="btn ghost" id="new">New game</button></div>
+<p class="help">You get 2 actions a turn. <b>Step:</b> tap a unit, then an outlined square next to it. <b>Swap:</b> tap a unit, then another unit. They trade places and lightning runs along the whole straight line through them, edge to edge, hitting every enemy on it (yellow shows the line). Each pair swaps once a turn. Keyboard: Tab to a square, Enter to select, <b>E</b> ends the turn. Red-striped squares are where enemies arrive next. An enemy with <b>!</b> will strike next turn: you lose a heart and it's spent.</p>
+<div class="row"><button class="btn ghost" id="new">New game</button><button class="btn ghost" id="daily">Daily run</button></div><p class="help" id="mode"></p>
 </div>
 <dialog id="over"><h2>Overrun</h2><p id="over-p"></p><div class="row"><button class="btn ghost" id="share">Share</button><button class="btn" id="again">Play again</button></div></dialog>
 <script src="../kit/kit.js"></script><script src="../kit/sfx.js"></script><script src="logic.js"></script>
 <script>
 const $ = id => document.getElementById(id);
-let G, sel = -1, hover = -1, cells, ending = false;
-function reset() { G = newGame(); sel = -1; draw(); }
+let G, sel = -1, hover = -1, cells, ending = false, daily = null;
+const dkey = () => "arc-daily-" + K.day();
+function reset(d = false) {
+  daily = d ? K.day() : null;
+  G = newGame(daily ? K.rng(daily * 7919 + 17) : Math.random); sel = -1;
+  $("mode").textContent = daily ? `Daily run #${daily}: everyone faces the same arrivals today. Your best today: ${K.get(dkey(), 0)}.` : "";
+  draw();
+}
 function draw(zapped = []) {
   const plan = intents(G), lit = new Map();
   if (sel >= 0) [0, 1, 2].filter(v => v !== sel).forEach(v => { const k = [sel, v].sort().join(); if (G.swapped.includes(k)) return; line(G.units[sel], G.units[v]).forEach(i => lit.set(i, v === hover ? 2 : Math.max(lit.get(i) || 0, 1))); });
@@ -70,15 +76,15 @@ function tap(i) {
 function finishTurn() {
   ending = true;
   setTimeout(() => { const hits = endTurn(G); ending = false; if (hits) { navigator.vibrate?.([30, 40, 30]); SFX.play("hurt"); } draw();
-    if (G.over) SFX.play("die"); if (G.over) { const nb = K.best("arc-best", G.kills); $("best").textContent = K.get("arc-best", 0);
-      $("over-p").textContent = `You defeated ${G.kills} and lasted ${G.turn - 1} turns.` + (nb ? " A new best!" : ""); setTimeout(() => $("over").showModal(), 400); } }, 300);
+    if (G.over) SFX.play("die"); if (G.over) { const nb = daily ? false : K.best("arc-best", G.kills); let db = ""; if (daily) { const prev = K.get(dkey(), 0); if (G.kills > prev) K.set(dkey(), G.kills); db = ` Daily best: ${Math.max(prev, G.kills)}.`; $("mode").textContent = `Daily run #${daily}. Your best today: ${Math.max(prev, G.kills)}.`; } $("best").textContent = K.get("arc-best", 0);
+      $("over-p").textContent = `You defeated ${G.kills} and lasted ${G.turn - 1} turns.` + (nb ? " A new best!" : "") + db; setTimeout(() => $("over").showModal(), 400); } }, 300);
 }
 $("board").onclick = e => { const b = e.target.closest(".q"); if (b) tap(+b.dataset.i); };
 $("board").onpointerover = e => { const b = e.target.closest(".q"); if (!b || sel < 0) return; const u = G.units.indexOf(+b.dataset.i); if (u !== hover) { hover = u; draw(); } };
 $("end").onclick = () => { if (!G.over && !ending) { sel = -1; finishTurn(); } };
-$("new").onclick = reset; $("again").onclick = () => { $("over").close(); reset(); };
-$("share").onclick = () => K.share(`Arc: I defeated ${G.kills} with lightning and lasted ${G.turn - 1} turns. ${location.href}`);
-addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); $("end").click(); } if (e.key === "Escape") { sel = -1; draw(); } });
+$("new").onclick = () => reset(); $("daily").onclick = () => reset(true); $("again").onclick = () => { $("over").close(); reset(!!daily); };
+$("share").onclick = () => K.share(`Arc${daily ? " daily #" + daily : ""}: I defeated ${G.kills} with lightning and lasted ${G.turn - 1} turns. https://hyeonguk-roh.github.io/games/arc/`);
+addEventListener("keydown", e => { if ((e.key === "Enter" || e.key === " ") && !e.target.closest?.(".q, button, a")) { e.preventDefault(); $("end").click(); } if (e.key === "e" || e.key === "E") $("end").click(); if (e.key === "Escape") { sel = -1; draw(); } });
 SFX.mount(); reset();
 </script>
 </body></html>
