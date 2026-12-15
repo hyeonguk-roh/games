@@ -72,7 +72,7 @@ function draw() {
     d.append(...[...row].map(c => { const b = key(c, c); if (cls && shapeOf(c) !== cls) b.classList.add("off"); return b; }));
     if (ri === 2) d.append(key("back", "⌫", "wide")); return d; }));
   $("left").textContent = GUESSES - past.length;
-  const st = K.get("shadow-stats", {streak: 0, solved: 0}); $("streak").textContent = st.streak; $("bestst").textContent = Math.max(st.best || 0, st.streak); $("done").hidden = !over; $("solved").textContent = st.solved;
+  const st = K.get("shadow-stats", {streak: 0, solved: 0}); $("streak").textContent = liveStreak(st, day); $("bestst").textContent = Math.max(st.best || 0, st.streak); $("done").hidden = !over; $("solved").textContent = st.solved;
 }
 function key(k, label, cls) { const b = document.createElement("button"); b.textContent = label; b.dataset.k = k; if (cls) b.className = cls; return b; }
 function press(k) {
@@ -112,7 +112,7 @@ $("again").onclick = () => { $("end").close(); start("practice"); };
 $("share").onclick = () => { const won = past.at(-1) === answer;
   const grid = past.map(g => marks(g, answer).map(h => h ? "🟩" : "⬛").join("")).join("\n");
   const sil = [...shape].map(s => ({t: "▀", d: "▄", s: "■"})[s]).join("");
-  K.share(`Shadow ${mode === "daily" ? "#" + day : "practice"} ${won ? past.length : "X"}/${GUESSES}  ${sil}\n${grid}\n${location.href}`); };
+  K.share(`Shadow ${mode === "daily" ? "#" + day : "practice"} ${won ? past.length : "X"}/${GUESSES}  ${sil}\n${grid}\nhttps://hyeonguk-roh.github.io/games/shadow/`); };
 SFX.mount(); start("daily");
 </script>
 </body></html>

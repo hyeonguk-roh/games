@@ -7,3 +7,8 @@ assert(ANSWERS.length > 600 && ANSWERS.every(w => WORDS.has(w)), "every answer i
 assert(ANSWERS.every(a => [...WORDS].filter(w => S.fits(w, a)).length >= 1));
 assert.equal(S.daily(3, ANSWERS, K.rng), S.daily(3, ANSWERS, K.rng)); assert.notEqual(S.daily(3, ANSWERS, K.rng), S.daily(4, ANSWERS, K.rng));
 console.log("ok");
+assert.equal(S.liveStreak({streak: 4, last: 10}, 11), 4, "yesterday done: streak alive");
+assert.equal(S.liveStreak({streak: 4, last: 11}, 11), 4);
+assert.equal(S.liveStreak({streak: 4, last: 9}, 11), 0, "missed a day: streak shown as 0");
+assert.equal(S.liveStreak({streak: 3}, 11), 0); assert.equal(S.liveStreak(null, 11), 0);
+console.log("ok streak");
