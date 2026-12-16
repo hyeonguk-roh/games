@@ -66,7 +66,7 @@ t('the dropper rate is measured from real income', () => {
 });
 t('rebuild: needs the threshold, pays stars, resets the run, keeps stars and +10% each', () => {
   const s = G.newGame(13); s.coins = 1e30; s.run = 1e7; eq(G.rebuildGame(s), 0, 'too early');
-  s.run = 8e8; G.buy(s, 'slot', 30); const got = G.rebuildGame(s); eq(got, 20); eq(s.coins, 0); eq(s.lv, {}); eq(s.stars, 20); eq(G.globalMult(s), 3);
+  s.run = 8 * G.REBUILD_AT; G.buy(s, "slot", 30); const got = G.rebuildGame(s); eq(got, 20); eq(s.coins, 0); eq(s.lv, {}); eq(s.stars, 20); eq(G.globalMult(s), 3);
   eq(G.starsFor(G.REBUILD_AT), 10); ok(G.starsFor(8 * G.REBUILD_AT) === 20, '8x earnings doubles stars');
 });
 t('star shop: costs, unlocks and head start', () => {
@@ -97,6 +97,36 @@ t('pacing: a steady player buys often early and reaches Rebuild in 10-30 minutes
     if (s.run >= G.REBUILD_AT) at = i / 120 / 60;
   }
   ok(buys1 >= 6 && buys1 <= 60, 'buys in minute one: ' + buys1); ok(at !== null && at >= 10 && at <= 30, 'rebuild at ' + at + ' min');
+});
+t('drop bar: hand drops spend charge, it refills, frenzy makes drops free', () => {
+  const s = G.newGame(20); eq(s.charge, 30); let made = 0;
+  for (let i = 0; i < 120 * 30; i++) { if (G.drop(s, 200)) made++; G.step(s); }
+  ok(made < 120, 'bar limits hand drops: ' + made); ok(made > 30 + 2 * 30 * 0.8, 'refills while you drop: ' + made);
+  const f = G.newGame(21); f.charge = 0; ok(!G.drop(f, 200), 'empty bar'); f.frenzy = 5; ok(G.drop(f, 200), 'free in frenzy'); G.step(f); eq(f.charge, G.barCap(f));
+  const a = G.newGame(22); a.charge = 0; G.away(a, 600); eq(a.charge, 30, 'refills while away');
+  a.coins = 1e30; G.buy(a, 'cap', 3); eq(G.barCap(a), 60); G.buy(a, 'rech', 4); ok(Math.abs(G.barRate(a) - 2 * 1.2 ** 4) < 1e-9);
+});
+t('living pegs: hits heat pegs, your balls 5x faster, hotter pegs count for more', () => {
+  eq(G.pegLevel(0), 0); eq(G.pegLevel(G.pegXpFor(3)), 3); eq(G.pegLevel(G.pegXpFor(3) - 1), 2); eq(G.pegLevel(1e12), G.PEG_MAX);
+  const s = G.newGame(23); s.nextFrenzy = 1e9; G.drop(s, 200); const ev = run(s, 4, false);
+  const keys = Object.keys(s.pegXp); ok(keys.length > 0); ok(Object.values(s.pegXp).every(v => v % 5 === 0), 'hand hits give 5 xp');
+  const s2 = G.newGame(23); s2.nextFrenzy = 1e9; for (const p of s2.pegs) if (!p.div) { s2.pegXp[p.key] = G.pegXpFor(6); } const L = G.load(G.save(s2));
+  ok(L.pegs.filter(p => !p.div).every(p => p.lv === 6), 'levels load from xp');
+  G.drop(L, 200); const ev2 = run(L, 4, false); const b1 = ev.find(e => e.t === 'bank'), b2 = ev2.find(e => e.t === 'bank');
+  ok(b2.mult / (1 + b2.hits * G.perPeg(L)) > 1.5, 'hot pegs raise the multiplier');
+  const s3 = G.newGame(24); for (const p of s3.pegs) if (!p.div) s3.pegXp[p.key] = G.pegXpFor(1) - 1; G.load; s3.pegs.forEach(p => { if (!p.div) p.lv = 0; }); G.drop(s3, 200); ok(run(s3, 4, false).some(e => e.t === 'pegUp'), 'level-up event');
+  s3.run = 1e9; G.rebuildGame(s3); eq(s3.pegXp, {}, 'rebuild cools the board');
+});
+t('missions: three at a time, progress, pay coins, refill after a wait, stars every 8th', () => {
+  const s = G.newGame(25); eq(s.missions.length, 3); eq(new Set(s.missions.map(m => m.id)).size, 3);
+  s.missions[0] = {id: 'hand', need: 3, have: 0, text: 'Drop 3 balls by hand', secs: 20, stars: 0}; s.inc = 50;
+  const c0 = s.coins; for (let i = 0; i < 4 * 30; i++) { G.drop(s, 200); G.step(s); }
+  eq(s.mDone, 1); eq(s.missions[0].id, 'wait'); ok(s.coins >= c0 + 1000 - 1, 'paid');
+  for (let i = 0; i < 120 * (G.MISSION_WAIT + 1); i++) G.step(s); ok(s.missions[0].id !== 'wait', 'refilled');
+  const t2 = G.newGame(26); t2.mDone = 7; t2.missions[1] = {id: 'slot10', need: 1, have: 0, text: '', secs: 20, stars: 1}; G.track(t2, 'slot10', 1); eq(t2.stars, 1); eq(t2.starsEver, 1);
+  const t3 = G.newGame(27); t3.missions[0] = {id: 'hits', need: 5, have: 0, text: '', secs: 20, stars: 0}; G.track(t3, 'hits', 3, true); G.track(t3, 'hits', 4, true); eq(t3.missions[0].have, 4, 'peak, not sum');
+  ok(!G.newGame(28).missions.some(m => m.id === 'gold'), 'gold missions need gold pegs');
+  const L = G.load(JSON.parse(JSON.stringify(G.save(s)))); eq(L.missions.length, 3);
 });
 console.log(n + ' passed, ' + f + ' failed');
 if (f) process.exit(1);

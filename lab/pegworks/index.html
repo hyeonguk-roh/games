@@ -28,6 +28,17 @@ body{overscroll-behavior:none;-webkit-user-select:none;user-select:none}
 #stage{position:relative;width:min(100%,max(15rem,calc((100svh - 10rem) * .625)));margin:0 auto;touch-action:none;will-change:transform}
 #board{display:block;width:100%;aspect-ratio:400/640;border-radius:14px;background:#0a0d14;touch-action:none;cursor:crosshair;outline:none;-webkit-tap-highlight-color:transparent}
 #board.frenzy{box-shadow:0 0 0 2px var(--gold),0 0 40px rgba(255,209,102,.35)}
+.dbar{position:relative;height:22px;border-radius:11px;background:#141926;border:1px solid var(--line);overflow:hidden;margin:.45rem auto 0;width:min(100%,25rem)}
+.dbar i{position:absolute;inset:0 auto 0 0;background:linear-gradient(90deg,#3fa58a,var(--a));transition:width .08s linear}
+.dbar.free i{background:linear-gradient(90deg,#d9a73a,var(--gold))}
+.dbar.empty{border-color:#6b3a46}
+.dbar span{position:relative;display:block;text-align:center;font:600 .72rem/22px Rubik,sans-serif;color:var(--ink);text-shadow:0 1px 2px #000}
+.ms{display:grid;gap:.35rem}
+.mi{display:grid;grid-template-columns:1fr auto;gap:.15rem .6rem;align-items:center;background:#141926;border:1px solid var(--line);border-radius:10px;padding:.4rem .6rem}
+.mi b{font-size:.84rem;font-weight:500}.mi .rw{font:600 .78rem Rubik,sans-serif;color:var(--gold);text-align:right}
+.mi .pb{grid-column:1/-1;height:4px;border-radius:2px;background:var(--line);overflow:hidden}.mi .pb i{display:block;height:100%;background:var(--a)}
+.mi.wait{border-style:dashed;color:var(--dim);font-size:.78rem}
+.mpanel{margin-bottom:.8rem}
 .help{color:var(--dim);font-size:.78rem;margin:.4rem 0 0;text-align:center}
 .help kbd{font:inherit;border:1px solid var(--line);border-radius:5px;padding:0 .3rem;color:var(--ink)}
 .panel{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:.6rem .7rem}
@@ -45,7 +56,7 @@ body{overscroll-behavior:none;-webkit-user-select:none;user-select:none}
 .up .c{grid-row:1/span 2;grid-column:2;font:700 .9rem Rubik,sans-serif;font-variant-numeric:tabular-nums;color:var(--gold)}
 .up:disabled .c{color:var(--dim)}
 .up:not(:disabled):hover{border-color:var(--a)}
-.up.ms{border-color:rgba(255,209,102,.5)}
+.up.msx{border-color:rgba(255,209,102,.5)}
 .tease{font-size:.75rem;color:var(--dim);border:1px dashed var(--line);border-radius:10px;padding:.4rem .6rem}
 .rb{margin-top:.8rem}
 .rb p{margin:.1rem 0 .5rem;color:var(--dim);font-size:.82rem}
@@ -83,9 +94,11 @@ body{overscroll-behavior:none;-webkit-user-select:none;user-select:none}
   <div class="cols">
     <div>
       <div id="stage"><canvas id="board" tabindex="0" aria-label="Peg board. Arrow keys aim, Space drops a ball."></canvas></div>
-      <p class="help"><kbd>&larr;</kbd><kbd>&rarr;</kbd> aim, <kbd>Space</kbd> drop (hold works). Your balls pay <b id="hm">x3</b>.</p>
+      <div class="dbar" id="dbar"><i id="dfill"></i><span id="dtxt"></span></div>
+      <p class="help"><kbd>&larr;</kbd><kbd>&rarr;</kbd> aim, <kbd>Space</kbd> drop (hold works). Your balls pay <b id="hm">x3</b> and heat pegs 5x faster.</p>
     </div>
     <div>
+      <div class="panel mpanel"><div class="ph"><h2>Missions</h2><span style="color:var(--dim);font-size:.75rem" id="mdone"></span></div><div class="ms" id="ms"></div></div>
       <div class="panel">
         <div class="ph"><h2>Upgrades</h2><span class="amt" id="amt"></span></div>
         <div class="ups" id="ups"></div>
@@ -174,6 +187,13 @@ function onEvents(evs) {
         blip(G.pitchFreq(e.step) * (e.gold ? 2 : 1), .1, e.bumper || e.gold ? .16 : .11, e.bumper ? 'square' : 'triangle');
         burst(e.x, e.y, e.bumper || e.gold || e.hole ? 7 : 2, e.bumper || e.gold ? 130 : 50, e.hole ? '#c9a7ff' : e.bumper || e.gold ? '#ffd166' : '#7ae7c7', .3);
       } else if (e.gold || e.bumper || e.hole) burst(e.x, e.y, 2, 60, e.hole ? '#c9a7ff' : '#ffd166', .25);
+    } else if (e.t === 'pegUp') {
+      if (e.mine || e.level >= 4) { burst(e.x, e.y, 4 + e.level, 60 + e.level * 8, PEG_COL(e.level), .4); }
+      if (e.mine && e.level >= 2 && g.balls.length < 20) { floats.push({x: e.x, y: e.y - 10, txt: 'peg lv ' + e.level, size: 10 + e.level, life: .6, max: .6, col: PEG_COL(e.level)}); blip(440 * Math.pow(2, e.level / 6), .07, .07, 'sine'); }
+    } else if (e.t === 'mission') {
+      pop('Mission complete', '+' + fmt(e.coins) + ' coins' + (e.stars ? ' &middot; +' + e.stars + ' &#9733;' : ''), '#7ae7c7'); thump(.4, 170); SFX.play('win'); flash(.15); mKey = ''; rbKey = ''; persist();
+    } else if (e.t === 'newMission') {
+      mKey = ''; SFX.play('click');
     } else if (e.t === 'split') {
       burst(e.x, e.y, 8, 130, '#e8f9ff', .35); blip(660 + 220 * e.into, .08, .09, 'sine');
     } else if (e.t === 'spawn') {
@@ -230,13 +250,28 @@ function paintShop(force) {
     const nextMs = u.ms && (Math.floor((l + n) / 25) > Math.floor(l / 25));
     const html = '<span class="fill" style="width:' + (mx ? 0 : Math.min(100, g.coins / c * 100)) + '%"></span><b>' + u.name + '<i>' + (mx ? 'max' : 'lv ' + l) + '</i></b><small>' + G.upText(g, id, l) + (mx ? '' : ' &rarr; <em>' + G.upText(g, id, l + n) + '</em>' + (nextMs ? ' <em>x2!</em>' : '')) + '</small><span class="c">' + (mx ? 'Max' : (n > 1 ? n + 'x · ' : '') + fmt(c)) + '</span>';
     if (b.dataset.h !== html) { b.dataset.h = html; b.innerHTML = html; b.title = u.desc; }
-    b.disabled = mx || c > g.coins; b.classList.toggle('ms', !!nextMs && !b.disabled);
+    b.disabled = mx || c > g.coins; b.classList.toggle('msx', !!nextMs && !b.disabled);
   }
 }
 function buy(id) {
   const r = G.buy(g, id, want(id)); if (!r) return;
   SFX.play('buy'); if (r.milestone) milestone(r); else if (['rows', 'gold', 'bump', 'hole', 'split', 'magnet', 'encore', 'portal'].includes(id)) { flash(.12); thump(.25, 180); }
   paintShop(true); paintRebuild(); persist();
+}
+let mKey = '';
+function paintMissions() {
+  const key = JSON.stringify(g.missions.map(m => m.id === 'wait' ? Math.ceil(m.wait) : [m.id, Math.floor(m.have / m.need * 50)])) + g.mDone + Math.round(Math.log10(Math.max(1, g.inc)) * 4);
+  if (key === mKey) return; mKey = key;
+  $('mdone').textContent = g.mDone ? g.mDone + ' done' : '';
+  $('ms').innerHTML = g.missions.map(m => m.id === 'wait' ? '<div class="mi wait">Next mission in ' + fmtT(Math.ceil(m.wait)) + '</div>' :
+    '<div class="mi"><b>' + m.text + '</b><span class="rw">+' + fmt(Math.max(100, g.inc * m.secs)) + (m.stars ? ' &middot; ' + m.stars + ' &#9733;' : '') + '</span><span class="pb"><i style="width:' + Math.min(100, m.have / m.need * 100) + '%"></i></span></div>').join('');
+}
+function paintBar() {
+  const cap = G.barCap(g), free = g.frenzy > 0, c = Math.floor(g.charge);
+  $('dfill').style.width = (free ? 100 : g.charge / cap * 100) + '%';
+  $('dbar').classList.toggle('free', free); $('dbar').classList.toggle('empty', !free && g.charge < 1);
+  const t = free ? 'Free drops during frenzy' : c + ' / ' + cap + ' drops' + (c < cap ? ' &middot; +' + G.barRate(g).toFixed(1) + '/s' : '');
+  if ($('dtxt').dataset.t !== t) { $('dtxt').dataset.t = t; $('dtxt').innerHTML = t; }
 }
 let rbKey = '', confirmRb = false;
 function paintRebuild() {
@@ -262,7 +297,7 @@ function doRebuild() {
   const got = G.rebuildGame(g); confirmRb = false; if (!got) return;
   parts = []; floats = []; bloom = []; ballFx.clear(); lit.clear(); incomeLog = []; shownCoins = 0;
   pop('+' + got + ' &#9733;', 'all income x' + G.globalMult(g).toFixed(1), '#c9a7ff'); flash(.5); thump(.6, 100); SFX.play('win');
-  rbKey = ''; paintRebuild(); paintShop(true); persist();
+  rbKey = ''; mKey = ''; paintRebuild(); paintShop(true); persist();
 }
 function welcome(secs) {
   const a = G.away(g, secs); if (a.coins <= 0) return;
@@ -277,7 +312,7 @@ if (saved && saved.at) { const gap = (Date.now() - saved.at) / 1000; if (gap > 1
 // ---- input ----
 function tryDrop() { const b = G.drop(g, aim); if (b) SFX.play('click'); return b; }
 function aimFrom(ev) { const r = cv.getBoundingClientRect(); aim = Math.max(10, Math.min(W - 10, (ev.clientX - r.left) / r.width * W)); }
-cv.addEventListener('pointerdown', ev => { if (ev.button > 0) return; aimFrom(ev); ptrId = ev.pointerId; cv.setPointerCapture?.(ev.pointerId); touchAim = ev.pointerType !== 'mouse'; holdDrop = true; tryDrop(); });
+cv.addEventListener('pointerdown', ev => { if (ev.button > 0) return; aimFrom(ev); ptrId = ev.pointerId; cv.setPointerCapture?.(ev.pointerId); touchAim = ev.pointerType !== 'mouse'; holdDrop = true; if (!tryDrop() && g.charge < 1 && !g.frenzy) blip(150, .09, .08, 'square'); });
 cv.addEventListener('pointermove', ev => { if (ev.pointerType === 'mouse' || ev.pointerId === ptrId) aimFrom(ev); });
 const release = ev => { if (ev.pointerId !== ptrId) return; ptrId = null; holdDrop = false; touchAim = false; };
 cv.addEventListener('pointerup', release); cv.addEventListener('pointercancel', release);
@@ -291,6 +326,8 @@ addEventListener('keyup', ev => { delete keys[ev.key]; if (ev.key === ' ') holdD
 addEventListener('blur', () => { for (const k in keys) delete keys[k]; holdDrop = false; });
 
 // ---- render ----
+const PEG_RAMP = [[86, 96, 127], [122, 231, 199], [255, 255, 255]];
+function PEG_COL(L) { const k = Math.min(1, L / 12) * 2, i = Math.min(1, Math.floor(k)), f = k - i, a = PEG_RAMP[i], b = PEG_RAMP[i + 1]; return 'rgb(' + a.map((v, j) => Math.round(v + (b[j] - v) * f)).join(',') + ')'; }
 const BALL_COL = {hand: '#e8f9ff', auto: '#6f7ba3', free: '#a6b3d9', frenzy: '#ffd166'};
 function draw(now) {
   const c = ctx; c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, cv.width, cv.height); c.setTransform(scale, 0, 0, scale, 0, 0);
@@ -309,8 +346,9 @@ function draw(now) {
     const p = g.pegs[i]; if (p.div) { c.fillStyle = '#5b6586'; c.beginPath(); c.arc(p.x, p.y, 3, 0, 6.283); c.fill(); continue; }
     const t = lit.get(i), k = t ? Math.max(0, 1 - (now - t) / 350) : 0;
     if (p.h) { for (let j = 0; j < 3; j++) { c.beginPath(); c.arc(p.x, p.y, p.r + 3 + j * 5 + (now / 90 % 5), 0, 6.283); c.strokeStyle = 'rgba(201,167,255,' + (.45 - j * .13) + ')'; c.lineWidth = 1.5; c.stroke(); } }
-    c.beginPath(); c.arc(p.x, p.y, p.r + k * 2.5, 0, 6.283);
-    c.fillStyle = p.h ? '#05060a' : p.b ? (k ? '#ffe9a8' : '#c9962e') : p.g ? (k ? '#fff3c4' : '#ffd166') : (k ? '#ffffff' : '#56607f'); c.fill();
+    c.beginPath(); c.arc(p.x, p.y, p.r + p.lv * .15 + k * 2.5, 0, 6.283);
+    c.fillStyle = p.h ? '#05060a' : p.b ? (k ? '#ffe9a8' : '#c9962e') : p.g ? (k ? '#fff3c4' : '#ffd166') : (k ? '#ffffff' : PEG_COL(p.lv)); c.fill();
+    if (p.lv >= 3 && !p.h) { c.beginPath(); c.arc(p.x, p.y, p.r + 2 + p.lv * .35, 0, 6.283); c.strokeStyle = 'rgba(122,231,199,' + (.06 + p.lv * .025) + ')'; c.lineWidth = 2; c.stroke(); }
     if (p.g) { c.beginPath(); c.arc(p.x, p.y, p.r + 3, 0, 6.283); c.strokeStyle = 'rgba(255,209,102,.35)'; c.lineWidth = 1.5; c.stroke(); }
     if (k > 0) { c.beginPath(); c.arc(p.x, p.y, p.r + 4 + (1 - k) * 8, 0, 6.283); c.strokeStyle = 'rgba(122,231,199,' + k * .5 + ')'; c.lineWidth = 1.5; c.stroke(); }
   }
@@ -318,7 +356,7 @@ function draw(now) {
   const iv = G.dropInterval(g);
   for (const d of g.droppers) { const k = 1 - Math.max(0, d.t) / iv; c.fillStyle = '#3a4460'; c.beginPath(); c.moveTo(d.x - 6, 10); c.lineTo(d.x + 6, 10); c.lineTo(d.x, 20); c.fill(); c.fillStyle = '#6f7ba3'; c.fillRect(d.x - 6, 6, 12 * k, 2); }
   // aim
-  const ready = g.cool <= 0;
+  const ready = g.cool <= 0 && (g.charge >= 1 || g.frenzy > 0);
   c.strokeStyle = 'rgba(122,231,199,' + (ready ? .35 : .15) + ')'; c.setLineDash([3, 7]); c.lineWidth = 1.5; c.beginPath(); c.moveTo(aim, 46); c.lineTo(aim, 100); c.stroke(); c.setLineDash([]);
   c.beginPath(); c.arc(aim, G.DROP_Y, G.BALL_R, 0, 6.283); c.fillStyle = ready ? '#7ae7c7' : 'rgba(122,231,199,.3)'; c.fill();
   for (const b of bloom) { const k = 1 - b.life / b.max, r = b.r0 + (b.r1 - b.r0) * (1 - (1 - k) * (1 - k)); c.beginPath(); c.arc(b.x, b.y, r, 0, 6.283); c.fillStyle = 'rgba(' + b.col + ',' + b.a * (1 - k) + ')'; c.fill(); }
@@ -360,12 +398,13 @@ function frame(ts) {
     $('frz').classList.toggle('on', g.frenzy > 0); $('frz').textContent = 'FRENZY x' + G.FRENZY_MULT + ' · ' + Math.ceil(g.frenzy) + 's';
     cv.classList.toggle('frenzy', g.frenzy > 0);
     $('hm').textContent = 'x' + G.handMult(g);
-    paintShop(); paintRebuild();
+    paintShop(); paintRebuild(); paintMissions();
   }
+  paintBar();
   draw(performance.now());
   requestAnimationFrame(frame);
 }
-paintAmt(); paintShop(true); paintRebuild(); cv.focus({preventScroll: true});
+paintAmt(); paintShop(true); paintRebuild(); paintMissions(); cv.focus({preventScroll: true});
 requestAnimationFrame(frame);
 window.__pw = {get g() { return g; }, set aim(x) { aim = x; }, tryDrop, buy, doRebuild, welcome};
 })();

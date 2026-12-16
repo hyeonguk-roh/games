@@ -21,6 +21,8 @@
     bounce: {name: 'Bounce',       base: 240,   r: 1.55, ms: true, desc: 'Each peg hit adds more to the ball multiplier.'},
     drop:   {name: 'Dropper',      base: 400,   r: 1.6, ms: true, desc: 'A dropper drops balls on its own. Past 12, droppers pay more instead.'},
     speed:  {name: 'Dropper speed', base: 2400, r: 2.2, max: 25, need: 'drop', desc: 'Droppers drop faster.'},
+    cap:    {name: 'Bigger bar',   base: 300,  r: 3,    max: 10, desc: 'Your drop bar holds 10 more balls.'},
+    rech:   {name: 'Faster refill', base: 1500, r: 7,   max: 4,  desc: 'Your drop bar refills 20% faster.'},
     gold:   {name: 'Gold pegs',    base: 4e4,  r: 8,   max: 12, desc: 'Two more pegs turn gold. Each gold hit multiplies a ball by 1.25.'},
     split:  {name: 'Splitter',     base: 8e5,   r: 25,   max: 5,  desc: 'Your hand-dropped balls split on every 3rd peg (+1 ball per level).'},
     bump:   {name: 'Bumpers',      base: 1.6e7,   r: 12,   max: 8,  desc: 'Two pegs become bumpers: they kick hard and multiply the ball by 1.5.'},
@@ -77,7 +79,7 @@
     const c = cost(s, id, n);
     if (!(n > 0) || c > s.coins) return null;
     const before = lv(s, id);
-    s.coins -= c; s.lv[id] = before + n;
+    s.coins -= c; s.lv[id] = before + n; track(s, 'buy', n);
     if (['rows', 'gold', 'bump', 'hole'].includes(id)) rebuild(s);
     if (id === 'drop' || id === 'speed') syncDroppers(s);
     const milestone = UP[id].ms && Math.floor(s.lv[id] / 25) > Math.floor(before / 25) ? msMult(s.lv[id]) : 0;
@@ -92,8 +94,16 @@
   const dropInterval = s => Math.max(0.5, 4 * Math.pow(0.9, lv(s, 'speed')));
   const globalMult = s => 1 + 0.1 * s.starsEver;
   const frenzyOn = s => s.frenzy > 0;
-  const ballMult = (s, b) => (1 + b.hits * perPeg(s)) * Math.pow(1.25, Math.min(b.gold, 10)) * Math.pow(1.5, Math.min(b.bump, 4));
-  const REBUILD_AT = 1e8;
+  // Drop bar (hand drops spend charge; it refills over time; frenzy refills it and makes drops free)
+  const barCap = s => 30 + 10 * lv(s, 'cap');
+  const barRate = s => 2 * Math.pow(1.2, lv(s, 'rech'));
+  // Living pegs: every hit heats a peg; your own balls heat it 5x faster. Hotter pegs count for more.
+  const PEG_MAX = 12;
+  const pegLevel = xp => Math.min(PEG_MAX, Math.floor(Math.log2((xp || 0) / 20 + 1)));
+  const pegXpFor = L => 20 * (Math.pow(2, L) - 1);
+  const pegWeight = L => 1 + 0.15 * L;
+  const ballMult = (s, b) => (1 + b.pts * perPeg(s)) * Math.pow(1.25, Math.min(b.gold, 10)) * Math.pow(1.5, Math.min(b.bump, 4));
+  const REBUILD_AT = 2e8;
   const starsFor = run => run < REBUILD_AT ? 0 : Math.floor(10 * Math.cbrt(run / REBUILD_AT)); // 8x the earnings doubles the stars
   const encoreAt = s => Math.max(5, 14 - 2 * lv(s, 'encore'));
   const napCap = s => 7200 * (1 + starLv(s, 'nap'));
@@ -105,7 +115,7 @@
     const R = rows(s), pegs = [];
     for (let r = 0; r < R; r++) {
       const y = ROW0 + r * ROW_GAP, odd = r % 2, n = odd ? 8 : 9, x0 = odd ? 46 : 24;
-      for (let i = 0; i < n; i++) pegs.push({x: x0 + i * 44, y, r: PEG_R, g: false, b: false, h: false, key: r * 9 + i});
+      for (let i = 0; i < n; i++) { const key = r * 9 + i; pegs.push({x: x0 + i * 44, y, r: PEG_R, g: false, b: false, h: false, key, lv: pegLevel(s.pegXp[key])}); }
     }
     // Specials come from one fixed shuffled order so buying more never moves the old ones.
     const order = s.order.filter(k => pegs.some(p => p.key === k)), byKey = new Map(pegs.map(p => [p.key, p]));
@@ -128,29 +138,32 @@
 
   function newGame(seed) {
     const s = {seed: (seed | 0) || 1, time: 0, coins: 0, run: 0, life: 0, peak: 0, lv: {}, sk: {}, stars: 0, starsEver: 0, rebuilds: 0,
-      balls: [], nextId: 1, cool: 0, droppers: [], frenzy: 0, nextFrenzy: 90, rate: 0, rateAcc: 0, rateT: 0, runTime: 0};
+      balls: [], nextId: 1, cool: 0, droppers: [], frenzy: 0, nextFrenzy: 90, rate: 0, rateAcc: 0, rateT: 0, runTime: 0,
+      charge: 30, pegXp: {}, missions: [], mDone: 0, inc: 0, incAcc: 0};
     s.order = Array.from({length: MAX_ROWS * 9}, (_, i) => i);
     for (let i = s.order.length - 1; i > 0; i--) { const j = Math.floor(rngNext(s) * (i + 1)); [s.order[i], s.order[j]] = [s.order[j], s.order[i]]; }
-    rebuild(s);
+    rebuild(s); refillMissions(s);
     return s;
   }
-  const SAVE_KEYS = ['seed', 'time', 'coins', 'run', 'life', 'peak', 'lv', 'sk', 'stars', 'starsEver', 'rebuilds', 'frenzy', 'nextFrenzy', 'rate', 'order', 'runTime'];
+  const SAVE_KEYS = ['seed', 'time', 'coins', 'run', 'life', 'peak', 'lv', 'sk', 'stars', 'starsEver', 'rebuilds', 'frenzy', 'nextFrenzy', 'rate', 'order', 'runTime', 'charge', 'pegXp', 'missions', 'mDone', 'inc'];
   const save = s => JSON.parse(JSON.stringify(Object.fromEntries(SAVE_KEYS.map(k => [k, s[k]]))));
   function load(data) {
     const s = newGame(1);
     if (data && typeof data === 'object') for (const k of SAVE_KEYS) if (data[k] !== undefined) s[k] = data[k];
-    rebuild(s); syncDroppers(s);
+    rebuild(s); syncDroppers(s); refillMissions(s);
     return s;
   }
 
   // ---- balls ----
   function newBall(s, x, kind) {
     return {id: s.nextId++, x: x + (rngNext(s) - 0.5) * 0.6, y: DROP_Y, vx: (rngNext(s) - 0.5) * 6, vy: 0,
-      kind, hits: 0, gold: 0, bump: 0, since: 0, age: 0, stall: 0, lastPeg: -1, lastT: -1, ports: 0, x0: x};
+      kind, hits: 0, pts: 0, gold: 0, bump: 0, since: 0, age: 0, stall: 0, lastPeg: -1, lastT: -1, ports: 0, x0: x};
   }
   // kind: 'hand' (you), 'auto' (dropper), 'frenzy' (the golden ball), 'free' (split/encore: pays like auto)
   function drop(s, x) {
-    if (s.cool > 0 || s.balls.length >= MAX_BALLS) return null;
+    if (s.cool > 0 || s.balls.length >= MAX_BALLS || (!frenzyOn(s) && s.charge < 1)) return null;
+    if (!frenzyOn(s)) s.charge -= 1;
+    track(s, 'hand', 1);
     x = Math.max(BALL_R + 4, Math.min(W - BALL_R - 4, x));
     const b = newBall(s, x, 'hand'); s.balls.push(b); s.cool = HAND_CD;
     return b;
@@ -160,7 +173,8 @@
     return slotValue(s, slot) * ballMult(s, b) * who * globalMult(s) * (frenzyOn(s) ? FRENZY_MULT : 1);
   }
   function earn(s, v, auto) {
-    s.coins += v; s.run += v; s.life += v; if (s.coins > s.peak) s.peak = s.coins;
+    s.coins += v; s.run += v; s.life += v; s.incAcc += v; if (s.coins > s.peak) s.peak = s.coins;
+    track(s, 'earn', v);
     if (auto) s.rateAcc += v;
   }
 
@@ -171,7 +185,10 @@
     if (s.cool > 0) s.cool = Math.max(0, s.cool - DT);
     if (s.frenzy > 0 && (s.frenzy -= DT) <= 0) { s.frenzy = 0; ev.push({t: 'frenzyEnd'}); }
     // income rate (auto balls only, no frenzy): smoothed per 5 s window, used for away earnings
-    if ((s.rateT += DT) >= 5) { const r = s.rateAcc / s.rateT; s.rate = s.rate ? s.rate * 0.7 + r * 0.3 : r; s.rateAcc = 0; s.rateT = 0; }
+    if ((s.rateT += DT) >= 5) { const r = s.rateAcc / s.rateT, i = s.incAcc / s.rateT; s.rate = s.rate ? s.rate * 0.7 + r * 0.3 : r; s.inc = s.inc ? s.inc * 0.7 + i * 0.3 : i; s.rateAcc = 0; s.incAcc = 0; s.rateT = 0; }
+    s.charge = frenzyOn(s) ? barCap(s) : Math.min(barCap(s), s.charge + barRate(s) * DT);
+    for (const m of s.done || []) ev.push(m); s.done = [];
+    for (let i = 0; i < s.missions.length; i++) if (s.missions[i].id === 'wait' && (s.missions[i].wait -= DT) <= 0) { s.missions[i] = {id: 'x'}; s.missions[i] = newMission(s); ev.push({t: 'newMission'}); }
     const room = () => s.balls.length + born.length < MAX_BALLS;
     const born = [];
     const iv = dropInterval(s);
@@ -182,7 +199,7 @@
       if (n) { const r = buy(s, id, n); if (r) ev.push(Object.assign({t: 'auto'}, r)); }
     }
     const keep = [];
-    const hit = (b, n, ex) => { b.hits += n; ev.push(Object.assign({t: 'peg', ball: b.id, kind: b.kind, hits: b.hits, step: Math.min(MAX_STEP, b.hits - 1), mult: ballMult(s, b)}, ex)); };
+    const hit = (b, n, ex, w = 1) => { b.hits += n; b.pts += n * w; if (b.kind === 'hand' || b.kind === 'frenzy') track(s, 'hits', b.hits, true); ev.push(Object.assign({t: 'peg', ball: b.id, kind: b.kind, hits: b.hits, step: Math.min(MAX_STEP, b.hits - 1), mult: ballMult(s, b)}, ex)); };
     for (const b of s.balls) {
       b.age += DT; b.vy += GRAVITY * DT;
       if (lv(s, 'magnet') && b.y > 250 && b.y < SLOT_TOP) b.vx += (W / 2 - b.x) * 0.55 * lv(s, 'magnet') * DT;
@@ -211,7 +228,10 @@
           b.lastPeg = i; b.lastT = s.time;
           if (p.g) b.gold++;
           if (p.b) b.bump++;
-          hit(b, p.h ? 5 : 1, {peg: i, x: p.x, y: p.y, gold: p.g, bumper: p.b, hole: p.h});
+          const xp = (s.pegXp[p.key] || 0) + (b.kind === 'hand' || b.kind === 'frenzy' ? 5 : 1); s.pegXp[p.key] = xp;
+          const nl = pegLevel(xp); if (nl > p.lv) { p.lv = nl; track(s, 'pegup', 1); ev.push({t: 'pegUp', peg: i, x: p.x, y: p.y, level: nl, mine: b.kind === 'hand'}); }
+          if (p.g) track(s, 'gold', 1);
+          hit(b, p.h ? 5 : 1, {peg: i, x: p.x, y: p.y, gold: p.g, bumper: p.b, hole: p.h, plv: p.lv}, pegWeight(p.lv));
           if (b.kind === 'hand' && lv(s, 'split') && ++b.since >= 3) {
             b.since = 0; let made = 0; const sp = Math.max(60, Math.hypot(b.vx, b.vy));
             for (let j = 0; j < lv(s, 'split') && room(); j++) {
@@ -229,6 +249,8 @@
       if (b.y > BANK_Y) {
         const slot = slotAt(s, b.x), payout = payFor(s, b, slot);
         earn(s, payout, b.kind === 'auto' || b.kind === 'free');
+        if (slot === 3) track(s, 'slot10', 1);
+        track(s, 'mult', ballMult(s, b), true);
         ev.push({t: 'bank', ball: b.id, kind: b.kind, slot, payout, mult: ballMult(s, b), hits: b.hits, x: b.x, y: SLOT_TOP});
         if (b.kind === 'frenzy') { s.frenzy = FRENZY_TIME; ev.push({t: 'frenzy', mult: FRENZY_MULT, time: FRENZY_TIME}); }
         if (lv(s, 'encore') && !b.encored && b.hits >= encoreAt(s) && room()) { const c = newBall(s, b.x0, 'free'); c.encored = true; born.push(c); ev.push({t: 'spawn', ball: b.id, x: b.x0, y: DROP_Y}); }
@@ -243,6 +265,7 @@
     secs = Math.max(0, Math.min(secs, napCap(s)));
     const v = s.rate * secs * napRate(s);
     if (v > 0) earn(s, v, false);
+    s.charge = Math.min(barCap(s), s.charge + barRate(s) * secs);
     return {coins: v, secs};
   }
 
@@ -252,7 +275,8 @@
     if (got < 1) return 0;
     s.stars += got; s.starsEver += got; s.rebuilds++;
     s.coins = 0; s.run = 0; s.peak = 0; s.lv = {}; s.balls = []; s.frenzy = 0; s.rate = 0; s.rateAcc = 0; s.rateT = 0; s.runTime = 0;
-    rebuild(s); syncDroppers(s);
+    s.pegXp = {}; s.inc = 0; s.incAcc = 0; s.charge = barCap(s); s.missions = [];
+    rebuild(s); syncDroppers(s); refillMissions(s);
     return got;
   }
   const starCost = (s, k) => STAR[k].costs[starLv(s, k)]; // undefined when maxed
@@ -264,6 +288,47 @@
     return true;
   }
 
+  // ---- missions: three short goals at a time; each pays a burst of coins, every 5th also pays stars ----
+  const nice = v => { const e = Math.pow(10, Math.floor(Math.log10(Math.max(1, v)))); return Math.max(1, Math.ceil(v / e) * e); };
+  const MISSIONS = {
+    wait:   {text: () => '', need: () => Infinity, when: () => false},
+    // Needs scale with how many balls you put through per second, so each one takes a few minutes.
+    slot10: {text: n => 'Land ' + n + ' balls in the x10 slot', need: s => nice(Math.max(20, ballsPerSec(s) * 200 / 7))},
+    hand:   {text: n => 'Drop ' + n + ' balls by hand', need: s => nice(barRate(s) * 180)},
+    pegup:  {text: n => 'Level up pegs ' + n + ' times', need: (s, k) => 12 + 4 * k},
+    hits:   {text: n => 'Get one of your balls to ' + n + ' hits', need: s => rows(s) + 4, peak: true},
+    earn:   {text: n => 'Earn ' + fmtShort(n) + ' coins', need: s => nice(Math.max(1000, s.inc * 300))},
+    gold:   {text: n => 'Hit gold pegs ' + n + ' times', need: s => nice(Math.max(40, ballsPerSec(s) * 60)), when: s => lv(s, 'gold') > 0},
+    mult:   {text: n => 'Land a ball worth x' + fmtShort(n), need: s => nice(Math.max(5, (1 + (rows(s) + 1) * perPeg(s)) * 3)), peak: true},
+  };
+  const ballsPerSec = s => barRate(s) + Math.min(MAX_DROPPERS, lv(s, 'drop')) / dropInterval(s);
+  function newMission(s) {
+    const taken = s.missions.map(m => m.id), k = s.mDone;
+    const pool = Object.keys(MISSIONS).filter(id => id !== 'wait').filter(id => !taken.includes(id) && (!MISSIONS[id].when || MISSIONS[id].when(s)));
+    const id = pool[Math.floor(rngNext(s) * pool.length)];
+    const need = MISSIONS[id].need(s, k);
+    const stars = (k + 1) % 8 === 0 ? 1 + Math.floor(k / 40) : 0;
+    return {id, need, have: 0, text: MISSIONS[id].text(need), secs: 20 + 5 * Math.min(k, 4), stars};
+  }
+  const MISSION_WAIT = 90;
+  function refillMissions(s) { while (s.missions.length < 3) s.missions.push(newMission(s)); }
+  // Progress: counters add up; 'peak' missions track the best single value.
+  function track(s, id, v, peak) {
+    if (!s.missions) return;
+    for (let i = 0; i < s.missions.length; i++) {
+      const m = s.missions[i]; if (m.id !== id || id === 'wait') continue;
+      m.have = MISSIONS[id].peak ? Math.max(m.have, v) : m.have + v;
+      if (m.have >= m.need) {
+        const coins = Math.max(100, s.inc * m.secs); s.mDone++;
+        s.coins += coins; s.run += coins; s.life += coins; if (s.coins > s.peak) s.peak = s.coins;
+        if (m.stars) { s.stars += m.stars; s.starsEver += m.stars; }
+        (s.done = s.done || []).push({t: 'mission', text: m.text, coins, stars: m.stars});
+        s.missions.splice(i, 1, {id: 'wait', wait: MISSION_WAIT}); return;
+      }
+    }
+  }
+  function fmtShort(v) { const S = ['', 'K', 'M', 'B', 'T', 'Qa', 'Qi', 'Sx', 'Sp', 'Oc', 'No', 'Dc']; if (v < 1000) return String(Math.round(v)); const e = Math.min(S.length - 1, Math.floor(Math.log10(v) / 3)); return +(v / Math.pow(1000, e)).toPrecision(3) + ' ' + S[e]; }
+
   // Exact effect text of an upgrade at level n (for now -> next on the buttons).
   function upText(s, id, n) {
     const t = {
@@ -273,6 +338,8 @@
       drop: () => n <= MAX_DROPPERS ? n + ' dropper' + (n === 1 ? '' : 's') : '12 droppers, pay x' + fmtNum(n / 12 * msMult(n)),
       speed: () => 'every ' + Math.max(0.5, 4 * Math.pow(0.9, n)).toFixed(2) + ' s',
       gold: () => 2 * n + ' gold pegs',
+      cap: () => (30 + 10 * n) + ' balls',
+      rech: () => (2 * Math.pow(1.2, n)).toFixed(1) + ' balls/s',
       split: () => n ? '+' + n + ' ball' + (n > 1 ? 's' : '') + ' every 3rd peg' : 'off',
       bump: () => 2 * n + ' bumpers',
       hole: () => n + ' black hole' + (n === 1 ? '' : 's'),
@@ -287,7 +354,7 @@
 
   const api = {W, H, DT, BALL_R, SLOT_TOP, DROP_Y, MAX_BALLS, MAX_DROPPERS, FRENZY_MULT, FRENZY_TIME, PORTALS, REBUILD_AT, UP, UP_IDS, STAR, STAR_IDS,
     newGame, save, load, drop, step, away, buy, cost, maxAfford, visible, maxed, unlockedUp, rebuildGame, buyStar, starCost, starLv, starsFor,
-    slotValue, slotMult, perPeg, handMult, autoMult, dropInterval, globalMult, rows, ballMult, upText, napCap, napRate, pitchFreq, rngNext, lv};
+    barCap, barRate, pegLevel, pegXpFor, pegWeight, PEG_MAX, MISSIONS, MISSION_WAIT, track, slotValue, slotMult, perPeg, handMult, autoMult, dropInterval, globalMult, rows, ballMult, upText, napCap, napRate, pitchFreq, rngNext, lv};
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Pegworks = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
