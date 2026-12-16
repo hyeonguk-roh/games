@@ -1,0 +1,258 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Fibber</title>
+<link rel="stylesheet" href="../../kit/kit.css">
+<style>
+:root{--a:#d9480f;--a-ink:#fff;--floor:#fff;--wall:#2b2f45;--known:#e8a100;--glow:#ffb347}
+@media (prefers-color-scheme:dark){:root{--bg:#14161f;--card:#1d2030;--ink:#eceefa;--dim:#9aa0bd;--line:#2c3048;--floor:#262a3f;--wall:#0b0c12;--a:#ff7a3d;--a-ink:#1a1206}}
+body{overscroll-behavior:none;-webkit-user-select:none;user-select:none}
+.wrap{padding-bottom:1.5rem}
+.stats .stat{min-width:4rem}
+.board{position:relative;display:grid;grid-template-columns:repeat(var(--w),1fr);grid-template-rows:repeat(var(--h),1fr);aspect-ratio:var(--w)/var(--h);touch-action:none;margin:.25rem 0 .5rem;overflow:hidden}
+.t{border:2px solid var(--bg);background:var(--floor);border-radius:9px;background-clip:padding-box;position:relative;display:grid;place-items:center;font-size:.8rem;font-weight:700;color:var(--dim)}
+.t.wall{background:var(--wall);border-radius:6px}
+.t.start::after{content:"";width:34%;height:34%;border:2px solid var(--line);border-radius:50%}
+.t.goal{background:var(--glow);color:#5c2a00}
+.t.goal::after{content:"G"}
+.t.known::before{content:"";position:absolute;inset:3px;border:2px dashed var(--known);border-radius:7px;opacity:.85;pointer-events:none}
+.t.opened{animation:slide .35s ease-out}
+@keyframes slide{from{background:var(--wall);transform:scaleX(.2)}to{transform:none}}
+.t.hit{animation:hit .12s ease-out forwards}
+@keyframes hit{from{background:#e03131}to{background:#7a1010}}
+.t.jump{animation:pulse .3s ease-out}
+@keyframes pulse{from{transform:scale(.6)}to{transform:none}}
+.me{position:absolute;left:0;top:0;width:calc(100%/var(--w));height:calc(100%/var(--h));display:grid;place-items:center;pointer-events:none;transition:transform 70ms ease-out;z-index:2}
+.me i{display:block;width:62%;height:62%;border-radius:50%;background:var(--a);box-shadow:0 2px 0 rgb(0 0 0/.25);transition:transform .1s,opacity .1s}
+.me.bob i{animation:bob .09s ease-out}
+@keyframes bob{50%{transform:scale(.82,1.12)}}
+.me.fall i{transform:scale(.2);opacity:0}
+.me.spawn i{animation:spawn .14s ease-out}
+@keyframes spawn{from{transform:scale(.3)}to{transform:none}}
+.me.bump{animation:bumpx .08s}
+.freeze,.freeze *{animation-play-state:paused!important;transition:none!important}
+.bloom{position:absolute;border-radius:50%;pointer-events:none;z-index:1;width:30%;aspect-ratio:1;margin:-15% 0 0 -15%;background:radial-gradient(circle,var(--glow),rgba(255,179,71,0) 70%);animation:bloom .9s ease-out forwards}
+@keyframes bumpx{30%{translate:var(--bx,0) var(--by,0)}}
+@keyframes bloom{from{transform:scale(.3);opacity:.95}to{transform:scale(7);opacity:0}}
+.msg{min-height:3.1rem;margin:.1rem 0 .5rem;font-size:.98rem}
+.msg b{color:var(--a)}
+.dots{display:flex;gap:.35rem;margin:0 0 .5rem;flex-wrap:wrap}
+.dots button{flex:1;min-width:1.8rem;height:2rem;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--dim);font:500 .8rem Rubik,sans-serif;cursor:pointer}
+.dots button[aria-current=true]{background:var(--a);color:var(--a-ink);border-color:var(--a)}
+.dots button.done{color:var(--ink)}
+.dots button:disabled{opacity:.4;cursor:default}
+.pad{display:grid;grid-template-columns:repeat(3,4rem);grid-template-rows:repeat(2,3.4rem);gap:.4rem;justify-content:center;margin:.75rem auto 0;touch-action:none}
+.pad button{font-size:1.4rem;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer;touch-action:none}
+.pad button:active{background:var(--a);color:var(--a-ink)}
+.pad .u{grid-column:2;grid-row:1}.pad .l{grid-column:1;grid-row:2}.pad .d{grid-column:2;grid-row:2}.pad .r{grid-column:3;grid-row:2}
+.legend{font-size:.8rem;color:var(--dim);margin-top:.6rem;text-align:center}
+.legend span{display:inline-block;width:.9rem;height:.9rem;border:2px dashed var(--known);border-radius:4px;vertical-align:-.15rem;margin-right:.25rem}
+dialog .big{font-size:2.6rem;font-weight:700;line-height:1.1;color:var(--a)}
+dialog pre{font:500 .85rem Rubik,sans-serif;white-space:pre-wrap;background:var(--bg);border-radius:10px;padding:.6rem;text-align:left;margin:.5rem 0 1rem}
+dialog{background:var(--card);color:var(--ink)}
+@media (pointer:fine){.pad{display:none}}
+@media (prefers-reduced-motion:reduce){.me{transition:none}.bloom{animation-duration:.01s}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top"><h1>Fibber</h1><a href="../">All games</a></div>
+  <div class="stats">
+    <div class="stat"><small>Level</small><b id="sLvl">1/8</b></div>
+    <div class="stat"><small>Deaths</small><b id="sDeaths">0</b></div>
+    <div class="stat"><small>Best run</small><b id="sBest">&ndash;</b></div>
+  </div>
+  <div class="dots" id="dots"></div>
+  <div class="board" id="board" aria-label="Game board"></div>
+  <div class="msg" id="msg" aria-live="polite"></div>
+  <p class="help" style="margin:.2rem 0">Arrows / WASD / swipe to move. Reach the glowing G. Something here is lying. R restarts.</p>
+  <div class="pad" id="pad"><button class="u" aria-label="Up" data-d="up">&uarr;</button><button class="l" aria-label="Left" data-d="left">&larr;</button><button class="d" aria-label="Down" data-d="down">&darr;</button><button class="r" aria-label="Right" data-d="right">&rarr;</button></div>
+  <div class="legend"><span></span>known liar</div>
+</div>
+<dialog id="card">
+  <h2>Every liar caught</h2>
+  <div class="big" id="cDeaths">0</div>
+  <p id="cSub">deaths</p>
+  <pre id="cShare"></pre>
+  <div class="row"><button class="btn" id="cCopy">Share</button><button class="btn ghost" id="cNew">New run</button></div>
+</dialog>
+<script src="../../kit/sfx.js"></script>
+<script src="../../kit/kit.js"></script>
+<script src="logic.js"></script>
+<script>
+(() => {
+  const F = Fibber, LV = F.LEVELS, N = LV.length;
+  const KEY = { lvl: "fibber:lvl", run: "fibber:run", best: "fibber:best", known: "fibber:known" };
+  const reduced = matchMedia("(prefers-reduced-motion:reduce)").matches;
+  const $ = id => document.getElementById(id);
+  const board = $("board"), msg = $("msg");
+  SFX.mount();
+
+  // ---- persistent progress
+  let maxLvl = Math.max(0, Math.min(K.get(KEY.lvl, 0), N));   // furthest unlocked (N = finished)
+  let lvl = Math.min(maxLvl, N - 1);                 // index of level to play (N = finished)
+  let run = K.get(KEY.run, null) || { deaths: 0, per: Array(N).fill(0) };
+  if (!Array.isArray(run.per) || run.per.length !== N) run = { deaths: 0, per: Array(N).fill(0) };
+  let known = K.get(KEY.known, {});                         // {levelIdx: [liarId,...]}
+  let best = K.get(KEY.best, null);
+  const save = () => { K.set(KEY.lvl, maxLvl); K.set(KEY.run, run); K.set(KEY.known, known); };
+  const isKnown = (i, id) => (known[i] || []).includes(id);
+  const learn = (i, id) => { if (!isKnown(i, id)) { (known[i] = known[i] || []).push(id); save(); } };
+
+  // ---- audio (own tones; respect SFX.muted)
+  let ac = null;
+  const audio = () => { if (!ac) { try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch {} } if (ac && ac.state === "suspended") ac.resume(); return ac; };
+  function tone(f0, f1, dur, type, vol, delay = 0) {
+    if (SFX.muted || !audio()) return;
+    const t = ac.currentTime + delay, o = ac.createOscillator(), g = ac.createGain();
+    o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + dur);
+    g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.001, t + dur);
+    o.connect(g).connect(ac.destination); o.start(t); o.stop(t + dur + .02);
+  }
+  const PENT = [0, 2, 4, 7, 9];
+  const semi = s => 261.63 * Math.pow(2, s / 12);
+  const sfxStep = n => tone(semi(12 + PENT[n % 5]), semi(12 + PENT[n % 5]), .035, "triangle", .06);
+  const sfxBump = () => tone(150, 120, .04, "square", .05);
+  const sfxThud = () => { tone(130, 38, .22, "sine", .5); tone(90, 40, .12, "square", .15); SFX.play("stomp"); };
+  const sfxOpen = () => tone(220, 440, .18, "triangle", .12);
+  const sfxJump = () => { tone(500, 900, .1, "square", .08); tone(380, 760, .1, "square", .06, .06); };
+  function sfxWin(i) {
+    const root = [0, 2, 4, 5, 7, 9, 11, 12][i % 8];
+    [0, 4, 7, 12, 16].forEach((s, k) => tone(semi(root + s), semi(root + s), .5 - k * .02, "triangle", .13, k * .07));
+  }
+
+  // ---- board
+  let L, S, tiles = [], me, frozen = false, lastMove = 0, attemptSteps = 0, stateTimer = 0, phase = "play";
+  function build() {
+    L = LV[lvl]; board.innerHTML = ""; tiles = [];
+    board.style.setProperty("--w", L.w); board.style.setProperty("--h", L.h);
+    for (let y = 0; y < L.h; y++) { tiles.push([]); for (let x = 0; x < L.w; x++) {
+      const d = document.createElement("div"); d.className = "t"; board.append(d); tiles[y].push(d); } }
+    me = document.createElement("div"); me.className = "me"; me.innerHTML = "<i></i>"; board.append(me);
+    reset(true); paintStats(); paintDots();
+  }
+  function reset(first) {
+    S = F.newState(L); attemptSteps = 0; phase = "play"; frozen = false;
+    for (let y = 0; y < L.h; y++) for (let x = 0; x < L.w; x++) {
+      const d = tiles[y][x]; d.className = "t" + (L.wall[y][x] ? " wall" : "");
+      if (x === L.start[0] && y === L.start[1]) d.classList.add("start");
+    }
+    tiles[L.goal[1]][L.goal[0]].classList.add("goal");
+    (known[lvl] || []).forEach(id => { const l = L.liars.find(q => q.id === id); if (l) tiles[l.at[1]][l.at[0]].classList.add("known"); });
+    place(true); me.className = "me spawn"; board.classList.remove("freeze");
+    board.querySelectorAll(".bloom").forEach(b => b.remove());
+  }
+  function place(snap) {
+    if (snap) me.style.transition = "none";
+    me.style.transform = `translate(${S.x * 100}%,${S.y * 100}%)`;
+    if (snap) { void me.offsetWidth; me.style.transition = ""; }
+  }
+  function say(html) { msg.innerHTML = html; }
+  function paintStats() { $("sLvl").textContent = Math.min(lvl + 1, N) + "/" + N; $("sDeaths").textContent = run.deaths; $("sBest").textContent = best === null ? "–" : best; }
+  function paintDots() {
+    const el = $("dots"); el.innerHTML = "";
+    for (let i = 0; i < N; i++) {
+      const b = document.createElement("button"); b.textContent = i + 1; b.setAttribute("aria-label", "Level " + (i + 1) + ": " + LV[i].name);
+      if (i === lvl) b.setAttribute("aria-current", "true"); if (i < maxLvl) b.className = "done";
+      b.disabled = i > maxLvl; b.onclick = () => { if (i <= maxLvl && !frozen) { lvl = i; build(); say("<b>" + LV[i].name + "</b>"); b.blur(); } };
+      el.append(b);
+    }
+  }
+
+  // ---- shake (trauma)
+  let trauma = 0, raf = 0;
+  function addTrauma(t) { if (reduced) return; trauma = Math.min(1, trauma + t); if (!raf) raf = requestAnimationFrame(shake); }
+  function shake() {
+    trauma *= .86; const m = trauma * trauma * 16;
+    board.style.transform = trauma < .02 ? "" : `translate(${(Math.random() * 2 - 1) * m}px,${(Math.random() * 2 - 1) * m}px)`;
+    raf = trauma < .02 ? 0 : requestAnimationFrame(shake);
+  }
+
+  // ---- input
+  function tryMove(dir) {
+    const now = performance.now();
+    if (phase === "won") { if (now - stateTimer > 350) advance(); return; }
+    if (frozen || phase !== "play" || now - lastMove < 90) return;
+    lastMove = now;
+    const r = F.step(L, S, dir); const prev = S; S = r.state;
+    for (const e of r.events) {
+      if (e.t === "bump") { sfxBump(); me.classList.remove("bump"); void me.offsetWidth; me.style.setProperty("--bx", F.DIRS[dir][0] * 6 + "px"); me.style.setProperty("--by", F.DIRS[dir][1] * 6 + "px"); me.classList.add("bump"); if (e.closedDoor) addTrauma(.05); }
+      if (e.t === "step") { attemptSteps++; place(); sfxStep(attemptSteps); me.classList.remove("bob", "spawn"); void me.offsetWidth; me.classList.add("bob"); }
+    }
+    for (const e of r.events) {
+      if (e.t === "open") { const d = tiles[e.y][e.x]; d.classList.remove("wall"); d.classList.add("opened"); learn(lvl, e.id); d.classList.add("known"); sfxOpen(); say(L.liars.find(l => l.id === e.id).reveal); }
+      if (e.t === "goalmove") {
+        tiles[e.from[1]][e.from[0]].classList.remove("goal"); const g = tiles[e.to[1]][e.to[0]]; g.classList.add("goal", "jump");
+        tiles[e.from[1]][e.from[0]].classList.add("known"); learn(lvl, e.id); sfxJump(); addTrauma(.12); say(L.liars.find(l => l.id === e.id).reveal);
+      }
+      if (e.t === "die") return die(e);
+      if (e.t === "win") return win();
+    }
+  }
+  function die(e) {
+    const l = L.liars.find(q => q.id === e.id);
+    phase = "dead"; frozen = true; run.deaths++; run.per[lvl]++; learn(lvl, e.id); save(); paintStats();
+    const tile = tiles[e.y][e.x]; tile.classList.add("hit", "known");
+    sfxThud();
+    if (!reduced) board.classList.add("freeze");                       // hit-stop: ~3 frames
+    setTimeout(() => { board.classList.remove("freeze"); addTrauma(.8); me.classList.add("fall"); }, reduced ? 0 : 50);
+    setTimeout(() => { reset(); say(`<b>Death #${run.deaths}.</b> ${l.epitaph}`); }, 125);   // instant restart, epitaph stays up
+  }
+  function win() {
+    phase = "won"; stateTimer = performance.now(); sfxWin(lvl);
+    const b = document.createElement("div"); b.className = "bloom";
+    b.style.left = ((S.x + .5) / L.w * 100) + "%"; b.style.top = ((S.y + .5) / L.h * 100) + "%"; board.append(b); b.addEventListener("animationend", () => b.remove());
+    const d = run.per[lvl];
+    say(`<b>Cleared.</b> ${d ? d + (d === 1 ? " death" : " deaths") + " here." : "No deaths. Suspiciously honest of you."}`);
+    const mine = lvl; setTimeout(() => { if (phase === "won" && lvl === mine) advance(); }, 1100);
+  }
+  function advance() {
+    if (phase !== "won") return;
+    phase = "wait"; ({ lvl, max: maxLvl } = F.advanceProgress(lvl, maxLvl)); save();
+    if (lvl >= N) return finish();
+    build(); say("<b>" + L.name + "</b>");
+  }
+  function finish() {
+    board.querySelectorAll(".bloom").forEach(b => b.remove());
+    const total = run.deaths, isBest = best === null || total < best;
+    if (isBest) { best = total; K.set(KEY.best, best); }
+    paintStats(); paintDots();
+    const text = `Fibber: ${N}/${N} liars caught, ${total} ${total === 1 ? "death" : "deaths"}.\nPer level: ${run.per.join(" ")}\n${location.origin}${location.pathname}`;
+    $("cDeaths").textContent = total; $("cSub").textContent = (total === 1 ? "death" : "deaths") + (isBest ? " – new best run" : " – best is " + best);
+    $("cShare").textContent = text; $("card").showModal();
+    $("cCopy").onclick = () => K.share(text);
+  }
+  function newRun() {
+    $("card").close(); run = { deaths: 0, per: Array(N).fill(0) }; known = {}; lvl = 0; save(); build(); say("<b>" + L.name + ".</b> Trust nothing.");
+  }
+  $("cNew").onclick = newRun;
+  $("card").addEventListener("cancel", e => e.preventDefault());
+
+  const KEYS = { ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "right", w: "up", s: "down", a: "left", d: "right", W: "up", S: "down", A: "left", D: "right" };
+  addEventListener("keydown", e => {
+    if (e.metaKey || e.ctrlKey || e.altKey || $("card").open) return;
+    if ((e.key === "r" || e.key === "R") && !e.repeat) { if (phase === "play" || phase === "won") { if (phase === "won") return; reset(); say("Restarted. Free of charge."); } return; }
+    const d = KEYS[e.key]; if (!d) return; e.preventDefault(); if (e.repeat) return; tryMove(d);
+  });
+  document.querySelectorAll("#pad button").forEach(b => b.addEventListener("pointerdown", e => { e.preventDefault(); tryMove(b.dataset.d); }));
+  let sx = 0, sy = 0, sid = null;
+  board.addEventListener("pointerdown", e => { sx = e.clientX; sy = e.clientY; sid = e.pointerId; audio(); });
+  board.addEventListener("pointerup", e => {
+    if (e.pointerId !== sid) return; sid = null;
+    const dx = e.clientX - sx, dy = e.clientY - sy;
+    if (Math.max(Math.abs(dx), Math.abs(dy)) < 22) return;
+    tryMove(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? "right" : "left") : (dy > 0 ? "down" : "up"));
+  });
+  addEventListener("pointerdown", audio, { once: true });
+
+  // ---- boot
+  if (maxLvl >= N) { lvl = N - 1; build(); finish(); }
+  else { build(); say(lvl === 0 && run.deaths === 0 ? "<b>" + L.name + ".</b> Trust nothing." : "<b>" + L.name + ".</b> Welcome back."); }
+  window.__fibber = { get S() { return S; }, get L() { return L; }, get lvl() { return lvl; }, get run() { return run; }, tryMove };
+})();
+</script>
+</body>
+</html>

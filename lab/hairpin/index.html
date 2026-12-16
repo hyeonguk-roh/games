@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Hairpin</title>
+<link rel="stylesheet" href="../../kit/kit.css">
+<style>
+:root{--a:#e8590c;--a-ink:#fff}
+html,body{height:100%}
+body{display:flex;flex-direction:column;overscroll-behavior:none;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+.wrap{width:100%;flex:1;display:flex;flex-direction:column;padding-bottom:.75rem;min-height:0}
+.stats{margin-bottom:.5rem}
+.stat.hot b{color:var(--a)}
+#stage{position:relative;flex:1;min-height:55vh;border-radius:16px;overflow:hidden;border:1px solid var(--line);background:var(--card);cursor:pointer}
+canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+#ov{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;pointer-events:none;padding:1rem}
+#ov h2{margin:0;font-size:1.8rem;letter-spacing:-.02em}
+#ov p{margin:.2rem 0;color:var(--dim)}
+#ov.hide{display:none}
+#ov .panel{background:rgba(255,255,255,.92);border:1px solid var(--line);border-radius:16px;padding:1rem 1.6rem;box-shadow:0 8px 30px rgba(26,29,46,.15)}
+.help{margin:.6rem 0 0;text-align:center}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top"><h1>Hairpin</h1><a href="../">All games</a></div>
+  <div class="stats">
+    <div class="stat"><small>Distance</small><b id="dist">0</b></div>
+    <div class="stat"><small>Best</small><b id="best">0</b></div>
+    <div class="stat" id="stk"><small>Close streak</small><b id="streak">0</b></div>
+  </div>
+  <div id="stage">
+    <canvas id="c"></canvas>
+    <div id="ov"><div class="panel"><h2 id="ovT">Hairpin</h2><p id="ovP">Tap to start</p></div></div>
+  </div>
+  <p class="help">Tap, click or press any key to flip direction. Stay on the road; flip late, close to the edge, for near-miss chains.</p>
+</div>
+<script src="../../kit/sfx.js"></script>
+<script src="../../kit/kit.js"></script>
+<script src="logic.js"></script>
+<script>
+(() => {
+  const L = Hairpin, C = L.C, SLUG = 'hairpin';
+  SFX.mount();
+  const cv = document.getElementById('c'), g = cv.getContext('2d'), stage = document.getElementById('stage');
+  const $ = id => document.getElementById(id);
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let W = 0, H = 0, DPR = 1, scale = 1;
+  function resize() {
+    DPR = Math.min(2, devicePixelRatio || 1);
+    W = stage.clientWidth; H = stage.clientHeight;
+    cv.width = W * DPR; cv.height = H * DPR;
+    scale = Math.max(.7, Math.min(1.5, W / 460));
+  }
+  addEventListener('resize', resize); resize();
+
+  let best = K.get(SLUG + '.best', 0), seedBase = (Date.now() ^ 0x5bd1e995) >>> 0;
+  let s, mode = 'ready', diedAt = 0, pending = false, lastInputT = -1e9;
+  let trauma = 0, bloom = 0, hitStop = 0, squash = 0, edgePulse = 0, shown = {};
+  let parts = [], pops = [], trail = [], camX = 0, time = 0, newBest = false;
+
+  function fresh() { s = L.newGame(seedBase = (seedBase * 1664525 + 1013904223) >>> 0); parts = []; pops = []; trail = []; camX = s.x; shown = {}; }
+  fresh(); hud();
+  function hud() {
+    const d = L.distance(s);
+    if (shown.d !== d) { $('dist').textContent = d; shown.d = d; }
+    if (shown.b !== best) { $('best').textContent = best; shown.b = best; }
+    if (shown.k !== s.streak) { $('streak').textContent = s.streak; $('stk').classList.toggle('hot', s.streak > 0); shown.k = s.streak; }
+  }
+  function overlay(t, p) { $('ovT').textContent = t; $('ovP').textContent = p; $('ov').classList.toggle('hide', !t); }
+  overlay('Hairpin', 'Tap to start');
+
+  // ---- audio (own tones; SFX.muted respected) ----
+  let ac = null, mg = null;
+  function ensureAudio() { if (ac) return; const A = window.AudioContext || window.webkitAudioContext; if (!A) return; ac = new A(); mg = ac.createGain(); mg.gain.value = .3; mg.connect(ac.destination); }
+  function tone(f, dur, type = 'sine', vol = .2, delay = 0, f2) {
+    if (SFX.muted || !ac) return; if (ac.state === 'suspended') ac.resume();
+    const t = ac.currentTime + delay, o = ac.createOscillator(), gn = ac.createGain();
+    o.type = type; o.frequency.setValueAtTime(f, t); if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + dur);
+    gn.gain.setValueAtTime(vol, t); gn.gain.exponentialRampToValueAtTime(.001, t + dur);
+    o.connect(gn).connect(mg); o.start(t); o.stop(t + dur + .02);
+  }
+  const PENTA = [523.25, 587.33, 659.25, 783.99, 880, 1046.5, 1174.66, 1318.51, 1567.98, 1760]; // C major pentatonic, 2 octaves
+
+  // ---- input: one tap == one flip; holding/key-repeat never repeats ----
+  function press() {
+    ensureAudio();
+    const now = performance.now();
+    if (mode === 'dead') { if (now - diedAt < 140) return; fresh(); mode = 'play'; overlay('', ''); hud(); return; }
+    if (mode === 'ready') { mode = 'play'; overlay('', ''); return; }
+    if (now - lastInputT < C.INPUT_GAP * 1000) return; // human-unbeatable rate is dropped
+    lastInputT = now; pending = true;
+  }
+  addEventListener('keydown', e => {
+    if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || ['Shift', 'Control', 'Alt', 'Meta', 'Tab'].includes(e.key)) return;
+    if (e.target.closest && e.target.closest('button,a,input,select,textarea')) return;
+    e.preventDefault(); press();
+  });
+  stage.addEventListener('pointerdown', e => { e.preventDefault(); press(); });
+
+  // ---- juice ----
+  function burst(x, y, n, spd, color, life = .5, size = 3) {
+    for (let i = 0; i < n; i++) { const a = Math.random() * 6.283, v = spd * (.4 + Math.random() * .8); parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, t: 0, life: life * (.6 + Math.random() * .6), size, color }); }
+  }
+  function pop(text, x, y, color, big) { pops.push({ text, x, y, t: 0, color, big }); }
+  function addTrauma(v) { if (!reduce) trauma = Math.min(1, trauma + v); }
+
+  function handle(ev) {
+    for (const e of ev) {
+      if (e.type === 'flip') { squash = .6; tone(330 * (1 + (Math.random() - .5) * .08), .05, 'triangle', .1, 0, 240); }
+      else if (e.type === 'close') {
+        squash = 1; edgePulse = 1;
+        const i = Math.min(e.streak - 1, PENTA.length - 1), f = PENTA[i];
+        tone(f, .18, 'triangle', .22); if (e.tightness > .6) tone(f * 2, .14, 'sine', .08, .02);
+        addTrauma(.06 + .3 * e.tightness);
+        const side = Math.sign(L.offset(s)) || 1;
+        burst(s.x + side * C.DOT_R, s.y, 5 + Math.round(e.tightness * 8), 90 + 80 * e.tightness, '#e8590c', .45, 3);
+        pop(e.streak > 1 ? 'close x' + e.streak : 'close', s.x, s.y, '#e8590c', false);
+      }
+      else if (e.type === 'streakReset') { /* soft: no sound, streak simply drops */ }
+      else if (e.type === 'milestone') {
+        addTrauma(.45); bloom = 1; hitStop = .04;
+        [392, 523.25, 659.25, 783.99].forEach((f, i) => tone(f, .5, 'triangle', .13, i * .05)); tone(98, .45, 'sine', .35, 0, 55);
+        pop(e.turns + ' turns', s.x, s.y + 70, '#1a1d2e', true);
+        burst(s.x, s.y, 22, 170, '#f59f00', .8, 4);
+      }
+      else if (e.type === 'die') {
+        mode = 'dead'; diedAt = performance.now(); addTrauma(.7); SFX.play('die');
+        burst(s.x, s.y, 26, 200, '#1a1d2e', .8, 4);
+        newBest = e.distance > best; if (newBest) { best = e.distance; K.set(SLUG + '.best', best); }
+        overlay(e.distance + ' m', (newBest ? 'New best! ' : 'Best ' + best + '. ') + 'Tap to go again');
+      }
+    }
+  }
+
+  // ---- loop ----
+  let last = performance.now(), acc = 0;
+  function frame(now) {
+    const dt = Math.min(.1, (now - last) / 1000); last = now; time += dt;
+    if (mode === 'play') {
+      if (hitStop > 0) hitStop -= dt; else acc += dt;
+      while (acc >= C.DT && mode === 'play') {
+        acc -= C.DT; const f = pending; pending = false;
+        handle(L.step(s, f));
+        if (s.tick % 2 === 0) { trail.push(s.x, s.y); if (trail.length > 70) trail.splice(0, 2); }
+      }
+      if (mode !== 'play') acc = 0;
+      hud();
+    }
+    trauma = Math.max(0, trauma - 1.3 * dt); bloom = Math.max(0, bloom - dt * 1.6); squash = Math.max(0, squash - dt * 5); edgePulse = Math.max(0, edgePulse - dt * 3);
+    for (const p of parts) { p.t += dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= .93; p.vy *= .93; }
+    parts = parts.filter(p => p.t < p.life);
+    for (const p of pops) p.t += dt; pops = pops.filter(p => p.t < (p.big ? 1.2 : .7));
+    camX += (s.x - camX) * Math.min(1, dt * 6);
+    draw(); requestAnimationFrame(frame);
+  }
+
+  function draw() {
+    g.setTransform(DPR, 0, 0, DPR, 0, 0);
+    g.clearRect(0, 0, W, H);
+    const tt = trauma * trauma, nx = Math.sin(time * 61) + Math.sin(time * 37 + 1), ny = Math.sin(time * 53 + 2) + Math.sin(time * 29);
+    g.save();
+    if (tt > 0) { g.translate(W / 2, H / 2); g.rotate(.02 * tt * nx / 2); g.translate(-W / 2 + 10 * tt * nx / 2, -H / 2 + 10 * tt * ny / 2); }
+    const baseY = H * .72, cy = s.y;
+    const X = x => W / 2 + (x - camX) * scale, Y = y => baseY - (y - cy) * scale;
+    const yLo = cy - (H - baseY) / scale - 40, yHi = cy + baseY / scale + 40;
+    // track polygon
+    const cs = s.track.corners, pts = [yLo];
+    for (const c of cs) if (c.y > yLo && c.y < yHi) pts.push(c.y); pts.push(yHi);
+    g.beginPath();
+    pts.forEach((y, i) => { const px = X(L.centerX(s.track, y) - L.halfWidth(y)), py = Y(y); i ? g.lineTo(px, py) : g.moveTo(px, py); });
+    for (let i = pts.length - 1; i >= 0; i--) { const y = pts[i]; g.lineTo(X(L.centerX(s.track, y) + L.halfWidth(y)), Y(y)); }
+    g.closePath(); g.fillStyle = '#eef1fb'; g.fill();
+    // edges
+    g.lineWidth = 3 + 3 * edgePulse; g.lineJoin = 'round'; g.strokeStyle = edgePulse > .05 ? '#e8590c' : '#1a1d2e';
+    for (const sg of [-1, 1]) { g.beginPath(); pts.forEach((y, i) => { const px = X(L.centerX(s.track, y) + sg * L.halfWidth(y)), py = Y(y); i ? g.lineTo(px, py) : g.moveTo(px, py); }); g.stroke(); }
+    // corner ticks (turn counter feel)
+    g.fillStyle = 'rgba(26,29,46,.12)';
+    for (const c of cs) if (c.y > yLo && c.y < yHi) { g.beginPath(); g.arc(X(c.x), Y(c.y), 3 * scale, 0, 6.283); g.fill(); }
+    // bloom (one warm flash per milestone)
+    if (bloom > 0 && !reduce) { const r = (1.2 - bloom) * Math.max(W, H) * .9; const gr = g.createRadialGradient(X(s.x), Y(s.y), 0, X(s.x), Y(s.y), r + 1); gr.addColorStop(0, 'rgba(245,159,0,0)'); gr.addColorStop(.7, `rgba(245,159,0,${.0})`); gr.addColorStop(1, `rgba(245,159,0,${.28 * bloom})`); g.fillStyle = gr; g.fillRect(0, 0, W, H); }
+    // trail
+    for (let i = 2; i < trail.length; i += 2) { g.strokeStyle = `rgba(232,89,12,${i / trail.length * .55})`; g.lineWidth = (1 + 3 * i / trail.length) * scale; g.lineCap = 'round'; g.beginPath(); g.moveTo(X(trail[i - 2]), Y(trail[i - 1])); g.lineTo(X(trail[i]), Y(trail[i + 1])); g.stroke(); }
+    // particles
+    for (const p of parts) { g.globalAlpha = 1 - p.t / p.life; g.fillStyle = p.color; const z = p.size * scale; g.fillRect(X(p.x) - z / 2, Y(p.y) - z / 2, z, z); } g.globalAlpha = 1;
+    // dot
+    if (mode !== 'dead') { const k = 1 + .35 * squash, r = C.DOT_R * scale * 1.3; g.fillStyle = '#1a1d2e'; g.beginPath(); g.ellipse(X(s.x), Y(s.y), r * k, r / Math.sqrt(k), 0, 0, 6.283); g.fill(); g.fillStyle = '#e8590c'; g.beginPath(); g.arc(X(s.x), Y(s.y), r * .45, 0, 6.283); g.fill(); }
+    // pops
+    g.textAlign = 'center';
+    for (const p of pops) { const d = p.t / (p.big ? 1.2 : .7); g.globalAlpha = 1 - d * d; g.fillStyle = p.color; g.font = `${p.big ? 700 : 500} ${(p.big ? 28 : 15) * (p.big ? 1 : 1)}px Rubik,sans-serif`; g.fillText(p.text, X(p.x) + (p.big ? 0 : 26), Y(p.y) - 14 - d * 26); } g.globalAlpha = 1;
+    g.restore();
+  }
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
