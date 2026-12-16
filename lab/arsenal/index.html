@@ -24,6 +24,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 #top{top:10px;right:12px;display:flex;gap:6px}
 #top button{background:var(--card);border:1px solid var(--line);border-radius:999px;padding:.3rem .7rem}
 #top button[aria-pressed=true]{border-color:var(--a);color:var(--a)}
+#dev{top:46px;right:12px;display:flex;flex-direction:column;gap:6px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px;font-size:.75rem;width:11rem}#dev[hidden]{display:none}#dev button,#dev select{font:inherit;background:#fff;border:1px solid var(--line);border-radius:8px;padding:.25rem .4rem;color:var(--ink)}
 #board{top:46px;right:12px;width:13.5rem;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:.5rem .6rem;color:var(--dim);pointer-events:none}
 #board div{display:flex;justify-content:space-between;gap:.5rem;padding:.08rem 0;white-space:nowrap;overflow:hidden}
 #board .me{color:var(--a)}#board .h{color:#a3a8ba;margin-bottom:.2rem}
@@ -109,6 +110,12 @@ button{font:inherit;color:inherit;cursor:pointer}
   <button class="mono" id="bAuto" aria-pressed="false" title="Auto-fire (F)">Auto</button>
   <button class="mono" id="bShake" aria-pressed="false" title="Screen shake (K)">Shake</button>
   <button class="mono" id="bMute" aria-pressed="true" title="Sound (M)">Sound</button>
+  <button class="mono" id="bDev" aria-pressed="false" title="Dev mode (`)">Dev</button>
+</div>
+<div class="ui mono" id="dev" hidden>
+  <select id="dTank" aria-label="Jump to tank"></select>
+  <button data-d="5">+5 levels</button><button data-d="max">Max level</button><button data-d="stats">Max stats</button>
+  <label><input type="checkbox" id="dGod"> Can't die</label>
 </div>
 <div class="ui mono" id="board"></div>
 <div class="ui" id="who"><h1 id="wName">Gunner</h1><div class="mono" id="wSub"></div></div>
@@ -434,7 +441,7 @@ function systems(t, dt) {
 
 // ---------- hits and effects ----------
 function damage(target, dmg, src) {
-  if (!live(target) || (target.safeT || 0) > G.time) return;
+  if (!live(target) || (target.safeT || 0) > G.time || (target === G.p && $("dGod").checked)) return;
   if (frozen(target) && src && src.M && src.M.frost > 0 && dmg > 0) dmg *= 1; // frost slows; shatter is handled in blasts
   target.hp -= dmg; target.flash = 1;
   if (isTank(src) && src !== target) { target.lastBy = src; target.lastByT = G.time; if (isTank(target)) { target.revenge = src; target.revengeT = G.time; } }
@@ -1023,6 +1030,8 @@ function showContinue() { const r = loadRun(); $("play").textContent = r ? `Cont
 // ---------- input ----------
 addEventListener("keydown", e => {
   const k = e.key.toLowerCase();
+  if (k === "`") { toggleDev(); return; }
+  if (e.target.closest && e.target.closest("#dev")) return;
   if ($("mEvo").classList.contains("on")) { if (k >= "1" && k <= "6") { e.preventDefault(); evolve(+k - 1); } return; }
   if (!running) { if (k === "enter") { e.preventDefault(); start(); } return; }
   if (e.target.closest && e.target.closest("button") && (k === "enter" || k === " ")) return;
@@ -1061,6 +1070,16 @@ cv.addEventListener("contextmenu", e => e.preventDefault());
 function toggleAuto() { input.auto = !input.auto; $("bAuto").setAttribute("aria-pressed", input.auto); }
 function toggleTree() { const t = $("tree"); t.classList.toggle("on"); $("bTree").setAttribute("aria-pressed", t.classList.contains("on")); if (t.classList.contains("on")) ui.tree(); }
 function toggleShake() { shakeOn = !shakeOn; localStorage.setItem("arsenal-shake", shakeOn ? "1" : "0"); $("bShake").setAttribute("aria-pressed", shakeOn); if (!shakeOn && G) G.trauma = 0; }
+// ---------- dev mode: jump to any tank, level up, max stats, can't die ----------
+function toggleDev() { const d = $("dev"); d.hidden = !d.hidden; $("bDev").setAttribute("aria-pressed", !d.hidden); }
+{ const seen = new Set(), opts = [...L.NODES.values()].filter(n => !seen.has(n.id) && seen.add(n.id)).sort((a, b) => a.depth - b.depth || a.name.localeCompare(b.name));
+  $("dTank").innerHTML = opts.map(n => `<option value="${n.path}">T${n.depth} ${n.name}</option>`).join("");
+  $("dTank").onchange = e => window.__arsenal.setPath(e.target.value);
+  $("dev").onclick = e => { const d = e.target.dataset.d, p = G.p; if (!d || !p) return;
+    if (d === "stats") { for (const [k] of L.STATS) p.stats[k] = L.cap(p.n, k); derive(p); p.hp = p.D.maxHp; ui.all(); }
+    else for (let i = d === "max" ? L.MAX_LEVEL : 5; i-- > 0 && p.level < L.MAX_LEVEL;) gainXp(p, L.xpToNext(p.level) - p.xp);
+  };
+  $("bDev").onclick = toggleDev; }
 function toggleMute() { const m = SFX.toggle(); $("bMute").setAttribute("aria-pressed", !m); }
 $("bAuto").onclick = toggleAuto; $("bTree").onclick = toggleTree; $("bMute").onclick = toggleMute; $("bShake").onclick = toggleShake; $("bShake").setAttribute("aria-pressed", shakeOn); $("bMute").setAttribute("aria-pressed", !SFX.muted);
 $("evo").onclick = openEvo; $("play").onclick = () => start(); $("again").onclick = () => start(G.respawn || true); $("fresh2").onclick = () => start(true);
