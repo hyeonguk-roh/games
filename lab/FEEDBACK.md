@@ -26,6 +26,9 @@ Rule for all arena games: no dash/ram one-shots, no perk/mod pick systems; varie
 Later the same day: each class branch must be 100% different (own weapons, playstyle, stat caps; nothing shared
 between lines); drones swarm and pass through targets; homing goes for what the cursor is over; death sends you
 back to the base tank at a fraction of your level ("dont want op tanks respawning as op tanks").
+Then: "scrap every existing tank class and remake them to feel more like diep.io's progression but better" (done as an
+original 4-tier tree, 107 tanks, converging branches, barrels added each tier; not diep's tanks or names);
+"make the graphics easier on the eyes ... pastel tones and low contrast"; drones must sweep through the cursor point.
 
 Pattern (inferred by Claude, not the owner's words): fun now also covers physics/peg toys with growing
 boards (plink, pegworks, onepeg) and an arena with bots (arsenal). Meh stays: rhythm/reflex (offbeat, hairpin),
