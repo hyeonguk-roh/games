@@ -19,7 +19,9 @@ body{overscroll-behavior:none;-webkit-user-select:none;user-select:none}
 .ups button{font:600 .95rem Rubik,sans-serif;color:#0f1219;background:var(--a);border:0;border-radius:12px;padding:.55rem .4rem;cursor:pointer;touch-action:manipulation}
 .ups button *{pointer-events:none}
 .ups button small{display:block;font-weight:500;font-size:.75rem;opacity:.75}
-.ups button:disabled{background:#283044;color:var(--dim);cursor:default}
+.ups button.no{background:#283044;color:var(--dim)}
+.ups button.shake{animation:no .35s}
+@keyframes no{20%,60%{transform:translateX(-6px)}40%,80%{transform:translateX(6px)}}
 .help{color:var(--dim);font-size:.8rem;margin:.5rem 0 0}
 </style>
 </head>
@@ -61,8 +63,9 @@ const setHTML = (el, h) => { if (el.dataset.h !== h) { el.dataset.h = h; el.inne
 function paintUps() {
   const pc = pegCost();
   setHTML($('bPeg'), pegs.length >= MAX_PEGS ? '+1 peg<small>max</small>' : `+1 peg<small>${pc.toLocaleString()} &middot; have ${pegs.length}</small>`);
+  $('bPeg').classList.toggle('no', pegs.length >= MAX_PEGS || total < pc);
 }
-$('bPeg').onclick = () => { const k = pegCost(); if (pegs.length >= MAX_PEGS || total < k) return; total -= k; shown = total; const p = {...SPOTS[pegs.length], glow: 1}; pegs.push(p); rings.push({x: p.x, y: p.y, r: PR, life: 1}); SFX.play('buy'); save(); paintUps(); };
+$('bPeg').onclick = () => { const k = pegCost(); const btn = $('bPeg'); if (pegs.length >= MAX_PEGS || total < k) { btn.classList.remove('shake'); void btn.offsetWidth; btn.classList.add('shake'); tone(150, .15, 'square', .1); if (pegs.length < MAX_PEGS) floats.push({x: W / 2, y: SLOT_TOP - 50, txt: 'Need ' + (k - Math.floor(total)).toLocaleString() + ' more balls', life: 1.2, col: '#8d93ab', size: 18}); return; } total -= k; shown = total; const p = {...SPOTS[pegs.length], glow: 1}; pegs.push(p); rings.push({x: p.x, y: p.y, r: PR, life: 1}); SFX.play('buy'); save(); paintUps(); };
 
 let time = 0;
 function step(dt) {
