@@ -16,3 +16,9 @@ Pattern (inferred by Claude from the ratings, not the owner's words): fun = game
 discover or be fooled by (lying tiles, a stalking threat, impossible spaces, open-ended building).
 Meh = pure reflex or familiar puzzle loops (one-tap arcade, block placement, bare compulsion mechanics).
 Lean toward discovery, tension and systems to explore; avoid plain one-tap arcade and block puzzles.
+
+## 2026-12-16 owner guidance: systems over content
+Copied games felt empty because they copied content, not systems. What makes the originals last: other people
+or human-like bots as the content (arena .io games), runs that reset and combine (roguelites), player-written
+goals from simple pieces that fit together (sandboxes), and items that modify each other. Build the toy
+before the game: one small system where things interact and surprise you, then progression around it.
