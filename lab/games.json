@@ -155,5 +155,19 @@
   "added": "2026-12-16",
   "by": "owner session",
   "accent": "#7ae7c7"
+ },
+ {
+  "slug": "reagent",
+  "title": "Reagent",
+  "pitch": "Pour sand, water, oil, seed, acid, fire and lava onto a grid and watch them react. Every new reaction you provoke is logged in a Codex of 15; optional commissions give you goals.",
+  "tags": [
+   "sandbox",
+   "chemistry",
+   "discovery"
+  ],
+  "added": "2026-12-16",
+  "by": "lab agency",
+  "accent": "#ff9f43",
+  "trend": "Falling-sand material sandboxes (CrazyGames new list, itch.io physics tag) https://www.crazygames.com/new"
  }
 ]

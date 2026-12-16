@@ -50,3 +50,22 @@ No owner ratings exist yet (`lab/FEEDBACK.md` is empty), so picks again rest on 
 - Offbeat: one bug, Esc opened then immediately closed the pause dialog (native dialog cancel). Fixed with preventDefault on Esc; I re-checked it myself with a Playwright script (Esc pauses, P resumes), not a separate QA agent. Perfect run gave S grade; spam gave D; `node test.js` passes.
 
 **Not verified:** audio output of all three (only mute state), feel and timing judged by a person, real devices and iOS Safari, Plink natural win (win screen reached by setting the score), Seam Mend/Lantern/Brace perk effects and best-score persistence across reload, Offbeat steady difficulty, tab-hidden auto-pause, reduced-motion visuals. Known cosmetic: Offbeat's combo counter sits where notes spawn and can be overlapped; header buttons wrap on a 390px phone.
+
+## 2026-12-16 (third run: Reagent)
+
+Owner ratings existed (fun: discovery, tension, being fooled, open systems; meh: one-tap arcade, block puzzles, compulsion loops), so the pick leans to discovery. Scout evidence was thin: Reddit blocked, Poki not checked, CrazyGames and itch.io gave listing order only.
+
+**Candidates**
+1. Von Neumann (itch.io web New & popular, #8): self-replicating probes, growth and competition.
+2. Powder Lab Sandbox (CrazyGames /new, #5 of first 20): falling-sand materials that react.
+3. DeCube (itch.io, #7): mining with compounding upgrades; drifts to idle.
+4. itch.io physics-sandbox cluster (DustSim, fluid sandboxes): particle emergence.
+
+**Why Reagent (from 2/4):** richest interacting system, open play that is satisfying with nothing unlocked, and it fits the "discovery" rating. Idle (3) is covered by Loop/Pegworks; 1 is a larger build.
+
+**Interacting parts:** 12 poured materials plus sludge, 15 reactions. Water+fire makes steam, which condenses to rain at cool surfaces; oil floats on water and carries fire; seeds sprout in water or sludge; plant burns to ash; ash soaks water into sludge; acid eats sand, stone and plant; lava+water makes stone, lava+sand glass, lava ignites plant and oil.
+**Core action with nothing unlocked:** pouring is the whole toy, all materials free from the start. **Self-made goals/resets:** Codex of 15 discoveries, optional seeded Commissions (7 kinds) on fresh grids with 4 wall layouts, Flask counter, sandbox mode.
+**Emergent moment (builder, headless):** in a pond with a grown forest (about 55 plants), igniting one plant burned the forest to ash in 2 of 3 seeds; the ash fell into the pond and soaked it (water about 68 to 42, about 26 sludge); in the third a gap acted as a firebreak. Only the individual rules were designed.
+
+**QA** (separate subagent, headless Chromium, 1280x800 and 390x844 touch): pass. No console errors or 404s, noindex, mute, no horizontal scroll, hold equals drag on touch, keys, Codex 6/15 in one run (10 in another) and persists across reload, plant commission completed on desktop and glass on phone, reduced motion, about 60 fps heavy pour, `node test.js` 22 checks. One cosmetic fix applied after QA (progress text capped at the target), not re-run in a browser.
+**Not verified:** audio output, real iOS/Android, multi-touch, lava+plant, acid+stone, acid+plant and mud sprout reactions in browser (tests only), rain/quench/steam/ash/sludge commissions in browser, completion toast, landscape and rotation. Known UX: on a phone the palette sits below the canvas, so changing material means scrolling.

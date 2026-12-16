@@ -1,0 +1,388 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Reagent</title>
+<link rel="stylesheet" href="../../kit/kit.css">
+<style>
+:root{--bg:#0d1017;--card:#161b27;--ink:#e9edf7;--dim:#8a93ad;--line:#262d42;--a:#6ef0c4;--a-ink:#04231a;--bad:#ff6b6b;--good:#6ef0c4}
+html,body{background:var(--bg)}
+body{overscroll-behavior:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.wrap{max-width:68rem;padding:.6rem 1rem 1.2rem}
+.top{margin-bottom:.5rem}.top a{color:var(--dim)}
+.top h1{font-size:1.9rem;letter-spacing:-.04em}
+.top h1 span{color:var(--a)}
+.layout{display:grid;gap:.8rem;grid-template-columns:1fr}
+@media (min-width:60rem){.layout{grid-template-columns:minmax(0,1fr) 22rem;align-items:start}}
+#stage{position:relative;justify-self:center;width:100%;touch-action:none;will-change:transform}
+#sim{display:block;margin:0 auto;width:min(100%,calc(var(--maxh,62svh) * var(--ar,1.5)));aspect-ratio:var(--ar,1.5);image-rendering:pixelated;border-radius:10px;background:#10131c;border:1px solid var(--line);touch-action:none;cursor:crosshair}
+#fx{position:absolute;left:50%;top:0;transform:translateX(-50%);pointer-events:none}
+#disc{position:absolute;left:50%;top:10px;transform:translateX(-50%);min-width:13rem;max-width:92%;text-align:center;background:rgb(13 16 23/.92);border:1px solid var(--a);color:var(--ink);border-radius:12px;padding:.45rem .9rem;pointer-events:none;opacity:0;z-index:3}
+#disc small{display:block;font-size:.66rem;letter-spacing:.16em;color:var(--a);font-weight:700}
+#disc b{display:block;font-size:1.25rem;letter-spacing:-.02em}
+#disc i{display:block;font-style:normal;font-size:.82rem;color:var(--dim)}
+#disc.show{animation:disc 2.6s ease-out both}
+@keyframes disc{0%{opacity:0;transform:translate(-50%,-14px)}10%{opacity:1;transform:translate(-50%,0)}80%{opacity:1}100%{opacity:0}}
+.calm #disc.show{animation:discc 2.6s linear both}
+@keyframes discc{0%{opacity:0}8%{opacity:1}80%{opacity:1}100%{opacity:0}}
+.side{display:flex;flex-direction:column;gap:.7rem}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:.7rem .8rem}
+.card h2{margin:0;font-size:.7rem;letter-spacing:.14em;text-transform:uppercase;color:var(--dim);font-weight:700}
+.tabs{display:flex;gap:.4rem;margin-bottom:.5rem}
+.tab{flex:1;font:500 .9rem Rubik,sans-serif;min-height:2.5rem;background:none;color:var(--dim);border:1px solid var(--line);border-radius:10px;cursor:pointer}
+.tab[aria-pressed=true]{color:var(--a-ink);background:var(--a);border-color:var(--a);font-weight:700}
+#ctitle{font-size:1.25rem;font-weight:700;letter-spacing:-.02em;line-height:1.2;margin:.3rem 0 .5rem}
+.bar{height:10px;border-radius:99px;background:#0f1320;border:1px solid var(--line);overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:var(--a);transition:width .15s}
+.calm .bar i{transition:none}
+.prow{display:flex;justify-content:space-between;color:var(--dim);font-size:.82rem;margin-top:.3rem;font-variant-numeric:tabular-nums}
+.prow b{color:var(--ink)}
+.crow{display:flex;gap:.5rem;margin-top:.6rem}
+.btn{background:var(--a);color:var(--a-ink);min-height:2.75rem}
+.btn.ghost{background:var(--card);color:var(--ink);border:1px solid var(--line);box-shadow:0 2px 0 var(--line)}
+.btn.ghost[aria-pressed=true]{border-color:var(--a);color:var(--a)}
+.crow .btn{flex:1;padding:.5rem .6rem;font-size:.9rem}
+#pal{display:grid;grid-template-columns:repeat(auto-fill,minmax(5.3rem,1fr));gap:.4rem;margin-top:.5rem}
+.mat{position:relative;display:flex;align-items:center;gap:.45rem;min-height:3.1rem;padding:.3rem .5rem;background:#10141f;color:var(--ink);border:1px solid var(--line);border-radius:11px;font:500 .9rem Rubik,sans-serif;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+.mat i{flex:none;width:1.15rem;height:1.15rem;border-radius:4px;background:var(--c)}
+.mat kbd{position:absolute;right:.35rem;top:.1rem;font:500 .62rem Rubik,sans-serif;color:var(--dim)}
+.mat[aria-pressed=true]{border-color:var(--a);box-shadow:inset 0 0 0 1px var(--a);background:#16222a}
+.mat:active{transform:translateY(1px)}
+.tools{display:flex;gap:.4rem;flex-wrap:wrap;margin-top:.6rem;align-items:center}
+.tools .btn{flex:1 1 4.2rem;padding:.4rem .5rem;font-size:.85rem;min-height:2.6rem;box-shadow:none}
+.brush{display:flex;align-items:center;gap:.6rem;margin-top:.6rem;color:var(--dim);font-size:.85rem}
+.brush input{flex:1;accent-color:var(--a);height:2rem}
+.stats{margin:0;gap:.4rem}
+.stat{background:var(--card);border-color:var(--line)}
+.stat b{color:var(--ink)}
+.stat.a b{color:var(--a)}
+.help{color:var(--dim);font-size:.78rem;margin:0}
+dialog{background:var(--card);color:var(--ink);text-align:left;max-width:30rem}
+dialog h2{display:flex;justify-content:space-between;align-items:baseline}
+dialog h2 span{color:var(--a);font-variant-numeric:tabular-nums}
+dialog p{color:var(--dim)}
+#cx{list-style:none;margin:.5rem 0 1rem;padding:0;max-height:55svh;overflow:auto;display:grid;gap:.35rem}
+#cx li{display:flex;flex-direction:column;background:#10141f;border:1px solid var(--line);border-radius:10px;padding:.4rem .65rem}
+#cx li small{color:var(--dim);font-size:.7rem;letter-spacing:.1em;text-transform:uppercase}
+#cx li b{font-weight:500;font-variant-numeric:tabular-nums}
+#cx li.no{opacity:.55}
+#cx li.no b{letter-spacing:.1em;color:var(--dim)}
+#cx li.fresh{border-color:var(--a)}
+</style>
+</head>
+<body>
+<div class="wrap" id="app">
+  <div class="top"><h1>Reag<span>e</span>nt</h1><a href="../">All games</a></div>
+  <div class="layout">
+    <div id="stage"><canvas id="sim" aria-label="Reagent grid. Drag to pour the selected material."></canvas><canvas id="fx"></canvas><div id="disc" role="status" aria-live="polite"></div></div>
+    <div class="side">
+      <div class="card" id="comm">
+        <div class="tabs"><button class="tab" id="tabc" type="button" aria-pressed="true">Commission</button><button class="tab" id="tabs" type="button" aria-pressed="false">Sandbox</button></div>
+        <div id="cbody">
+          <h2>Commission <span id="cnum"></span></h2>
+          <div id="ctitle"></div>
+          <div class="bar"><i id="cbar"></i></div>
+          <div class="prow"><span id="chint"></span><b id="cprog"></b></div>
+          <div class="crow"><button class="btn ghost" id="cnext" type="button">Skip</button></div>
+        </div>
+        <p class="help" id="sbhelp" hidden>Unlimited everything. Nothing to beat.</p>
+      </div>
+      <div class="stats">
+        <div class="stat a"><small>Flasks</small><b id="flasks">0</b></div>
+        <div class="stat"><small>Codex</small><b id="cdx">0 / 0</b></div>
+        <div class="stat"><small>Cells</small><b id="cells">0</b></div>
+      </div>
+      <div class="card">
+        <h2>Pour</h2>
+        <div id="pal" role="group" aria-label="Materials"></div>
+        <div class="brush"><label for="brush">Brush</label><input id="brush" type="range" min="1" max="3" step="1" value="2"><b id="bval">2</b></div>
+        <div class="tools">
+          <button class="btn ghost" id="pause" type="button" aria-pressed="false">Pause</button>
+          <button class="btn ghost" id="clear" type="button">Clear</button>
+          <button class="btn ghost" id="reset" type="button">Reset</button>
+          <button class="btn" id="codex" type="button">Codex</button>
+        </div>
+      </div>
+      <p class="help">Drag to pour. 1-9, 0, Q, W pick a material, E erases. [ ] brush, Space pause, C clear loose material, R reset the board.</p>
+    </div>
+  </div>
+</div>
+<dialog id="dlg"><h2>Codex <span id="dcount"></span></h2><p>Every reaction you provoke is logged here.</p><ul id="cx"></ul><button class="btn" id="dclose" type="button" style="width:100%">Back to the bench</button></dialog>
+<script src="../../kit/sfx.js"></script>
+<script src="../../kit/kit.js"></script>
+<script src="logic.js"></script>
+<script>
+(() => {
+const R = Reagent, $ = id => document.getElementById(id);
+const KEY_CODEX = 'reagent:codex', KEY_PROG = 'reagent:prog';
+const rmq = matchMedia('(prefers-reduced-motion: reduce)');
+const calm = () => rmq.matches;
+const sim_c = $('sim'), fx_c = $('fx'), ctx = sim_c.getContext('2d'), fctx = fx_c.getContext('2d'), stage = $('stage');
+const DT = 1 / 30;
+
+// ---------- persistence ----------
+let codex = new Set(K.get(KEY_CODEX, []).filter(id => R.RID.includes(id)));
+let prog = Object.assign({flasks: 0, base: (Math.random() * 1e9) | 0, n: 0, mode: 'commission'}, K.get(KEY_PROG, {}));
+const save = () => K.set(KEY_PROG, prog);
+
+// ---------- state ----------
+let sim, img, px32, W, H, comm = null, done = false;
+let mat = 'sand', size = 2, paused = false, down = false, ptr = {x: 0, y: 0}, last = null, acc = 0, prev = performance.now();
+let trauma = 0, pulses = [], frameEv = [], lastPour = 0, tickN = 0;
+
+// ---------- audio ----------
+let ac = null, master = null;
+function ensureAudio() {
+  if (ac) { if (ac.state === 'suspended') ac.resume(); return; }
+  const C = window.AudioContext || window.webkitAudioContext; if (!C) return;
+  ac = new C(); master = ac.createGain(); master.gain.value = .5; master.connect(ac.destination);
+}
+addEventListener('pointerdown', ensureAudio, {capture: true}); addEventListener('keydown', ensureAudio, {capture: true});
+function tone(f, f1, dur, type, vol, delay = 0) {
+  if (SFX.muted || !ac) return;
+  const t = ac.currentTime + delay, o = ac.createOscillator(), g = ac.createGain();
+  o.type = type; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + dur);
+  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.0008, t + dur);
+  o.connect(g).connect(master); o.start(t); o.stop(t + dur + .02);
+}
+let nbuf = null;
+function noise(dur, vol, freq, type = 'highpass', delay = 0) {
+  if (SFX.muted || !ac) return;
+  if (!nbuf) { nbuf = ac.createBuffer(1, ac.sampleRate, ac.sampleRate); const d = nbuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
+  const t = ac.currentTime + delay, s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain();
+  s.buffer = nbuf; f.type = type; f.frequency.value = freq; g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.0008, t + dur);
+  s.connect(f).connect(g).connect(master); s.start(t, Math.random() * .5, dur + .02);
+}
+const rnd = (a, b) => a + Math.random() * (b - a);
+// quiet per-material pour ticks (throttled by the caller)
+const POURSND = {
+  sand: () => noise(.05, .05, 2600), water: () => tone(rnd(500, 900), rnd(700, 1200), .07, 'sine', .05), oil: () => tone(rnd(120, 170), 90, .1, 'sine', .08),
+  stone: () => tone(rnd(90, 120), 60, .07, 'triangle', .1), seed: () => tone(rnd(1400, 1900), 1200, .03, 'triangle', .04), fire: () => noise(.07, .05, 1800, 'bandpass'),
+  acid: () => { noise(.06, .04, 5000); tone(rnd(1800, 2600), 1500, .04, 'square', .015); }, lava: () => tone(rnd(60, 80), 50, .14, 'sawtooth', .06),
+  ash: () => noise(.06, .04, 700, 'lowpass'), steam: () => noise(.1, .035, 3600, 'bandpass'), glass: () => tone(rnd(1800, 2500), 1700, .1, 'sine', .035),
+  plant: () => tone(rnd(500, 800), rnd(500, 800), .06, 'triangle', .05), eraser: () => noise(.04, .03, 1200),
+};
+// reaction cues scale with n = number of cells that reacted this frame
+const L = n => Math.min(1, Math.log2(n + 1) / 5);
+const RSND = {
+  boil: n => { noise(.1 + .4 * L(n), .06 + .14 * L(n), 3000 - 1500 * L(n), 'bandpass'); tone(700, 1500, .08, 'sine', .05 + .05 * L(n)); },
+  rain: n => tone(rnd(900, 1500), 600, .09, 'sine', .035 + .04 * L(n)),
+  oilfire: n => { tone(150, 70, .25 + .3 * L(n), 'sawtooth', .07 + .1 * L(n)); noise(.2, .05, 600, 'lowpass'); },
+  sprout: n => { tone(520, 780, .1, 'triangle', .08); tone(780, 1170, .14, 'triangle', .07, .07); },
+  mudsprout: n => { tone(440, 660, .1, 'triangle', .08); tone(660, 990, .14, 'triangle', .07, .07); },
+  wildfire: n => { noise(.15 + .3 * L(n), .06 + .1 * L(n), 1500, 'bandpass'); tone(200, 110, .2, 'sawtooth', .05 + .06 * L(n)); },
+  char: n => noise(.08, .03 + .03 * L(n), 500, 'lowpass'),
+  soak: n => tone(rnd(160, 220), 90, .1, 'sine', .06 + .04 * L(n)),
+  acidsand: n => { noise(.1 + .2 * L(n), .06, 5200); tone(2200, 900, .08, 'square', .02); },
+  acidstone: n => { noise(.15 + .2 * L(n), .07, 4200); tone(1200, 400, .12, 'square', .03); },
+  acidplant: n => { noise(.1 + .2 * L(n), .06, 4800); tone(900, 300, .14, 'sawtooth', .025); },
+  quench: n => { noise(.2 + .6 * L(n), .09 + .16 * L(n), 2200, 'bandpass'); tone(110, 45, .2 + .3 * L(n), 'sine', .12 + .18 * L(n)); },
+  melt: n => { tone(rnd(1500, 2200), 1500, .2, 'sine', .05 + .05 * L(n)); tone(rnd(2000, 2800), 2000, .2, 'sine', .03, .05); },
+  lavaplant: n => { tone(130, 55, .3 + .3 * L(n), 'sawtooth', .09 + .1 * L(n)); noise(.2, .05, 900); },
+  lavaoil: n => { tone(110, 50, .35 + .3 * L(n), 'sawtooth', .1 + .1 * L(n)); noise(.25, .06, 700); },
+};
+const discoverSound = () => { [659, 880, 1175].forEach((f, i) => tone(f, f, .22, 'triangle', .08, i * .08)); };
+
+// ---------- sim setup ----------
+function orient() { return innerWidth < 700 && innerHeight > innerWidth * 1.1 ? [64, 96] : [96, 64]; }
+function mount(s) {
+  sim = s; W = s.W; H = s.H;
+  sim_c.width = W; sim_c.height = H; img = ctx.createImageData(W, H); px32 = new Uint32Array(img.data.buffer);
+  stage.style.setProperty('--ar', W / H);
+  sim_c.style.setProperty('--ar', W / H); sim_c.style.setProperty('--maxh', innerWidth < 700 ? '58svh' : '72svh');
+  sizeFx(); pulses.length = 0; last = null;
+}
+function newSim(seed) { const [w, h] = orient(); const s = R.create(seed, w, h); mount(s); return s; }
+function startCommission(n) {
+  prog.n = n; save();
+  comm = R.makeCommission(prog.base, n); done = false;
+  const s = newSim((prog.base ^ Math.imul(n + 7, 2654435761)) | 0);
+  R.buildWalls(s, comm.seed, comm.n);
+  paintCard();
+}
+function startSandbox() { comm = null; done = false; newSim((Math.random() * 1e9) | 0); paintCard(); }
+function resetBoard() { if (prog.mode === 'commission') startCommission(prog.n); else startSandbox(); }
+function setMode(m) { prog.mode = m; save(); if (m === 'commission') startCommission(prog.n); else startSandbox(); }
+
+// ---------- palette ----------
+const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0', 'q', 'w'];
+const pal = $('pal');
+R.POUR.forEach((k, i) => {
+  const b = document.createElement('button'); b.type = 'button'; b.className = 'mat'; b.dataset.m = k; b.setAttribute('aria-pressed', 'false');
+  b.innerHTML = '<i style="--c:' + R.M[k].color + '"></i>' + R.M[k].name + '<kbd>' + KEYS[i].toUpperCase() + '</kbd>';
+  b.onclick = () => select(k); pal.append(b);
+});
+{ const b = document.createElement('button'); b.type = 'button'; b.className = 'mat'; b.dataset.m = 'eraser'; b.setAttribute('aria-pressed', 'false');
+  b.innerHTML = '<i style="--c:#10131c;box-shadow:inset 0 0 0 1px #4a5272"></i>Erase<kbd>E</kbd>'; b.onclick = () => select('eraser'); pal.append(b); }
+function select(k) { mat = k; pal.querySelectorAll('.mat').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.m === k))); }
+select('sand');
+const brush = $('brush');
+function setSize(n) { size = Math.max(1, Math.min(3, n)); brush.value = size; $('bval').textContent = size; }
+brush.oninput = () => setSize(+brush.value);
+
+// ---------- input: holding == dragging, pour is rate-capped per sim step ----------
+function cellAt(e) {
+  const r = sim_c.getBoundingClientRect();
+  return {x: Math.max(0, Math.min(W - 1, Math.floor((e.clientX - r.left) / r.width * W))), y: Math.max(0, Math.min(H - 1, Math.floor((e.clientY - r.top) / r.height * H)))};
+}
+sim_c.addEventListener('pointerdown', e => { e.preventDefault(); down = true; ptr = cellAt(e); last = null; try { sim_c.setPointerCapture(e.pointerId); } catch {} });
+sim_c.addEventListener('pointermove', e => { if (down) ptr = cellAt(e); });
+const up = () => { down = false; last = null; };
+sim_c.addEventListener('pointerup', up); sim_c.addEventListener('pointercancel', up); sim_c.addEventListener('lostpointercapture', up);
+sim_c.addEventListener('contextmenu', e => e.preventDefault());
+
+addEventListener('keydown', e => {
+  if (e.ctrlKey || e.metaKey || e.altKey || $('dlg').open) { if (e.key === 'Escape') $('dlg').close(); return; }
+  const k = e.key.toLowerCase(), i = KEYS.indexOf(k);
+  if (i >= 0) select(R.POUR[i]);
+  else if (k === 'e') select('eraser');
+  else if (k === '[') setSize(size - 1);
+  else if (k === ']') setSize(size + 1);
+  else if (k === ' ') { e.preventDefault(); togglePause(); }
+  else if (k === 'c') clearLoose();
+  else if (k === 'r') resetBoard();
+});
+addEventListener('keyup', e => { if (e.key === ' ' && !dlg.open) e.preventDefault(); });
+function togglePause() { paused = !paused; const b = $('pause'); b.setAttribute('aria-pressed', String(paused)); b.textContent = paused ? 'Resume' : 'Pause'; }
+function clearLoose() { for (let i = 0; i < sim.t.length; i++) if (sim.t[i] !== R.STONE) { sim.t[i] = 0; sim.a[i] = 0; } tone(300, 100, .2, 'triangle', .08); }
+$('pause').onclick = togglePause; $('clear').onclick = clearLoose; $('reset').onclick = resetBoard;
+$('tabc').onclick = () => setMode('commission'); $('tabs').onclick = () => setMode('sandbox');
+$('cnext').onclick = () => startCommission(prog.n + 1);
+
+// ---------- codex ----------
+const dlg = $('dlg'); let freshIds = new Set();
+function paintCodex() {
+  $('dcount').textContent = codex.size + ' / ' + R.REACTIONS.length;
+  $('cx').innerHTML = R.REACTIONS.map(r => codex.has(r.id)
+    ? '<li class="' + (freshIds.has(r.id) ? 'fresh' : '') + '"><small>' + r.name + '</small><b>' + r.a + ' + ' + r.b + ' → ' + r.c + '</b></li>'
+    : '<li class="no"><small>Undiscovered</small><b>? + ? → ?</b></li>').join('');
+  $('cdx').textContent = codex.size + ' / ' + R.REACTIONS.length;
+}
+$('codex').onclick = () => { paintCodex(); freshIds.clear(); dlg.showModal(); };
+$('dclose').onclick = () => dlg.close();
+let discT = 0;
+function discover(r, x, y) {
+  codex.add(r.id); K.set(KEY_CODEX, [...codex]); freshIds.add(r.id); paintCodex();
+  const d = $('disc'); d.innerHTML = '<small>NEW REACTION ' + codex.size + ' / ' + R.REACTIONS.length + '</small><b>' + r.name + '</b><i>' + r.a + ' + ' + r.b + ' → ' + r.c + '</i>';
+  d.classList.remove('show'); void d.offsetWidth; d.classList.add('show');
+  discoverSound(); addPulse(x, y, '#6ef0c4', 20, 1);
+  if (!calm()) trauma = Math.min(1, trauma + .18);
+}
+
+// ---------- commission card ----------
+function paintCard() {
+  const c = prog.mode === 'commission';
+  $('tabc').setAttribute('aria-pressed', String(c)); $('tabs').setAttribute('aria-pressed', String(!c));
+  $('cbody').hidden = !c; $('sbhelp').hidden = c;
+  $('flasks').textContent = prog.flasks;
+  if (c && comm) { $('cnum').textContent = '#' + (prog.n + 1); $('ctitle').textContent = comm.title; $('chint').textContent = comm.hint; paintProg(); $('cnext').textContent = done ? 'Next commission' : 'Skip'; $('cnext').classList.toggle('ghost', !done); }
+}
+function paintProg() {
+  if (!comm) return; const p = R.progress(sim, comm);
+  $('cbar').style.width = Math.min(100, p.have / p.need * 100) + '%';
+  $('cprog').textContent = Math.min(p.have, p.need) + ' / ' + p.need;
+  if (p.done && !done) {
+    done = true; prog.flasks++; save(); paintCard();
+    SFX.play('win'); K.toast('Commission complete. Flask earned.');
+    addPulse(W / 2, H / 2, '#ffffff', Math.max(W, H) * .6, 1);
+    if (!calm()) trauma = Math.min(1, trauma + .3);
+  }
+}
+
+// ---------- juice ----------
+function sizeFx() { fx_c.width = sim_c.clientWidth || 600; fx_c.height = sim_c.clientHeight || 400; fx_c.style.width = fx_c.width + 'px'; fx_c.style.height = fx_c.height + 'px'; }
+addEventListener('resize', sizeFx);
+function addPulse(x, y, color, r, a) { pulses.push({x, y, color, r, a, t: 0}); if (pulses.length > 24) pulses.shift(); }
+function drawFx(dt) {
+  fctx.clearRect(0, 0, fx_c.width, fx_c.height);
+  const k = fx_c.width / W;
+  for (let i = pulses.length - 1; i >= 0; i--) {
+    const p = pulses[i]; p.t += dt; const u = p.t / .7; if (u >= 1) { pulses.splice(i, 1); continue; }
+    fctx.globalAlpha = (1 - u) * p.a * .85; fctx.strokeStyle = p.color; fctx.lineWidth = 2 + 3 * (1 - u);
+    fctx.beginPath(); fctx.arc(p.x * k + k / 2, p.y * k + k / 2, (calm() ? 1 : .25 + .75 * u) * p.r * k, 0, 6.2832); fctx.stroke();
+  }
+  fctx.globalAlpha = 1;
+}
+const NAME_BY = Object.fromEntries(R.REACTIONS.map(r => [r.id, r]));
+const lastSnd = {};
+function reactions(dt) {
+  if (!frameEv.length) return;
+  const g = {};
+  for (const e of frameEv) { const o = g[e.id] || (g[e.id] = {n: 0, x: 0, y: 0}); o.n++; o.x += e.x; o.y += e.y; }
+  frameEv.length = 0; const now = performance.now(); let snd = 0;
+  for (const id in g) {
+    const o = g[id], x = o.x / o.n, y = o.y / o.n, r = NAME_BY[id];
+    if (!codex.has(id)) discover(r, x, y);
+    else if (o.n >= 4 && !calm() || o.n >= 8) addPulse(x, y, '#bfe9ff', 3 + Math.sqrt(o.n) * 1.6, Math.min(1, .25 + o.n / 30));
+    if (snd < 3 && now - (lastSnd[id] || 0) > (o.n > 8 ? 160 : 90)) { lastSnd[id] = now; snd++; try { RSND[id](o.n); } catch {} }
+    if (!calm() && o.n >= 10) trauma = Math.min(1, trauma + Math.min(.4, o.n * r.size * .004));
+  }
+}
+
+// ---------- render ----------
+const hexU32 = h => { const n = parseInt(h.slice(1), 16); return (255 << 24) | ((n & 255) << 16) | (n & 0xff00) | (n >> 16); };
+const COL = R.COLOR.map(c => hexU32(c));
+const shade = (c, f) => { const r = Math.min(255, (c & 255) * f) | 0, g = Math.min(255, ((c >> 8) & 255) * f) | 0, b = Math.min(255, ((c >> 16) & 255) * f) | 0; return (255 << 24) | (b << 16) | (g << 8) | r; };
+const VAR = R.COLOR.map((c, t) => [0, 1, 2, 3].map(k => shade(COL[t], .93 + k * .045)));
+const FIRE_C = [hexU32('#ff5a14'), hexU32('#ffb02e'), hexU32('#ffd95a')];
+const LAVA_C = [hexU32('#ff3d24'), hexU32('#ff6a2a')];
+const PLANT_TIP = hexU32('#63d983'), WATER_TOP = hexU32('#6aaaf5');
+function render() {
+  const {t, a} = sim, hh = (tickN >> 3) & 1;
+  for (let y = 0, i = 0; y < H; y++) for (let x = 0; x < W; x++, i++) {
+    const c = t[i];
+    if (!c) { px32[i] = COL[0]; continue; }
+    const h = ((x * 73856093) ^ (y * 19349663)) >>> 0;
+    if (c === R.FIRE) px32[i] = FIRE_C[((a[i] & 127) + (h & 3)) % 3];
+    else if (c === R.LAVA) px32[i] = LAVA_C[((h >> 3) + hh) & 1];
+    else if (c === R.PLANT) px32[i] = (a[i] > 3) ? PLANT_TIP : COL[c];
+    else if (c === R.WATER && y > 0 && t[i - W] === 0) px32[i] = WATER_TOP;
+    else if (c === R.STONE || c === R.GLASS) px32[i] = COL[c];
+    else px32[i] = VAR[c][(h >> 5) & 3];
+  }
+  ctx.putImageData(img, 0, 0);
+}
+const counts = {cell: 0};
+function hud() {
+  let n = 0; for (let i = 0; i < sim.t.length; i++) if (sim.t[i] && sim.t[i] !== R.STONE) n++;
+  $('cells').textContent = n;
+}
+
+// ---------- main loop ----------
+function pourOnce() {
+  if (!down) return;
+  const now = performance.now();
+  if (last) R.line(sim, last.x, last.y, ptr.x, ptr.y, mat, size); else R.pour(sim, ptr.x, ptr.y, mat, size);
+  last = {x: ptr.x, y: ptr.y};
+  if (now - lastPour > (mat === 'fire' ? 90 : 70)) { lastPour = now; try { POURSND[mat](); } catch {} }
+}
+function frame(now) {
+  const dt = Math.min(.1, (now - prev) / 1000); prev = now; acc += dt;
+  let n = 0;
+  while (acc >= DT && n < 3) {
+    acc -= DT; n++; tickN++;
+    pourOnce();
+    if (!paused) { R.step(sim); if (sim.events.length) for (const e of sim.events) frameEv.push(e); }
+  }
+  if (acc > DT * 3) acc = 0;
+  if (n) { reactions(dt); if (tickN % 6 === 0) { paintProg(); hud(); } render(); }
+  if (trauma > 0) {
+    trauma = Math.max(0, trauma - 1.4 * dt); const s = trauma * trauma * 9, tt = now / 40;
+    stage.style.transform = calm() ? '' : 'translate(' + (Math.sin(tt * 1.7) * s).toFixed(1) + 'px,' + (Math.cos(tt * 2.3) * s).toFixed(1) + 'px)';
+  } else if (stage.style.transform) stage.style.transform = '';
+  drawFx(dt);
+  requestAnimationFrame(frame);
+}
+function syncCalm() { document.body.classList.toggle('calm', calm()); }
+rmq.addEventListener?.('change', syncCalm); syncCalm();
+
+SFX.mount(); paintCodex();
+setMode(prog.mode === 'sandbox' ? 'sandbox' : 'commission');
+requestAnimationFrame(frame);
+window.__reagent = {get sim() { return sim; }, get comm() { return comm; }, select, get codex() { return codex; }};
+})();
+</script>
+</body>
+</html>
