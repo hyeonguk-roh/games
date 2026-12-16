@@ -1,0 +1,374 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Pegworks</title>
+<link rel="stylesheet" href="../../kit/kit.css">
+<style>
+:root{--bg:#0f1219;--card:#181d2a;--ink:#e8eaf3;--dim:#8d93ab;--line:#283044;--a:#7ae7c7;--a-ink:#0f1219;--gold:#ffd166;--star:#c9a7ff}
+html,body{background:var(--bg);overflow-x:hidden}
+body{overscroll-behavior:none;-webkit-user-select:none;user-select:none}
+.wrap{max-width:62rem;padding:.5rem 1rem 1rem}
+.top{margin-bottom:.3rem}.top a{color:var(--dim)}
+.tog{font:500 .8rem Rubik,sans-serif;background:none;border:1px solid var(--line);color:var(--dim);border-radius:99px;padding:.2rem .7rem;cursor:pointer}
+.tools{display:flex;gap:.5rem;align-items:center;margin-left:auto}.tools .sfx-btn{margin-left:0!important}
+.head{display:flex;align-items:flex-end;gap:1rem;flex-wrap:wrap;margin:.2rem 0 .5rem}
+.coins{font:700 clamp(2rem,7vw,3.2rem)/1 Rubik,sans-serif;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.coins small{font-size:.45em;color:var(--dim);font-weight:500;margin-left:.3rem}
+.rate{font:600 1.1rem Rubik,sans-serif;color:var(--a);font-variant-numeric:tabular-nums}
+.rate small{color:var(--dim);font-weight:400;font-size:.75rem;margin-left:.3rem}
+.frz{display:none;font:700 1rem Rubik,sans-serif;color:var(--a-ink);background:var(--gold);border-radius:99px;padding:.2rem .8rem}
+.frz.on{display:inline-block;animation:pulse .6s ease-in-out infinite alternate}
+@keyframes pulse{to{transform:scale(1.06)}}
+.cols{display:grid;grid-template-columns:minmax(0,1fr);gap:1rem}
+@media (min-width:52rem){.cols{grid-template-columns:minmax(0,25rem) minmax(0,1fr)}}
+@media (max-width:51.99rem){#stage{width:min(100%,max(13rem,calc((100svh - 19rem) * .625)))}}
+#stage{position:relative;width:min(100%,max(15rem,calc((100svh - 10rem) * .625)));margin:0 auto;touch-action:none;will-change:transform}
+#board{display:block;width:100%;aspect-ratio:400/640;border-radius:14px;background:#0a0d14;touch-action:none;cursor:crosshair;outline:none;-webkit-tap-highlight-color:transparent}
+#board.frenzy{box-shadow:0 0 0 2px var(--gold),0 0 40px rgba(255,209,102,.35)}
+.help{color:var(--dim);font-size:.78rem;margin:.4rem 0 0;text-align:center}
+.help kbd{font:inherit;border:1px solid var(--line);border-radius:5px;padding:0 .3rem;color:var(--ink)}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:.6rem .7rem}
+.ph{display:flex;align-items:center;gap:.4rem;margin-bottom:.45rem}
+.ph h2{font-size:1rem;margin:0 auto 0 0}
+.amt button{font:600 .75rem Rubik,sans-serif;background:none;border:1px solid var(--line);color:var(--dim);border-radius:8px;padding:.15rem .5rem;cursor:pointer}
+.amt button[aria-pressed=true]{background:var(--a);border-color:var(--a);color:var(--a-ink)}
+.ups{display:grid;gap:.35rem}
+.up{position:relative;overflow:hidden;display:grid;grid-template-columns:1fr auto;gap:0 .6rem;align-items:center;text-align:left;font:inherit;color:var(--ink);background:#141926;border:1px solid var(--line);border-radius:10px;padding:.45rem .6rem;cursor:pointer;touch-action:manipulation}
+.up:disabled{cursor:default}
+.up .fill{position:absolute;inset:0 auto 0 0;background:rgba(122,231,199,.08);pointer-events:none;transition:width .2s}
+.up b{font-size:.92rem}.up b i{font-style:normal;color:var(--dim);font-weight:400;font-size:.78rem;margin-left:.3rem}
+.up small{grid-column:1;color:var(--dim);font-size:.74rem}
+.up small em{font-style:normal;color:var(--a)}
+.up .c{grid-row:1/span 2;grid-column:2;font:700 .9rem Rubik,sans-serif;font-variant-numeric:tabular-nums;color:var(--gold)}
+.up:disabled .c{color:var(--dim)}
+.up:not(:disabled):hover{border-color:var(--a)}
+.up.ms{border-color:rgba(255,209,102,.5)}
+.tease{font-size:.75rem;color:var(--dim);border:1px dashed var(--line);border-radius:10px;padding:.4rem .6rem}
+.rb{margin-top:.8rem}
+.rb p{margin:.1rem 0 .5rem;color:var(--dim);font-size:.82rem}
+.rb .big{font:700 1.05rem Rubik,sans-serif;color:var(--star)}
+.bar{height:6px;border-radius:3px;background:var(--line);overflow:hidden;margin:.3rem 0 .5rem}.bar i{display:block;height:100%;background:var(--star);width:0}
+.btn{background:var(--a);color:var(--a-ink)}
+.btn.star{background:var(--star)}
+.btn:disabled{opacity:.4;cursor:default}
+.shop{display:grid;gap:.3rem;margin-top:.6rem}
+.item{display:grid;grid-template-columns:1fr auto;gap:0 .6rem;align-items:center;background:#141926;border:1px solid var(--line);border-radius:10px;padding:.35rem .6rem}
+.item b{font-size:.86rem}.item small{grid-column:1;color:var(--dim);font-size:.72rem}.item .pips{color:var(--star);font-size:.65rem;letter-spacing:.1em}
+.item button{grid-row:1/span 2;grid-column:2;font:600 .8rem Rubik,sans-serif;border:0;border-radius:8px;padding:.3rem .55rem;background:var(--star);color:#0f1219;cursor:pointer}
+.item button:disabled{background:var(--line);color:var(--dim);cursor:default}
+#pop{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none;z-index:9}
+#pop div{font:800 clamp(2.4rem,11vw,6rem)/1 Rubik,sans-serif;color:var(--gold);text-shadow:0 0 40px rgba(255,209,102,.5);opacity:0;transform:scale(.6)}
+#pop div.go{animation:pop 1.6s cubic-bezier(.2,1.4,.4,1) forwards}
+#pop small{display:block;font-size:.3em;color:var(--ink);text-align:center;margin-top:.3rem;font-weight:600}
+@keyframes pop{15%{opacity:1;transform:scale(1.05)}70%{opacity:1;transform:scale(1)}100%{opacity:0;transform:scale(1.1)}}
+#flash{position:fixed;inset:0;background:#fff;opacity:0;pointer-events:none;z-index:8;transition:opacity .5s}
+#away{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(8,10,16,.8);z-index:10;padding:1rem}
+#away.show{display:flex}
+#away .box{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:1.2rem 1.4rem;text-align:center;max-width:22rem}
+#away h2{margin:0 0 .3rem}#away .v{font:800 2rem Rubik,sans-serif;color:var(--gold);margin:.3rem 0}#away p{color:var(--dim);margin:.2rem 0 .9rem;font-size:.85rem}
+@media (prefers-reduced-motion:reduce){.frz.on{animation:none}#pop div.go{animation-duration:.01s}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top"><h1>Pegworks</h1><div class="tools"><button class="tog" id="motion" type="button" aria-pressed="true">Motion on</button></div><a href="../">All games</a></div>
+  <div class="head">
+    <div class="coins" id="coins">0</div>
+    <div class="rate" id="rate">0 /s<small>income</small></div>
+    <span class="frz" id="frz">FRENZY x7</span>
+  </div>
+  <div class="cols">
+    <div>
+      <div id="stage"><canvas id="board" tabindex="0" aria-label="Peg board. Arrow keys aim, Space drops a ball."></canvas></div>
+      <p class="help"><kbd>&larr;</kbd><kbd>&rarr;</kbd> aim, <kbd>Space</kbd> drop (hold works). Your balls pay <b id="hm">x3</b>.</p>
+    </div>
+    <div>
+      <div class="panel">
+        <div class="ph"><h2>Upgrades</h2><span class="amt" id="amt"></span></div>
+        <div class="ups" id="ups"></div>
+      </div>
+      <div class="panel rb" id="rb"></div>
+    </div>
+  </div>
+</div>
+<div id="flash"></div><div id="pop"><div id="popt"></div></div>
+<div id="away"><div class="box"><h2>Welcome back</h2><p id="awayt"></p><div class="v" id="awayv"></div><p id="awayn"></p><button class="btn" id="awayok" type="button">Collect</button></div></div>
+<script src="../../kit/sfx.js"></script>
+<script src="../../kit/kit.js"></script>
+<script src="logic.js"></script>
+<script>
+(() => {
+const G = Pegworks, W = G.W, H = G.H;
+const cv = document.getElementById('board'), ctx = cv.getContext('2d');
+const $ = id => document.getElementById(id);
+SFX.mount();
+
+// ---- numbers ----
+const SH = ['', 'K', 'M', 'B', 'T', 'Qa', 'Qi', 'Sx', 'Sp', 'Oc', 'No', 'Dc', 'Ud', 'Dd', 'Td'];
+const NAMES = ['', 'Thousand', 'Million', 'Billion', 'Trillion', 'Quadrillion', 'Quintillion', 'Sextillion', 'Septillion', 'Octillion', 'Nonillion', 'Decillion', 'Undecillion', 'Duodecillion', 'Tredecillion'];
+function fmt(n) {
+  if (!isFinite(n)) return '-';
+  if (n < 1000) return n < 10 && n % 1 ? n.toFixed(1) : String(Math.floor(n));
+  const e = Math.min(SH.length - 1, Math.floor(Math.log10(n) / 3)), v = n / Math.pow(1000, e);
+  return (v < 10 ? v.toFixed(2) : v < 100 ? v.toFixed(1) : Math.floor(v)) + ' ' + SH[e];
+}
+const fmtT = s => s >= 3600 ? Math.floor(s / 3600) + 'h ' + Math.floor(s % 3600 / 60) + 'm' : s >= 60 ? Math.floor(s / 60) + 'm ' + Math.floor(s % 60) + 's' : Math.floor(s) + 's';
+
+// ---- state ----
+const saved = K.get('pegworks-save', null);
+let g = saved ? G.load(saved) : G.newGame((Date.now() & 0x7fffffff) | 1);
+let amt = K.get('pegworks-amt', 1), aim = W / 2, acc = 0, last = 0, shownCoins = g.coins, mag = K.get('pegworks-mag', Math.floor(Math.log10(Math.max(1, g.peak)) / 3));
+const sysReduced = matchMedia('(prefers-reduced-motion: reduce)');
+let motion = K.get('pegworks-motion', null); if (motion === null) motion = !sysReduced.matches;
+const keys = {}; let holdDrop = false, ptrId = null, touchAim = false;
+let trauma = 0, hitstop = 0, bloom = [], parts = [], floats = [], lit = new Map(), ballFx = new Map(), bank = [0, 0, 0, 0, 0, 0, 0], incomeLog = [];
+const paintMotion = () => { const b = $('motion'); b.textContent = motion ? 'Motion on' : 'Motion off'; b.setAttribute('aria-pressed', String(motion)); };
+paintMotion(); $('motion').onclick = () => { motion = !motion; K.set('pegworks-motion', motion); paintMotion(); };
+const persist = () => K.set('pegworks-save', Object.assign(G.save(g), {at: Date.now()}));
+setInterval(persist, 5000); addEventListener('pagehide', persist);
+document.addEventListener('visibilitychange', () => { if (document.hidden) { persist(); hiddenAt = Date.now(); } else if (hiddenAt) { const gap = (Date.now() - hiddenAt) / 1000; hiddenAt = 0; if (gap > 10) welcome(gap); last = 0; } });
+let hiddenAt = 0;
+
+// ---- canvas ----
+let scale = 1;
+function fit() { const r = cv.getBoundingClientRect(), d = Math.min(window.devicePixelRatio || 1, 3); cv.width = Math.round(r.width * d); cv.height = Math.round(r.height * d); scale = cv.width / W; }
+addEventListener('resize', fit); fit();
+
+// ---- audio ----
+let ac = null, voices = 0;
+const initAc = () => { if (ac) return; const C = window.AudioContext || window.webkitAudioContext; if (C) ac = new C(); };
+addEventListener('pointerdown', initAc); addEventListener('keydown', initAc);
+function blip(f, dur = .11, vol = .12, type = 'triangle') {
+  if (SFX.muted || !ac || voices >= 3) return; if (ac.state === 'suspended') ac.resume();
+  voices++; const t = ac.currentTime, o = ac.createOscillator(), gn = ac.createGain();
+  o.type = type; o.frequency.setValueAtTime(f, t); gn.gain.setValueAtTime(vol, t); gn.gain.exponentialRampToValueAtTime(.001, t + dur);
+  o.connect(gn).connect(ac.destination); o.start(t); o.stop(t + dur + .02);
+}
+function thump(v, f0 = 130) {
+  if (SFX.muted || !ac) return; const t = ac.currentTime, o = ac.createOscillator(), gn = ac.createGain();
+  o.type = 'sine'; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(36, t + .5);
+  gn.gain.setValueAtTime(v, t); gn.gain.exponentialRampToValueAtTime(.001, t + .55); o.connect(gn).connect(ac.destination); o.start(t); o.stop(t + .6);
+}
+
+// ---- juice ----
+function burst(x, y, n, speed, col, life = .5) {
+  if (!motion) n = Math.min(n, 3);
+  for (let i = 0; i < n; i++) { const a = Math.random() * 6.283, v = speed * (.4 + Math.random() * .6); parts.push({x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 20, life, max: life, col, r: 1.5 + Math.random() * 2}); }
+  if (parts.length > 260) parts.splice(0, parts.length - 260);
+}
+function pop(big, small, col) {
+  const el = $('popt'); el.innerHTML = big + (small ? '<small>' + small + '</small>' : ''); el.style.color = col || ''; el.classList.remove('go'); void el.offsetWidth; el.classList.add('go');
+}
+function flash(a = .35) { if (!motion) return; const f = $('flash'); f.style.transition = 'none'; f.style.opacity = a; requestAnimationFrame(() => { f.style.transition = 'opacity .5s'; f.style.opacity = 0; }); }
+const incomeNow = () => { const now = performance.now(); while (incomeLog.length && now - incomeLog[0][0] > 10000) incomeLog.shift(); const sum = incomeLog.reduce((a, x) => a + x[1], 0); const span = Math.min(10, Math.max(2, (now - (incomeLog[0] ? incomeLog[0][0] : now)) / 1000)); return sum / span; };
+function tierOf(p) { const r = p / Math.max(1, incomeNow()); return r < .05 ? 0 : r < .2 ? 1 : r < .6 ? 2 : r < 2 ? 3 : 4; }
+function onEvents(evs) {
+  for (const e of evs) {
+    if (e.t === 'peg') {
+      if (e.peg !== undefined) lit.set(e.peg, performance.now());
+      if (e.kind === 'hand' || e.kind === 'frenzy') {
+        ballFx.set(e.ball, {mult: e.mult, t: performance.now()});
+        blip(G.pitchFreq(e.step) * (e.gold ? 2 : 1), .1, e.bumper || e.gold ? .16 : .11, e.bumper ? 'square' : 'triangle');
+        burst(e.x, e.y, e.bumper || e.gold || e.hole ? 7 : 2, e.bumper || e.gold ? 130 : 50, e.hole ? '#c9a7ff' : e.bumper || e.gold ? '#ffd166' : '#7ae7c7', .3);
+      } else if (e.gold || e.bumper || e.hole) burst(e.x, e.y, 2, 60, e.hole ? '#c9a7ff' : '#ffd166', .25);
+    } else if (e.t === 'split') {
+      burst(e.x, e.y, 8, 130, '#e8f9ff', .35); blip(660 + 220 * e.into, .08, .09, 'sine');
+    } else if (e.t === 'spawn') {
+      burst(e.x, e.y, 6, 100, '#ffd166', .3);
+    } else if (e.t === 'portal') {
+      burst(e.x, e.y, 8, 110, '#c9a7ff', .3); burst(e.tx, e.ty, 8, 110, '#c9a7ff', .3);
+    } else if (e.t === 'frenzyBall') {
+      floats.push({x: W / 2, y: 80, txt: 'Frenzy ball!', size: 22, life: 1.5, max: 1.5, col: '#ffd166'}); SFX.play('up');
+    } else if (e.t === 'frenzy') {
+      pop('FRENZY', 'all income x' + e.mult + ' for ' + e.time + 's', '#ffd166'); flash(.3); thump(.55, 160); SFX.play('win'); if (motion) trauma = Math.min(1, trauma + .6);
+    } else if (e.t === 'frenzyEnd') {
+      floats.push({x: W / 2, y: 80, txt: 'Frenzy over', size: 16, life: 1.2, max: 1.2, col: '#8d93ab'});
+    } else if (e.t === 'auto') {
+      if (e.milestone) milestone(e);
+    } else if (e.t === 'bank') {
+      incomeLog.push([performance.now(), e.payout]);
+      bank[e.slot] = performance.now(); ballFx.delete(e.ball);
+      const T = tierOf(e.payout), x = Math.max(36, Math.min(W - 36, e.x)), y = e.y, mine = e.kind === 'hand' || e.kind === 'frenzy';
+      if (mine || T >= 2) floats.push({x, y: y - 14, txt: '+' + fmt(e.payout), size: (mine ? 12 : 10) + T * 4, life: .5 + T * .2, max: .5 + T * .2, col: T >= 3 ? '#ffd166' : mine ? '#e8eaf3' : '#8d93ab'});
+      if (mine) SFX.play(['coin', 'coin', 'capture', 'up', 'win'][T]);
+      if (T >= 2) burst(x, y, 6 + T * 7, 90 + T * 50, T >= 3 ? '#ffd166' : '#7ae7c7', .5 + T * .1);
+      if (T >= 1 && mine) bloom.push({x, y, r0: 10, r1: 40 + T * 40, life: .35 + T * .1, max: .35 + T * .1, col: T >= 3 ? '255,209,102' : '122,231,199', a: .2 + T * .1});
+      if (motion && mine) { trauma = Math.min(1, trauma + [0, 0, .18, .38, .7][T]); hitstop = Math.max(hitstop, [0, 0, 0, .03, .08][T]); }
+      if (T >= 3 && mine) thump(T === 4 ? .45 : .28);
+    }
+  }
+}
+function milestone(r) { pop(G.UP[r.id].name + ' x2', 'level ' + r.level + ' milestone', '#7ae7c7'); thump(.4, 150); flash(.2); SFX.play('win'); }
+function checkMagnitude() {
+  const m = Math.floor(Math.log10(Math.max(1, g.peak)) / 3);
+  if (m > mag) { mag = m; K.set('pegworks-mag', mag); if (m >= 1) { pop(NAMES[Math.min(m, NAMES.length - 1)].toUpperCase(), 'coins reached 1' + '0'.repeat(3 * m).replace(/(\d)(?=(\d{3})+$)/g, '$1,').slice(0, 24) + (m > 7 ? '...' : ''), '#ffd166'); flash(.45); thump(.6, 110); SFX.play('win'); if (motion) trauma = Math.min(1, trauma + .7); } }
+}
+
+// ---- shop ----
+const AMTS = [[1, 'x1'], [10, 'x10'], [0, 'Max']];
+function paintAmt() { $('amt').innerHTML = AMTS.map(([v, t]) => '<button type="button" data-v="' + v + '" aria-pressed="' + (amt === v) + '">' + t + '</button>').join(''); for (const b of $('amt').children) b.onclick = () => { amt = +b.dataset.v; K.set('pegworks-amt', amt); paintAmt(); paintShop(true); }; }
+let shopKey = '';
+function want(id) { if (G.maxed(g, id)) return 0; if (amt === 0) return Math.max(1, G.maxAfford(g, id)); return Math.min(amt, (G.UP[id].max ?? 1e9) - G.lv(g, id)); }
+function paintShop(force) {
+  const vis = G.UP_IDS.filter(id => G.visible(g, id));
+  const key = vis.join() + '|' + vis.map(id => G.lv(g, id)).join() + '|' + amt;
+  const el = $('ups');
+  if (force || key !== shopKey) {
+    shopKey = key; el.innerHTML = '';
+    for (const id of vis) {
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'up'; b.dataset.id = id;
+      b.onclick = () => buy(id); el.append(b);
+    }
+    const next = G.UP_IDS.find(id => !vis.includes(id) && G.unlockedUp(g, id) && (!G.UP[id].need || G.lv(g, G.UP[id].need)));
+    if (next) { const tz = document.createElement('div'); tz.className = 'tease'; tz.textContent = 'Something new appears at ' + fmt(G.cost(g, next) / 3) + ' coins.'; el.append(tz); }
+  }
+  for (const b of el.querySelectorAll('.up')) {
+    const id = b.dataset.id, u = G.UP[id], l = G.lv(g, id), n = want(id), c = G.cost(g, id, n), mx = G.maxed(g, id);
+    const nextMs = u.ms && (Math.floor((l + n) / 25) > Math.floor(l / 25));
+    const html = '<span class="fill" style="width:' + (mx ? 0 : Math.min(100, g.coins / c * 100)) + '%"></span><b>' + u.name + '<i>' + (mx ? 'max' : 'lv ' + l) + '</i></b><small>' + G.upText(g, id, l) + (mx ? '' : ' &rarr; <em>' + G.upText(g, id, l + n) + '</em>' + (nextMs ? ' <em>x2!</em>' : '')) + '</small><span class="c">' + (mx ? 'Max' : (n > 1 ? n + 'x · ' : '') + fmt(c)) + '</span>';
+    if (b.dataset.h !== html) { b.dataset.h = html; b.innerHTML = html; b.title = u.desc; }
+    b.disabled = mx || c > g.coins; b.classList.toggle('ms', !!nextMs && !b.disabled);
+  }
+}
+function buy(id) {
+  const r = G.buy(g, id, want(id)); if (!r) return;
+  SFX.play('buy'); if (r.milestone) milestone(r); else if (['rows', 'gold', 'bump', 'hole', 'split', 'magnet', 'encore', 'portal'].includes(id)) { flash(.12); thump(.25, 180); }
+  paintShop(true); paintRebuild(); persist();
+}
+let rbKey = '', confirmRb = false;
+function paintRebuild() {
+  const got = G.starsFor(g.run), cur = G.globalMult(g), after = 1 + 0.1 * (g.starsEver + got);
+  const key = got + '|' + g.stars + '|' + g.starsEver + '|' + confirmRb + '|' + JSON.stringify(g.sk) + '|' + (got ? '' : Math.floor(g.run / G.REBUILD_AT * 100));
+  if (key === rbKey) return; rbKey = key;
+  const el = $('rb');
+  let h = '<div class="ph"><h2>Rebuild</h2><span style="color:var(--star);font-weight:600">&#9733; ' + g.stars + '</span></div>';
+  if (got) h += '<p><span class="big">+' + got + ' &#9733;</span> · all income x' + cur.toFixed(1) + ' &rarr; x' + after.toFixed(1) + '. Coins and upgrades reset; stars and the star shop stay.</p><button class="btn star" id="rbgo" type="button">' + (confirmRb ? 'Tap again to rebuild' : 'Rebuild for ' + got + ' &#9733;') + '</button>';
+  else h += '<p>Earn ' + fmt(G.REBUILD_AT) + ' in one run to rebuild the board for stars. Each star ever earned adds +10% to all income, forever.</p><div class="bar"><i style="width:' + Math.min(100, g.run / G.REBUILD_AT * 100) + '%"></i></div>';
+  if (g.starsEver) h += '<p style="margin-top:.6rem">Stars earned: ' + g.starsEver + ' (income x' + cur.toFixed(1) + ')</p>';
+  h += '<div class="shop" id="sshop"></div>';
+  el.innerHTML = h;
+  if ($('rbgo')) $('rbgo').onclick = () => { if (!confirmRb) { confirmRb = true; rbKey = ''; paintRebuild(); setTimeout(() => { confirmRb = false; rbKey = ''; paintRebuild(); }, 3000); return; } doRebuild(); };
+  if (g.starsEver || g.stars) for (const k of G.STAR_IDS) {
+    const m = G.STAR[k], lv = G.starLv(g, k), max = m.costs.length, c = G.starCost(g, k), row = document.createElement('div'); row.className = 'item';
+    row.innerHTML = '<b>' + m.name + (max > 1 ? ' <span class="pips">' + '&#9679;'.repeat(lv) + '&#9675;'.repeat(max - lv) + '</span>' : '') + '</b><small>' + m.desc + '</small><button type="button"' + (c === undefined || g.stars < c ? ' disabled' : '') + '>' + (c === undefined ? (max > 1 ? 'Max' : 'Owned') : c + ' &#9733;') + '</button>';
+    row.querySelector('button').onclick = () => { if (G.buyStar(g, k)) { SFX.play('buy'); rbKey = ''; paintRebuild(); paintShop(true); persist(); } };
+    $('sshop').append(row);
+  }
+}
+function doRebuild() {
+  const got = G.rebuildGame(g); confirmRb = false; if (!got) return;
+  parts = []; floats = []; bloom = []; ballFx.clear(); lit.clear(); incomeLog = []; shownCoins = 0;
+  pop('+' + got + ' &#9733;', 'all income x' + G.globalMult(g).toFixed(1), '#c9a7ff'); flash(.5); thump(.6, 100); SFX.play('win');
+  rbKey = ''; paintRebuild(); paintShop(true); persist();
+}
+function welcome(secs) {
+  const a = G.away(g, secs); if (a.coins <= 0) return;
+  $('awayt').textContent = 'You were away for ' + fmtT(secs) + '. Your droppers kept going.';
+  $('awayv').textContent = '+' + fmt(a.coins);
+  $('awayn').textContent = (secs > a.secs ? 'Counted the first ' + fmtT(a.secs) + '. ' : '') + 'Away pay is ' + Math.round(G.napRate(g) * 100) + '% of your dropper rate.';
+  $('away').classList.add('show'); setTimeout(() => $('awayok').focus(), 0); persist();
+}
+$('awayok').onclick = () => { $('away').classList.remove('show'); SFX.play('coin'); cv.focus({preventScroll: true}); };
+if (saved && saved.at) { const gap = (Date.now() - saved.at) / 1000; if (gap > 10) welcome(gap); }
+
+// ---- input ----
+function tryDrop() { const b = G.drop(g, aim); if (b) SFX.play('click'); return b; }
+function aimFrom(ev) { const r = cv.getBoundingClientRect(); aim = Math.max(10, Math.min(W - 10, (ev.clientX - r.left) / r.width * W)); }
+cv.addEventListener('pointerdown', ev => { if (ev.button > 0) return; aimFrom(ev); ptrId = ev.pointerId; cv.setPointerCapture?.(ev.pointerId); touchAim = ev.pointerType !== 'mouse'; holdDrop = true; tryDrop(); });
+cv.addEventListener('pointermove', ev => { if (ev.pointerType === 'mouse' || ev.pointerId === ptrId) aimFrom(ev); });
+const release = ev => { if (ev.pointerId !== ptrId) return; ptrId = null; holdDrop = false; touchAim = false; };
+cv.addEventListener('pointerup', release); cv.addEventListener('pointercancel', release);
+addEventListener('keydown', ev => {
+  if ($('away').classList.contains('show')) return;
+  if (ev.target.closest && ev.target.closest('button') && (ev.key === ' ' || ev.key === 'Enter')) return;
+  if (ev.key === 'ArrowLeft' || ev.key === 'ArrowRight' || ev.key === 'a' || ev.key === 'd') { keys[ev.key] = true; ev.preventDefault(); }
+  else if (ev.key === ' ') { ev.preventDefault(); if (!ev.repeat) tryDrop(); holdDrop = true; }
+});
+addEventListener('keyup', ev => { delete keys[ev.key]; if (ev.key === ' ') holdDrop = ptrId !== null; });
+addEventListener('blur', () => { for (const k in keys) delete keys[k]; holdDrop = false; });
+
+// ---- render ----
+const BALL_COL = {hand: '#e8f9ff', auto: '#6f7ba3', free: '#a6b3d9', frenzy: '#ffd166'};
+function draw(now) {
+  const c = ctx; c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, cv.width, cv.height); c.setTransform(scale, 0, 0, scale, 0, 0);
+  if (g.frenzy > 0) { c.fillStyle = 'rgba(255,209,102,' + (.04 + .03 * Math.sin(now / 120)) + ')'; c.fillRect(0, 0, W, H); }
+  const e = g.edges;
+  for (let i = 0; i < 7; i++) {
+    const v = G.slotValue(g, i), mid = i === 3, x0 = e[i], x1 = e[i + 1], age = (now - bank[i]) / 400, f = age < 1 ? 1 - age : 0;
+    c.fillStyle = f > 0 ? 'rgba(122,231,199,' + (.1 + .35 * f) + ')' : (mid ? 'rgba(255,209,102,.1)' : 'rgba(255,255,255,.04)');
+    c.fillRect(x0 + 1, G.SLOT_TOP, x1 - x0 - 2, H - G.SLOT_TOP);
+    const t = 'x' + fmt(v); c.fillStyle = mid ? '#ffd166' : '#8d93ab'; c.font = '700 ' + Math.min(mid ? 22 : 18, 150 / t.length) + 'px Rubik,sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.fillText(t, (x0 + x1) / 2, G.SLOT_TOP + 46);
+  }
+  c.strokeStyle = '#283044'; c.lineWidth = 2; c.beginPath(); for (let i = 1; i < 7; i++) { c.moveTo(e[i], G.SLOT_TOP); c.lineTo(e[i], H); } c.stroke();
+  if (G.lv(g, 'portal')) for (const q of G.PORTALS) { const sp = now / 300; c.lineWidth = 3; c.strokeStyle = '#c9a7ff'; c.beginPath(); c.arc(q.x, q.y, q.r, sp, sp + 4.7); c.stroke(); c.lineWidth = 1.5; c.strokeStyle = 'rgba(201,167,255,.35)'; c.beginPath(); c.arc(q.tx, q.ty, 8, 0, 6.283); c.stroke(); }
+  for (let i = 0; i < g.pegs.length; i++) {
+    const p = g.pegs[i]; if (p.div) { c.fillStyle = '#5b6586'; c.beginPath(); c.arc(p.x, p.y, 3, 0, 6.283); c.fill(); continue; }
+    const t = lit.get(i), k = t ? Math.max(0, 1 - (now - t) / 350) : 0;
+    if (p.h) { for (let j = 0; j < 3; j++) { c.beginPath(); c.arc(p.x, p.y, p.r + 3 + j * 5 + (now / 90 % 5), 0, 6.283); c.strokeStyle = 'rgba(201,167,255,' + (.45 - j * .13) + ')'; c.lineWidth = 1.5; c.stroke(); } }
+    c.beginPath(); c.arc(p.x, p.y, p.r + k * 2.5, 0, 6.283);
+    c.fillStyle = p.h ? '#05060a' : p.b ? (k ? '#ffe9a8' : '#c9962e') : p.g ? (k ? '#fff3c4' : '#ffd166') : (k ? '#ffffff' : '#56607f'); c.fill();
+    if (p.g) { c.beginPath(); c.arc(p.x, p.y, p.r + 3, 0, 6.283); c.strokeStyle = 'rgba(255,209,102,.35)'; c.lineWidth = 1.5; c.stroke(); }
+    if (k > 0) { c.beginPath(); c.arc(p.x, p.y, p.r + 4 + (1 - k) * 8, 0, 6.283); c.strokeStyle = 'rgba(122,231,199,' + k * .5 + ')'; c.lineWidth = 1.5; c.stroke(); }
+  }
+  // droppers
+  const iv = G.dropInterval(g);
+  for (const d of g.droppers) { const k = 1 - Math.max(0, d.t) / iv; c.fillStyle = '#3a4460'; c.beginPath(); c.moveTo(d.x - 6, 10); c.lineTo(d.x + 6, 10); c.lineTo(d.x, 20); c.fill(); c.fillStyle = '#6f7ba3'; c.fillRect(d.x - 6, 6, 12 * k, 2); }
+  // aim
+  const ready = g.cool <= 0;
+  c.strokeStyle = 'rgba(122,231,199,' + (ready ? .35 : .15) + ')'; c.setLineDash([3, 7]); c.lineWidth = 1.5; c.beginPath(); c.moveTo(aim, 46); c.lineTo(aim, 100); c.stroke(); c.setLineDash([]);
+  c.beginPath(); c.arc(aim, G.DROP_Y, G.BALL_R, 0, 6.283); c.fillStyle = ready ? '#7ae7c7' : 'rgba(122,231,199,.3)'; c.fill();
+  for (const b of bloom) { const k = 1 - b.life / b.max, r = b.r0 + (b.r1 - b.r0) * (1 - (1 - k) * (1 - k)); c.beginPath(); c.arc(b.x, b.y, r, 0, 6.283); c.fillStyle = 'rgba(' + b.col + ',' + b.a * (1 - k) + ')'; c.fill(); }
+  for (const b of g.balls) {
+    c.beginPath(); c.arc(b.x, b.y, G.BALL_R * (b.kind === 'frenzy' ? 1.4 : 1), 0, 6.283); c.fillStyle = BALL_COL[b.kind]; c.fill();
+    if (b.kind === 'frenzy') { c.beginPath(); c.arc(b.x, b.y, 14 + 3 * Math.sin(now / 90), 0, 6.283); c.strokeStyle = 'rgba(255,209,102,.5)'; c.lineWidth = 2; c.stroke(); }
+    const fx = ballFx.get(b.id);
+    if (fx) { const pp = Math.max(0, 1 - (now - fx.t) / 160); c.font = '700 ' + (11 + pp * 4) + 'px Rubik,sans-serif'; c.textAlign = 'center'; c.textBaseline = 'alphabetic'; c.fillStyle = b.kind === 'frenzy' ? '#ffd166' : '#7ae7c7'; c.fillText('x' + fmt(fx.mult), Math.max(18, Math.min(W - 18, b.x)), b.y - 11); }
+  }
+  for (const p of parts) { c.globalAlpha = Math.max(0, p.life / p.max); c.fillStyle = p.col; c.beginPath(); c.arc(p.x, p.y, p.r, 0, 6.283); c.fill(); }
+  c.globalAlpha = 1;
+  for (const f of floats) { const k = 1 - f.life / f.max; c.globalAlpha = Math.min(1, f.life / f.max * 2); c.font = '700 ' + f.size * (k < .12 ? .8 + k * 1.6 : 1) + 'px Rubik,sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = f.col; c.fillText(f.txt, f.x, f.y - k * 36); }
+  c.globalAlpha = 1;
+}
+
+let uiT = 0;
+function frame(ts) {
+  let dt = (ts - (last || ts)) / 1000; last = ts;
+  if (dt > 2) { welcome(dt); dt = 0; } // tab was asleep without a visibility event
+  dt = Math.min(.05, dt); voices = 0;
+  const dir = (keys.ArrowRight || keys.d ? 1 : 0) - (keys.ArrowLeft || keys.a ? 1 : 0);
+  if (dir) aim = Math.max(10, Math.min(W - 10, aim + dir * 240 * dt));
+  if (holdDrop) tryDrop();
+  if (hitstop > 0) hitstop -= dt;
+  else { acc += dt; while (acc >= G.DT) { acc -= G.DT; const ev = G.step(g); if (ev.length) onEvents(ev); } }
+  for (const p of parts) { p.life -= dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 300 * dt; }
+  parts = parts.filter(p => p.life > 0);
+  for (const f of floats) f.life -= dt; floats = floats.filter(f => f.life > 0);
+  for (const b of bloom) b.life -= dt; bloom = bloom.filter(b => b.life > 0);
+  trauma = Math.max(0, trauma - 1.4 * dt);
+  const st = $('stage');
+  if (motion && trauma > 0) { const m = trauma * trauma, tt = ts / 1000; st.style.transform = 'translate(' + (8 * m * Math.sin(tt * 61)) + 'px,' + (8 * m * Math.sin(tt * 47 + 1.3)) + 'px) rotate(' + (1.2 * m * Math.sin(tt * 37)) + 'deg)'; } else st.style.transform = '';
+  if (shownCoins !== g.coins) { shownCoins += (g.coins - shownCoins) * Math.min(1, dt * 14); if (Math.abs(g.coins - shownCoins) < Math.max(1, g.coins * 1e-4)) shownCoins = g.coins; }
+  $('coins').innerHTML = fmt(shownCoins) + '<small>coins</small>';
+  checkMagnitude();
+  if ((uiT -= dt) <= 0) {
+    uiT = .15;
+    $('rate').innerHTML = fmt(incomeNow()) + ' /s<small>income' + (g.rate ? ' · droppers ' + fmt(g.rate) + ' /s' : '') + '</small>';
+    $('frz').classList.toggle('on', g.frenzy > 0); $('frz').textContent = 'FRENZY x' + G.FRENZY_MULT + ' · ' + Math.ceil(g.frenzy) + 's';
+    cv.classList.toggle('frenzy', g.frenzy > 0);
+    $('hm').textContent = 'x' + G.handMult(g);
+    paintShop(); paintRebuild();
+  }
+  draw(performance.now());
+  requestAnimationFrame(frame);
+}
+paintAmt(); paintShop(true); paintRebuild(); cv.focus({preventScroll: true});
+requestAnimationFrame(frame);
+window.__pw = {get g() { return g; }, set aim(x) { aim = x; }, tryDrop, buy, doRebuild, welcome};
+})();
+</script>
+</body>
+</html>

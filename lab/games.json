@@ -142,5 +142,18 @@
   "added": "2026-12-16",
   "by": "owner session",
   "accent": "#69db7c"
+ },
+ {
+  "slug": "pegworks",
+  "title": "Pegworks",
+  "pitch": "An idle incremental on a peg board. Drop balls by hand for x3 pay, buy droppers that play while you're away, grow the board row by row, catch frenzy balls, then rebuild for stars that raise income forever.",
+  "tags": [
+   "incremental",
+   "idle",
+   "physics"
+  ],
+  "added": "2026-12-16",
+  "by": "owner session",
+  "accent": "#7ae7c7"
  }
 ]
