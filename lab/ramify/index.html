@@ -34,6 +34,8 @@ button{font:inherit;color:inherit;cursor:pointer}
 #stats{left:12px;bottom:12px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:.5rem;min-width:12.5rem}
 #stats .head{display:flex;justify-content:space-between;color:var(--dim);padding:0 .25rem .35rem}
 #stats .head b{color:var(--a);font-weight:400}
+#buy{border:1px solid var(--a);color:var(--a);background:#1b1e27;border-radius:99px;padding:.05rem .5rem;margin-left:.4rem}
+#stats:not(.has) #buy{display:none}
 #stats:not(.has) .st{display:none}#stats:not(.has) .head{padding:0 .25rem}
 #stats.has{border-color:var(--a);box-shadow:0 0 0 1px var(--a),0 10px 40px -16px var(--a)}
 .st{display:grid;grid-template-columns:1.1rem 1fr auto 1.9rem;gap:.4rem;align-items:center;padding:.12rem .25rem;font-size:.9rem}
@@ -124,7 +126,7 @@ button{font:inherit;color:inherit;cursor:pointer}
   <div class="mono" id="best" style="color:var(--a);white-space:pre-line"></div>
   <button class="big" id="play">Play</button><br>
   <button class="mono link" id="fresh1" hidden>Start a new tree</button>
-  <div class="ctl mono">WASD move · mouse aim · hold click to fire · F auto-fire · Shift dash<br>1–8 spend points · E evolve · T tree · M sound · K shake<br>Phone: left thumb moves, right thumb aims and fires</div>
+  <div class="ctl mono">WASD move · mouse aim · hold click to fire · F auto-fire · Shift dash<br>1–8 spend points · E evolve · T tree · M sound · K shake · X points per click<br>Phone: left thumb moves, right thumb aims and fires</div>
 </div></div>
 
 <div class="modal" id="mDead"><div class="panel">
@@ -821,9 +823,10 @@ const ui = {
   stats() {
     const p = G.p; this._pts = p.pts;
     const el = $("stats"); el.classList.toggle("has", p.pts > 0);
-    el.innerHTML = `<div class="head mono"><span>Stats · no cap</span><b>${p.pts ? p.pts + " pts" : ""}</b></div>` +
+    el.innerHTML = `<div class="head mono"><span>Stats · no cap</span><span><b>${p.pts ? p.pts + " pts" : ""}</b><button class="mono" id="buy" title="Points per click (X)">${BUY[buyI] === Infinity ? "×max" : "×" + BUY[buyI]}</button></span></div>` +
       L.STATS.map(([k, label], i) => `<div class="st" data-k="${k}"><span class="k mono">${i + 1}</span><span>${label}</span><span class="v">${p.stats[k]}</span><button aria-label="Add point to ${label}">+</button></div>`).join("");
     el.querySelectorAll(".st button").forEach((b, i) => b.onclick = () => spend(i));
+    $("buy").onclick = cycleBuy;
   },
   lineage() {
     const lin = L.lineage(G.p.path);
@@ -850,9 +853,11 @@ const ui = {
     $("tree").innerHTML = h;
   },
 };
+const BUY = [1, 5, 10, 100, Infinity]; let buyI = 0;
+function cycleBuy() { buyI = (buyI + 1) % BUY.length; SFX.play("point"); ui.stats(); }
 function spend(i) {
   const p = G.p; if (!p.pts || !p.alive) return;
-  const k = L.STATS[i][0]; p.stats[k]++; p.pts--; derive(p); SFX.play("point"); save();
+  const k = L.STATS[i][0], n = Math.min(p.pts, BUY[buyI]); p.stats[k] += n; p.pts -= n; derive(p); SFX.play("point"); save();
   ui.stats(); const row = $("stats").querySelector(`[data-k="${k}"]`); if (row) { row.classList.remove("bump"); void row.offsetWidth; row.classList.add("bump"); }
 }
 function openEvo() {
@@ -929,6 +934,7 @@ addEventListener("keydown", e => {
   if (k === "t") { toggleTree(); return; }
   if (k === "m") { toggleMute(); return; }
   if (k === "k") { toggleShake(); return; }
+  if (k === "x") { cycleBuy(); return; }
   if (k === " ") e.preventDefault();
   input.keys.add(k);
 });
