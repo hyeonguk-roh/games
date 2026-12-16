@@ -105,19 +105,19 @@ t('perk: gold pegs multiply, slots pay more, finale triples the last ball', () =
   eq(P.multOf(s, 4, 2), 5 * 2.25); s.perks.slots = 1; eq(P.slotValue(s, 3), 14);
   s.perks.finale = 1; s.ballsLeft = 1; s.cool = 0; const b = P.drop(s, 200); ok(b.finale, 'last ball is the finale');
 });
-t('perk: splitter splits every ball on every 3rd peg, new balls too, and stacks add balls', () => {
+t('perk: splitter splits only the dropped ball, on every 3rd peg; stacks add balls', () => {
   for (const n of [1, 2, 3]) {
     const s = P.newGame(4); s.perks.split = n; const b = P.drop(s, 200); let k = 0, first = null, hitsAt = null, gen2 = false; const ids = new Set([b.id]);
     while ((s.balls.length || s.ballsLeft) && k++ < 120 * 60) {
       for (const e of P.step(s)) {
         if (e.t === 'peg' && e.ball === b.id && !first) hitsAt = e.hits;
-        if (e.t === 'split') { if (!first) { first = e; eq(hitsAt, 3, 'first split on the 3rd peg'); } else if (!ids.has(e.ball)) gen2 = true; }
+        if (e.t === 'split') { if (!first) { first = e; eq(hitsAt, 3, 'first split on the 3rd peg'); } if (e.ball !== b.id) gen2 = true; }
       }
       s.balls.forEach(x => { if (!first) ids.add(x.id); });
       if (s.ballsLeft) s.ballsLeft = 0;
     }
     ok(first, 'split happened'); eq(first.into, n + 1, n + ' stacks split into ' + (n + 1));
-    ok(gen2, 'a ball made by a split splits again');
+    ok(!gen2, 'balls made by a split never split');
   }
 });
 t('perk: overflow carries surplus into the next round', () => {
@@ -189,7 +189,7 @@ t('meta: stars reward deeper runs, total shop takes many runs', () => {
 });
 t('perk values are exact and every stack shows a change', () => {
   const s = P.newGame(1); s.perks.finale = 2; eq(P.perkNowNext(s, 'finale'), ['last ball x9', 'last ball x27']);
-  s.perks.split = 1; eq(P.perkNowNext(s, 'split'), ['every 3rd peg: 1 ball → 2', 'every 3rd peg: 1 ball → 3']);
+  s.perks.split = 1; eq(P.perkNowNext(s, 'split'), ['dropped ball, every 3rd peg: +1 ball', 'dropped ball, every 3rd peg: +2 balls']);
   for (const id of Object.keys(P.PERKS)) if (P.PERKS[id].stack) { const [a, b] = P.perkNowNext(s, id); ok(a !== b, id + ' shows its next stack'); }
 });
 t('the finale ball shows its real multiplier while falling', () => {
