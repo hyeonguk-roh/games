@@ -98,6 +98,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 <div class="ui" id="top">
   <button class="mono" id="bTree" aria-pressed="false" title="Tree (T)">Tree</button>
   <button class="mono" id="bAuto" aria-pressed="false" title="Auto-fire (F)">Auto</button>
+  <button class="mono" id="bShake" aria-pressed="false" title="Screen shake (K)">Shake</button>
   <button class="mono" id="bMute" aria-pressed="true" title="Sound (M)">Sound</button>
 </div>
 <div class="ui mono" id="board"></div>
@@ -123,7 +124,7 @@ button{font:inherit;color:inherit;cursor:pointer}
   <div class="mono" id="best" style="color:var(--a);white-space:pre-line"></div>
   <button class="big" id="play">Play</button><br>
   <button class="mono link" id="fresh1" hidden>Start a new tree</button>
-  <div class="ctl mono">WASD move · mouse aim · hold click to fire · F auto-fire · Shift dash<br>1–8 spend points · E evolve · T tree · M sound<br>Phone: left thumb moves, right thumb aims and fires</div>
+  <div class="ctl mono">WASD move · mouse aim · hold click to fire · F auto-fire · Shift dash<br>1–8 spend points · E evolve · T tree · M sound · K shake<br>Phone: left thumb moves, right thumb aims and fires</div>
 </div></div>
 
 <div class="modal" id="mDead"><div class="panel">
@@ -257,7 +258,8 @@ function spawnBot() {
 }
 
 // ---------- feel ----------
-function shake(v) { if (!RM) G.trauma = Math.min(.6, G.trauma + v * .4); } // gentle: max ~4px
+let shakeOn = localStorage.getItem("ramify-shake") === "1"; // off unless the player turns it on
+function shake(v) { if (!RM && shakeOn) G.trauma = Math.min(.6, G.trauma + v * .4); } // gentle: max ~4px
 function hitstop(ms) { if (!RM) G.stop = Math.max(G.stop, ms / 1000); }
 function burst(x, y, c, n, sp, life = .6, size = 3) {
   n = RM ? Math.ceil(n / 3) : n;
@@ -924,6 +926,7 @@ addEventListener("keydown", e => {
   if (k === "f") { toggleAuto(); return; }
   if (k === "t") { toggleTree(); return; }
   if (k === "m") { toggleMute(); return; }
+  if (k === "k") { toggleShake(); return; }
   if (k === " ") e.preventDefault();
   input.keys.add(k);
 });
@@ -951,8 +954,9 @@ cv.addEventListener("pointerup", endPointer); cv.addEventListener("pointercancel
 cv.addEventListener("contextmenu", e => e.preventDefault());
 function toggleAuto() { input.auto = !input.auto; $("bAuto").setAttribute("aria-pressed", input.auto); }
 function toggleTree() { const t = $("tree"); t.classList.toggle("on"); $("bTree").setAttribute("aria-pressed", t.classList.contains("on")); if (t.classList.contains("on")) ui.tree(); }
+function toggleShake() { shakeOn = !shakeOn; localStorage.setItem("ramify-shake", shakeOn ? "1" : "0"); $("bShake").setAttribute("aria-pressed", shakeOn); if (!shakeOn && G) G.trauma = 0; }
 function toggleMute() { const m = SFX.toggle(); $("bMute").setAttribute("aria-pressed", !m); }
-$("bAuto").onclick = toggleAuto; $("bTree").onclick = toggleTree; $("bMute").onclick = toggleMute; $("bMute").setAttribute("aria-pressed", !SFX.muted);
+$("bAuto").onclick = toggleAuto; $("bTree").onclick = toggleTree; $("bMute").onclick = toggleMute; $("bShake").onclick = toggleShake; $("bShake").setAttribute("aria-pressed", shakeOn); $("bMute").setAttribute("aria-pressed", !SFX.muted);
 $("evo").onclick = openEvo; $("play").onclick = () => start(); $("again").onclick = () => start();
 $("fresh1").onclick = $("fresh2").onclick = () => start(true);
 $("dash").onclick = () => { const p = G.p; if (p.M.dash && p.dashCd <= 0) dash(p, 2.6 / (1 + .35 * p.M.dash)); };
