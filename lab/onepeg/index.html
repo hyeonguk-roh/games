@@ -15,7 +15,7 @@ body{overscroll-behavior:none;-webkit-user-select:none;user-select:none}
 .n{font:700 clamp(2.4rem,9vw,3.6rem)/1 Rubik,sans-serif;font-variant-numeric:tabular-nums;margin:.3rem 0 .5rem;display:inline-block}
 .n small{font-size:.4em;color:var(--dim);font-weight:500;margin-left:.3rem}
 #board{display:block;margin:0 auto;width:min(100%,calc((100svh - 13rem) * .625));aspect-ratio:400/640;border-radius:14px;background:#0a0d14;touch-action:none;cursor:crosshair}
-.ups{display:grid;grid-template-columns:1fr 1fr;gap:.5rem;margin:.6rem auto 0;width:min(100%,calc((100svh - 13rem) * .625))}
+.ups{display:grid;grid-template-columns:1fr;gap:.5rem;margin:.6rem auto 0;width:min(100%,calc((100svh - 13rem) * .625))}
 .ups button{font:600 .95rem Rubik,sans-serif;color:#0f1219;background:var(--a);border:0;border-radius:12px;padding:.55rem .4rem;cursor:pointer;touch-action:manipulation}
 .ups button *{pointer-events:none}
 .ups button small{display:block;font-weight:500;font-size:.75rem;opacity:.75}
@@ -28,7 +28,7 @@ body{overscroll-behavior:none;-webkit-user-select:none;user-select:none}
   <div class="top"><a href="../">&larr; Lab</a><span></span></div>
   <div class="n" id="n">0<small>balls</small></div>
   <canvas id="board" width="800" height="1280"></canvas>
-  <div class="ups"><button id="bBall"></button><button id="bPeg"></button></div>
+  <div class="ups"><button id="bPeg"></button></div>
   <p class="help">Aim, then click or tap to drop. Each drop costs 1 ball. Every peg hit adds x1 to the slot, pits included.</p>
 </div>
 <script src="../../kit/sfx.js"></script>
@@ -40,14 +40,14 @@ const SLOTS = [-3, 3, 0, 8, 0, 3, -3], SW = W / SLOTS.length;
 const SPOTS = [];
 for (let r = -3; r <= 3; r++) for (let k = -4; k <= 4; k++) { const x = 200 + 56 * k + (r & 1 ? 28 : 0), y = 300 + 56 * r; if (x >= 30 && x <= 370) SPOTS.push({x, y}); }
 SPOTS.sort((a, b) => Math.hypot(a.x - 200, a.y - 300) - Math.hypot(b.x - 200, b.y - 300) || a.x - b.x || a.y - b.y);
-const MAX_PEGS = SPOTS.length, MAX_BALLS = 20;
-const ballCost = () => Math.round(25 * 2.5 ** (nBalls - 1)), pegCost = () => Math.round(10 * 1.6 ** (pegs.length - 1));
+const MAX_PEGS = SPOTS.length, MAX_FLY = 40, DROP_CD = .15; // ponytail: tap-rate cap so autoclickers can't flood the board
+const pegCost = () => Math.round(10 * 1.6 ** (pegs.length - 1));
 const cv = document.getElementById('board'), c = cv.getContext('2d'), nEl = document.getElementById('n'), $ = id => document.getElementById(id);
 const sv = JSON.parse(localStorage.getItem('onepeg2') || 'null') || {total: +(localStorage.getItem('onepeg') || 0), balls: 1, pegs: 1}; if (!localStorage.getItem('onepeg2') && !sv.total) sv.total = 10;
-let total = sv.total, nBalls = sv.balls, shown = total, aim = W / 2, balls = [];
+let total = sv.total, lastDrop = -1, shown = total, aim = W / 2, balls = [];
 const pegs = SPOTS.slice(0, sv.pegs).map(p => ({...p, glow: 0}));
 let rings = [], floats = [], slotFlash = SLOTS.map(() => 0), shake = 0, bump = 0;
-const save = () => localStorage.setItem('onepeg2', JSON.stringify({total, balls: nBalls, pegs: pegs.length}));
+const save = () => localStorage.setItem('onepeg2', JSON.stringify({total, pegs: pegs.length}));
 let ac; function tone(f, dur, type = 'sine', vol = .2) {
   if (SFX.muted) return; ac ||= new AudioContext(); const t = ac.currentTime, o = ac.createOscillator(), g = ac.createGain();
   o.type = type; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(f * .5, t + dur);
@@ -55,16 +55,13 @@ let ac; function tone(f, dur, type = 'sine', vol = .2) {
 }
 function setAim(e) { const r = cv.getBoundingClientRect(); aim = Math.max(BR + 2, Math.min(W - BR - 2, (e.clientX - r.left) / r.width * W)); }
 cv.addEventListener('pointermove', setAim);
-cv.addEventListener('pointerdown', e => { setAim(e); if (balls.length >= nBalls || total < 1) return; total -= 1; shown = total; save(); balls.push({x: aim, y: DROP_Y, vx: (Math.random() - .5) * 60, vy: 0, hits: 0, last: null, lastT: 0}); SFX.play('click'); });
+cv.addEventListener('pointerdown', e => { setAim(e); if (balls.length >= MAX_FLY || total < 1 || time - lastDrop < DROP_CD) return; lastDrop = time; total -= 1; shown = total; save(); balls.push({x: aim, y: DROP_Y, vx: (Math.random() - .5) * 60, vy: 0, hits: 0, last: null, lastT: 0}); SFX.play('click'); });
 // only touch the DOM on change: replacing the label mid-press swallows the click
 const setHTML = (el, h) => { if (el.dataset.h !== h) { el.dataset.h = h; el.innerHTML = h; } };
 function paintUps() {
-  const bc = ballCost(), pc = pegCost();
-  setHTML($('bBall'), nBalls >= MAX_BALLS ? '+1 ball<small>max</small>' : `+1 ball<small>${bc.toLocaleString()} &middot; have ${nBalls}</small>`);
+  const pc = pegCost();
   setHTML($('bPeg'), pegs.length >= MAX_PEGS ? '+1 peg<small>max</small>' : `+1 peg<small>${pc.toLocaleString()} &middot; have ${pegs.length}</small>`);
-  $('bBall').disabled = nBalls >= MAX_BALLS || total < bc; $('bPeg').disabled = pegs.length >= MAX_PEGS || total < pc;
 }
-$('bBall').onclick = () => { const k = ballCost(); if (nBalls >= MAX_BALLS || total < k) return; total -= k; shown = total; nBalls++; SFX.play('buy'); save(); paintUps(); };
 $('bPeg').onclick = () => { const k = pegCost(); if (pegs.length >= MAX_PEGS || total < k) return; total -= k; shown = total; const p = {...SPOTS[pegs.length], glow: 1}; pegs.push(p); rings.push({x: p.x, y: p.y, r: PR, life: 1}); SFX.play('buy'); save(); paintUps(); };
 
 let time = 0;
@@ -125,12 +122,10 @@ function draw() {
   c.shadowColor = '#7ae7c7';
   for (const p of pegs) { c.shadowBlur = 8 + p.glow * 30; c.fillStyle = p.glow > .2 ? '#fff' : '#7ae7c7'; c.beginPath(); c.arc(p.x, p.y, PR * (1 + p.glow * .3), 0, 7); c.fill(); }
   c.shadowBlur = 0;
-  const ready = balls.length < nBalls && total >= 1;
+  const ready = balls.length < MAX_FLY && total >= 1;
   if (ready) { c.setLineDash([4, 8]); c.strokeStyle = 'rgba(141,147,171,.35)'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(aim, DROP_Y); c.lineTo(aim, SLOT_TOP); c.stroke(); c.setLineDash([]);
     c.globalAlpha = .55; c.fillStyle = '#fff'; c.beginPath(); c.arc(aim, DROP_Y, BR, 0, 7); c.fill(); c.globalAlpha = 1; }
-  // balls in hand
-  c.fillStyle = '#8d93ab'; for (let i = 0; i < nBalls - balls.length; i++) { c.beginPath(); c.arc(14 + i * 12, 14, 4, 0, 7); c.fill(); }
-  for (const b of balls) { c.fillStyle = '#fff'; c.beginPath(); c.arc(b.x, b.y, BR, 0, 7); c.fill(); if (b.hits) { c.strokeStyle = '#ffd166'; c.lineWidth = 2.5; c.beginPath(); c.arc(b.x, b.y, BR + 3, 0, 7); c.stroke(); } }
+    for (const b of balls) { c.fillStyle = '#fff'; c.beginPath(); c.arc(b.x, b.y, BR, 0, 7); c.fill(); if (b.hits) { c.strokeStyle = '#ffd166'; c.lineWidth = 2.5; c.beginPath(); c.arc(b.x, b.y, BR + 3, 0, 7); c.stroke(); } }
   for (const f of floats) { c.globalAlpha = Math.min(1, f.life * 2); c.fillStyle = f.col; c.font = `800 ${f.size}px Rubik,sans-serif`; c.fillText(f.txt, f.x, f.y); } c.globalAlpha = 1;
 }
 paintUps(); requestAnimationFrame(frame);
