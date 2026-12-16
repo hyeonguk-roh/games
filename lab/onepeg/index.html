@@ -7,132 +7,254 @@
 <title>One Peg</title>
 <link rel="stylesheet" href="../../kit/kit.css">
 <style>
-:root{--bg:#0f1219;--ink:#e8eaf3;--dim:#8d93ab;--a:#7ae7c7}
-html,body{background:var(--bg);overflow:hidden}
+:root{--bg:#0f1219;--ink:#e8eaf3;--dim:#8d93ab;--line:#283044;--a:#7ae7c7;--gold:#ffd166}
+html,body{background:var(--bg)}
 body{overscroll-behavior:none;-webkit-user-select:none;user-select:none}
-.wrap{max-width:30rem;padding:.5rem 1rem 1rem;text-align:center}
+.wrap{max-width:56rem;padding:.5rem 1rem 1rem}
 .top{display:flex;justify-content:space-between;align-items:center}.top a{color:var(--dim)}
-.n{font:700 clamp(2.4rem,9vw,3.6rem)/1 Rubik,sans-serif;font-variant-numeric:tabular-nums;margin:.3rem 0 .5rem;display:inline-block}
+.cols{display:grid;gap:1rem;grid-template-columns:minmax(0,1fr)}
+@media (min-width:46rem){.cols{grid-template-columns:minmax(0,24rem) minmax(0,1fr)}}
+.n{font:700 clamp(2.2rem,8vw,3.2rem)/1 Rubik,sans-serif;font-variant-numeric:tabular-nums;margin:.3rem 0 .5rem;display:inline-block;transform-origin:left center}
 .n small{font-size:.4em;color:var(--dim);font-weight:500;margin-left:.3rem}
-#board{display:block;margin:0 auto;width:min(100%,calc((100svh - 13rem) * .625));aspect-ratio:400/640;border-radius:14px;background:#0a0d14;touch-action:none;cursor:crosshair}
-.ups{display:grid;grid-template-columns:1fr;gap:.5rem;margin:.6rem auto 0;width:min(100%,calc((100svh - 13rem) * .625))}
-.ups button{font:600 .95rem Rubik,sans-serif;color:#0f1219;background:var(--a);border:0;border-radius:12px;padding:.55rem .4rem;cursor:pointer;touch-action:manipulation}
-.ups button *{pointer-events:none}
-.ups button small{display:block;font-weight:500;font-size:.75rem;opacity:.75}
-.ups button.no{background:#283044;color:var(--dim)}
-.ups button.shake{animation:no .35s}
-@keyframes no{20%,60%{transform:translateX(-6px)}40%,80%{transform:translateX(6px)}}
-.help{color:var(--dim);font-size:.8rem;margin:.5rem 0 0}
+#board{display:block;margin:0 auto;width:min(100%,calc((100svh - 8rem) * .625));aspect-ratio:400/640;border-radius:14px;background:#0a0d14;touch-action:none;cursor:pointer}
+@media (max-width:45.99rem){#board{width:min(100%,calc((100svh - 22rem) * .625),26rem)}}
+.panel{background:#181d2a;border:1px solid var(--line);border-radius:14px;padding:.7rem}
+.ph{display:flex;justify-content:space-between;align-items:baseline;margin:0 0 .5rem}.ph h2{font-size:1rem;margin:0}.ph span{color:var(--dim);font-size:.8rem}
+.tray{display:grid;grid-template-columns:repeat(auto-fill,minmax(7.2rem,1fr));gap:.4rem}
+.chip{font:inherit;display:flex;align-items:center;gap:.45rem;text-align:left;color:var(--ink);background:#141926;border:1px solid var(--line);border-radius:10px;padding:.4rem .5rem;cursor:pointer;touch-action:manipulation}
+.chip *{pointer-events:none}
+.chip i{flex:none;width:14px;height:14px;border-radius:50%}
+.chip b{font-weight:500;font-size:.82rem;flex:1}.chip em{font-style:normal;color:var(--dim);font-size:.8rem}
+.chip.sel{border-color:var(--a);box-shadow:0 0 0 1px var(--a)}
+.chip.locked{opacity:.35;cursor:default}
+.chip.ball{cursor:default}
+.desc{min-height:2.6em;color:var(--dim);font-size:.82rem;margin:.55rem 0 0}
+.desc b{color:var(--ink)}
+.pack{width:100%;font:600 1rem Rubik,sans-serif;color:#0f1219;background:var(--a);border:0;border-radius:12px;padding:.6rem;cursor:pointer;margin-top:.7rem;touch-action:manipulation}
+.pack *{pointer-events:none}.pack small{display:block;font-weight:500;font-size:.75rem;opacity:.75}
+.pack.no{background:var(--line);color:var(--dim)}
+.pack.shake{animation:no .35s}@keyframes no{20%,60%{transform:translateX(-6px)}40%,80%{transform:translateX(6px)}}
+.sub{font-size:.7rem;color:var(--dim);text-transform:uppercase;letter-spacing:.08em;margin:.7rem 0 .35rem}
+.help{color:var(--dim);font-size:.8rem;margin:.6rem 0 0}
+.reveal{position:fixed;inset:0;display:grid;place-items:center;pointer-events:none;z-index:5}
+.reveal div{background:#181d2a;border:1px solid var(--a);border-radius:16px;padding:1rem 1.6rem;text-align:center;opacity:0;transform:scale(.8);transition:opacity .2s,transform .25s cubic-bezier(.3,1.6,.5,1)}
+.reveal.on div{opacity:1;transform:none}
+.reveal small{display:block;color:var(--dim);font-size:.75rem;text-transform:uppercase;letter-spacing:.1em}
+.reveal b{display:block;font:700 1.6rem Rubik,sans-serif;margin:.2rem 0}
+.reveal span{color:var(--dim);font-size:.85rem}
 </style>
 </head>
 <body>
 <div class="wrap">
   <div class="top"><a href="../">&larr; Lab</a><span></span></div>
-  <div class="n" id="n">0<small>balls</small></div>
-  <canvas id="board" width="800" height="1280"></canvas>
-  <div class="ups"><button id="bPeg"></button></div>
-  <p class="help">Aim inside the drop zone, then click or tap. Drops wobble. Each drop costs 1 ball. Every peg hit adds x1 to the slot, pits included.</p>
+  <div class="cols">
+    <div>
+      <div class="n" id="n">0<small>coins</small></div>
+      <canvas id="board" width="800" height="1280"></canvas>
+    </div>
+    <div>
+      <div class="panel">
+        <div class="ph"><h2>Collection</h2><span id="found"></span></div>
+        <div class="sub">Pegs &middot; pick one, then tap the board to place it</div>
+        <div class="tray" id="pegs"></div>
+        <div class="sub">Balls &middot; your hand</div>
+        <div class="tray" id="balls"></div>
+        <p class="desc" id="desc">Tap the strip at the top of the board to drop a ball. Tap a placed peg to pick it up and move it.</p>
+        <button class="pack" id="pack"></button>
+      </div>
+      <p class="help">Payout = slot &times; (1 + peg hits) &times; bonuses. Landings sometimes drop a free piece.</p>
+    </div>
+  </div>
 </div>
+<div class="reveal" id="reveal"><div><small>New piece</small><b id="rvName"></b><span id="rvDesc"></span></div></div>
 <script src="../../kit/sfx.js"></script>
 <script>
 SFX.mount();
-const W = 400, H = 640, BR = 9, PR = 11, G = 900, SLOT_TOP = 560, DROP_Y = 40;
-const SLOTS = [5, -2, 0, 2, 0, -2, 5], ZONE = [140, 260], JIT = 120, SW = W / SLOTS.length;
-// peg spots: staggered grid, filled nearest-to-centre first
+const W = 400, H = 640, BR = 9, PR = 11, G = 900, SLOT_TOP = 560, STRIP = 70, DROP_CD = .15;
+const SLOTS = [5, 2, 1, 1, 1, 2, 5], SW = W / SLOTS.length;
+const PEGS = {
+  plain:  {name: 'Peg',      col: '#7ae7c7', desc: '+1 hit.'},
+  bumper: {name: 'Bumper',   col: '#ff8fab', desc: '+1 hit and launches the ball hard. Heavy balls shrug it off.'},
+  gold:   {name: 'Gold peg', col: '#ffd166', desc: 'Doubles that ball\'s payout (once per gold peg).'},
+  split:  {name: 'Splitter', col: '#c9a7ff', desc: '+1 hit and splits the ball in two. The copy keeps the hits so far.'},
+  sticky: {name: 'Sticky',   col: '#74c0fc', desc: 'Holds the ball for a moment, then lets go. +3 hits.'},
+};
+const BALLS = {
+  plain:  {name: 'Ball',        col: '#ffffff', desc: 'An ordinary ball.', rest: 1.6, r: BR},
+  bouncy: {name: 'Bouncy ball', col: '#ffb3c7', desc: 'Very springy, so it hits more pegs.', rest: 1.9, r: BR},
+  heavy:  {name: 'Heavy ball',  col: '#9aa3bd', desc: 'Barely bounces and ignores bumpers, but pays x3.', rest: 1.3, r: 11},
+};
+const POOL = [['peg', 'plain', 30], ['peg', 'bumper', 14], ['peg', 'gold', 9], ['peg', 'split', 9], ['peg', 'sticky', 12], ['ball', 'plain', 10], ['ball', 'bouncy', 7], ['ball', 'heavy', 6]];
 const SPOTS = [];
-for (let r = -3; r <= 3; r++) for (let k = -4; k <= 4; k++) { const x = 200 + 56 * k + (r & 1 ? 28 : 0), y = 300 + 56 * r; if (x >= 30 && x <= 370) SPOTS.push({x, y}); }
-SPOTS.sort((a, b) => Math.hypot(a.x - 200, a.y - 300) - Math.hypot(b.x - 200, b.y - 300) || a.x - b.x || a.y - b.y);
-const MAX_PEGS = SPOTS.length, MAX_FLY = 40, DROP_CD = .15; // ponytail: tap-rate cap so autoclickers can't flood the board
-const pegCost = () => Math.round(10 * 1.6 ** (pegs.length - 1));
-const cv = document.getElementById('board'), c = cv.getContext('2d'), nEl = document.getElementById('n'), $ = id => document.getElementById(id);
-const sv = JSON.parse(localStorage.getItem('onepeg2') || 'null') || {total: +(localStorage.getItem('onepeg') || 0), balls: 1, pegs: 1}; if (!localStorage.getItem('onepeg2') && !sv.total) sv.total = 10;
-let total = sv.total, lastDrop = -1, shown = total, aim = W / 2, balls = [];
-const pegs = SPOTS.slice(0, sv.pegs).map(p => ({...p, glow: 0}));
-let rings = [], floats = [], slotFlash = SLOTS.map(() => 0), shake = 0, bump = 0;
-const save = () => localStorage.setItem('onepeg2', JSON.stringify({total, pegs: pegs.length}));
+for (let r = -4; r <= 3; r++) for (let k = -4; k <= 4; k++) { const x = 200 + 50 * k + (r & 1 ? 25 : 0), y = 320 + 50 * r; if (x >= 25 && x <= 375) SPOTS.push({x, y}); }
+const $ = id => document.getElementById(id), cv = $('board'), c = cv.getContext('2d');
+
+// ---- state ----
+const fresh = {coins: 0, packs: 0, inv: {}, placed: {[SPOTS.findIndex(p => p.x === 200 && p.y === 320)]: 'plain'}, balls: ['plain'], found: ['peg:plain', 'ball:plain']};
+const S = Object.assign(structuredClone(fresh), JSON.parse(localStorage.getItem('onepeg3') || 'null') || {});
+const save = () => localStorage.setItem('onepeg3', JSON.stringify(S));
+let hand = S.balls.slice(), flying = [], sel = null, aim = 200, shown = S.coins, time = 0, lastDrop = -1, hover = null;
+let rings = [], floats = [], slotFlash = SLOTS.map(() => 0), shake = 0, bump = 0, glow = {};
+const packCost = () => Math.round(25 * 1.4 ** S.packs);
+
 let ac; function tone(f, dur, type = 'sine', vol = .2) {
   if (SFX.muted) return; ac ||= new AudioContext(); const t = ac.currentTime, o = ac.createOscillator(), g = ac.createGain();
   o.type = type; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(f * .5, t + dur);
   g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.001, t + dur); o.connect(g).connect(ac.destination); o.start(t); o.stop(t + dur);
 }
-function setAim(e) { const r = cv.getBoundingClientRect(); aim = Math.max(ZONE[0], Math.min(ZONE[1], (e.clientX - r.left) / r.width * W)); }
-cv.addEventListener('pointermove', setAim);
-cv.addEventListener('pointerdown', e => { setAim(e); if (balls.length >= MAX_FLY || total < 1 || time - lastDrop < DROP_CD) return; lastDrop = time; total -= 1; shown = total; save(); balls.push({x: aim, y: DROP_Y, vx: (Math.random() - .5) * JIT, vy: 0, hits: 0, last: null, lastT: 0}); SFX.play('click'); });
-// only touch the DOM on change: replacing the label mid-press swallows the click
-const setHTML = (el, h) => { if (el.dataset.h !== h) { el.dataset.h = h; el.innerHTML = h; } };
-function paintUps() {
-  const pc = pegCost();
-  setHTML($('bPeg'), pegs.length >= MAX_PEGS ? '+1 peg<small>max</small>' : `+1 peg<small>${pc.toLocaleString()} &middot; have ${pegs.length}</small>`);
-  $('bPeg').classList.toggle('no', pegs.length >= MAX_PEGS || total < pc);
-}
-$('bPeg').onclick = () => { const k = pegCost(); const btn = $('bPeg'); if (pegs.length >= MAX_PEGS || total < k) { btn.classList.remove('shake'); void btn.offsetWidth; btn.classList.add('shake'); tone(150, .15, 'square', .1); if (pegs.length < MAX_PEGS) floats.push({x: W / 2, y: SLOT_TOP - 50, txt: 'Need ' + (k - Math.floor(total)).toLocaleString() + ' more balls', life: 1.2, col: '#8d93ab', size: 18}); return; } total -= k; shown = total; const p = {...SPOTS[pegs.length], glow: 1}; pegs.push(p); rings.push({x: p.x, y: p.y, r: PR, life: 1}); SFX.play('buy'); save(); paintUps(); };
 
-let time = 0;
+// ---- input ----
+function boardXY(e) { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) / r.width * W, (e.clientY - r.top) / r.height * H]; }
+cv.addEventListener('pointermove', e => { const [x, y] = boardXY(e); aim = Math.max(BR + 2, Math.min(W - BR - 2, x)); hover = [x, y]; });
+cv.addEventListener('pointerdown', e => {
+  const [x, y] = boardXY(e);
+  if (y < STRIP + 20) { aim = Math.max(BR + 2, Math.min(W - BR - 2, x)); return drop(); }
+  if (y > SLOT_TOP) return;
+  if (sel) { // place
+    const i = nearestSpot(x, y, true); if (i < 0) return;
+    S.placed[i] = sel; S.inv[sel]--; rings.push({x: SPOTS[i].x, y: SPOTS[i].y, r: PR, life: 1, col: PEGS[sel].col}); glow[i] = 1; tone(520, .12, 'triangle');
+    if (!S.inv[sel]) sel = null; save(); paintTray(); return;
+  }
+  const i = nearestSpot(x, y, false); if (i < 0) return; // pick up
+  const t = S.placed[i]; delete S.placed[i]; S.inv[t] = (S.inv[t] || 0) + 1; sel = t; tone(330, .1, 'triangle'); save(); paintTray(); showDesc('peg', t);
+});
+function nearestSpot(x, y, empty) {
+  let best = -1, bd = 26 * 26;
+  SPOTS.forEach((p, i) => { if (!!S.placed[i] === empty) return; const d = (p.x - x) ** 2 + (p.y - y) ** 2; if (d < bd) { bd = d; best = i; } });
+  return best;
+}
+function drop() {
+  if (!hand.length || time - lastDrop < DROP_CD) return; lastDrop = time;
+  const type = hand.shift();
+  flying.push({type, x: aim, y: 30, vx: (Math.random() - .5) * 40, vy: 0, pts: 0, mult: 1, golds: [], last: -1, lastT: 0, stuck: 0, split: false, clone: false});
+  SFX.play('click');
+}
+
+// ---- physics ----
 function step(dt) {
   time += dt;
-  for (let j = balls.length - 1; j >= 0; j--) {
-    const b = balls[j];
+  for (let j = flying.length - 1; j >= 0; j--) {
+    const b = flying[j], bt = BALLS[b.type];
+    if (b.stuck > 0) { b.stuck -= dt; if (b.stuck <= 0) { b.vx = (Math.random() - .5) * 120; b.vy = 60; } continue; }
     b.vy += G * dt; b.x += b.vx * dt; b.y += b.vy * dt;
-    if (b.x < BR) { b.x = BR; b.vx = Math.abs(b.vx) * .5; } else if (b.x > W - BR) { b.x = W - BR; b.vx = -Math.abs(b.vx) * .5; }
-    for (const p of pegs) {
-      const dx = b.x - p.x, dy = b.y - p.y, rs = BR + PR; if (Math.abs(dx) >= rs || Math.abs(dy) >= rs) continue;
+    if (b.x < bt.r) { b.x = bt.r; b.vx = Math.abs(b.vx) * .5; } else if (b.x > W - bt.r) { b.x = W - bt.r; b.vx = -Math.abs(b.vx) * .5; }
+    for (const k in S.placed) {
+      const p = SPOTS[k], type = S.placed[k], rs = bt.r + PR, dx = b.x - p.x, dy = b.y - p.y;
+      if (Math.abs(dx) >= rs || Math.abs(dy) >= rs) continue;
       const d = Math.hypot(dx, dy); if (d >= rs) continue;
       const nx = dx / (d || 1e-4), ny = dy / (d || 1e-4), vn = b.vx * nx + b.vy * ny; b.x = p.x + nx * rs; b.y = p.y + ny * rs;
       if (vn >= 0) continue;
-      b.vx -= 1.6 * vn * nx; b.vy -= 1.6 * vn * ny; if (Math.abs(nx) < .05) b.vx += (Math.random() - .5) * 60;
-      if (-vn > 40 && (b.last !== p || time - b.lastT > .15)) {
-        b.last = p; b.lastT = time; b.hits++; p.glow = 1; rings.push({x: p.x, y: p.y, r: PR, life: 1});
-        tone(440 * 2 ** (Math.min(b.hits, 24) / 12), .22, 'triangle');
-        floats.push({x: p.x, y: p.y - 26, txt: 'x' + (1 + b.hits), life: .8, col: '#7ae7c7', size: Math.min(34, 16 + b.hits * 2)}); shake = Math.max(shake, .15);
+      b.vx -= bt.rest * vn * nx; b.vy -= bt.rest * vn * ny; if (Math.abs(nx) < .05) b.vx += (Math.random() - .5) * 60;
+      if (-vn < 40 || (b.last === +k && time - b.lastT < .15)) continue;
+      b.last = +k; b.lastT = time; glow[k] = 1; rings.push({x: p.x, y: p.y, r: PR, life: 1, col: PEGS[type].col}); shake = Math.max(shake, .1);
+      let label;
+      if (type === 'gold') { if (b.golds.includes(+k)) continue; b.golds.push(+k); b.mult *= 2; label = 'x2'; tone(1046, .3, 'triangle', .22); }
+      else if (type === 'sticky') { b.pts += 3; b.stuck = .5; b.vx = b.vy = 0; label = '+3'; tone(392, .3, 'sine'); }
+      else {
+        b.pts++; label = '+1'; tone(440 * 2 ** (Math.min(b.pts, 24) / 12), .2, 'triangle');
+        if (type === 'bumper' && b.type !== 'heavy') { b.vx = nx * 420; b.vy = ny * 420 - 60; tone(220, .15, 'square', .1); }
+        if (type === 'split' && !b.split && flying.length < 60) { b.split = true; flying.push({...b, golds: b.golds.slice(), vx: -b.vx, clone: true}); label = 'split'; }
       }
+      floats.push({x: p.x, y: p.y - 22, txt: label, life: .7, col: PEGS[type].col, size: 16});
     }
-    if (b.y > SLOT_TOP) { const i = Math.floor(b.x / SW), lo = i * SW + BR, hi = (i + 1) * SW - BR; if (b.x < lo) { b.x = lo; b.vx = Math.abs(b.vx) * .3; } else if (b.x > hi) { b.x = hi; b.vx = -Math.abs(b.vx) * .3; } }
-    if (b.y > H - BR - 6) {
-      const i = Math.min(SLOTS.length - 1, Math.floor(b.x / SW)), v = SLOTS[i] * (1 + b.hits);
-      total = Math.max(0, total + v); slotFlash[i] = 1; bump = 1; save();
-      floats.push({x: (i + .5) * SW, y: SLOT_TOP - 20, txt: v > 0 ? '+' + v.toLocaleString() : v < 0 ? '−' + (-v).toLocaleString() : '0', life: 1.2, col: v < 0 ? '#ff6b7a' : v === 0 ? '#8d93ab' : v >= 10 ? '#ffd166' : '#e8eaf3', size: Math.min(48, 18 + Math.abs(v) * 1.2)});
-      if (v < 0) { tone(160, .4, 'sawtooth', .15); shake = Math.max(shake, Math.min(1, -v / 15)); } else if (v === 0) tone(220, .2, 'sine', .12);
-      else { SFX.play(v >= 25 ? 'win' : v >= 8 ? 'up' : 'coin'); shake = Math.max(shake, Math.min(1, v / 25)); }
-      balls.splice(j, 1);
-      if (total < 1 && !balls.length) { total = 1; floats.push({x: W / 2, y: 120, txt: 'Broke. Here, have 1 ball.', life: 2, col: '#8d93ab', size: 18}); save(); }
-    }
+    if (b.y > SLOT_TOP) { const i = Math.floor(b.x / SW), lo = i * SW + bt.r, hi = (i + 1) * SW - bt.r; if (b.x < lo) { b.x = lo; b.vx = Math.abs(b.vx) * .3; } else if (b.x > hi) { b.x = hi; b.vx = -Math.abs(b.vx) * .3; } }
+    if (b.y > H - bt.r - 6) land(j, b);
   }
 }
+function land(j, b) {
+  const i = Math.min(SLOTS.length - 1, Math.floor(b.x / SW)), v = Math.round(SLOTS[i] * (1 + b.pts) * b.mult * (b.type === 'heavy' ? 3 : 1));
+  S.coins += v; slotFlash[i] = 1; bump = 1;
+  floats.push({x: (i + .5) * SW, y: SLOT_TOP - 20, txt: '+' + v.toLocaleString(), life: 1.2, col: v >= 30 ? '#ffd166' : '#e8eaf3', size: Math.min(52, 16 + Math.sqrt(v) * 4)});
+  SFX.play(v >= 60 ? 'win' : v >= 15 ? 'up' : 'coin'); shake = Math.max(shake, Math.min(1, v / 80));
+  flying.splice(j, 1); if (!b.clone) hand.push(b.type);
+  if (Math.random() < .04) gain('Lucky drop');
+  save();
+}
 
+// ---- collection ----
+function roll() { let t = Math.random() * POOL.reduce((a, p) => a + p[2], 0); for (const p of POOL) if ((t -= p[2]) < 0) return p; return POOL[0]; }
+let rvT;
+function gain(why) {
+  const [kind, type] = roll(), key = kind + ':' + type, isNew = !S.found.includes(key);
+  if (isNew) S.found.push(key);
+  if (kind === 'peg') { S.inv[type] = (S.inv[type] || 0) + 1; sel = type; } else { S.balls.push(type); hand.push(type); }
+  const d = (kind === 'peg' ? PEGS : BALLS)[type];
+  $('rvName').textContent = d.name; $('rvName').style.color = d.col; $('rvDesc').textContent = d.desc;
+  document.querySelector('#reveal small').textContent = (isNew ? 'New! ' : '') + why;
+  $('reveal').classList.add('on'); clearTimeout(rvT); rvT = setTimeout(() => $('reveal').classList.remove('on'), 1600);
+  SFX.play(isNew ? 'win' : 'up');
+  showDesc(kind, type); save(); paintTray();
+  return [kind, type];
+}
+$('pack').onclick = () => {
+  const k = packCost(), btn = $('pack');
+  if (S.coins < k) { btn.classList.remove('shake'); void btn.offsetWidth; btn.classList.add('shake'); tone(150, .15, 'square', .1); return; }
+  S.coins -= k; shown = S.coins; S.packs++; gain('From pack');
+};
+function showDesc(kind, type) { const d = (kind === 'peg' ? PEGS : BALLS)[type]; $('desc').innerHTML = `<b>${d.name}:</b> ${d.desc}`; }
+
+const setHTML = (el, h) => { if (el.dataset.h !== h) { el.dataset.h = h; el.innerHTML = h; } }; // only on change, or clicks get swallowed
+function paintTray() {
+  const placedCount = t => Object.values(S.placed).filter(x => x === t).length;
+  setHTML($('pegs'), Object.keys(PEGS).map(t => { const f = S.found.includes('peg:' + t), d = PEGS[t];
+    return f ? `<button class="chip${sel === t ? ' sel' : ''}" data-t="${t}"><i style="background:${d.col}"></i><b>${d.name}</b><em>${S.inv[t] || 0} left</em></button>`
+             : `<button class="chip locked" disabled><i style="background:#283044"></i><b>?</b></button>`; }).join(''));
+  setHTML($('balls'), Object.keys(BALLS).map(t => { const f = S.found.includes('ball:' + t), d = BALLS[t], n = S.balls.filter(x => x === t).length;
+    return f ? `<button class="chip ball" data-b="${t}"><i style="background:${d.col}"></i><b>${d.name}</b><em>x${n}</em></button>` : `<button class="chip locked" disabled><i style="background:#283044"></i><b>?</b></button>`; }).join(''));
+  $('found').textContent = `Found ${S.found.length}/${Object.keys(PEGS).length + Object.keys(BALLS).length}`;
+}
+$('pegs').onclick = e => { const t = e.target.dataset?.t; if (!t) return; sel = S.inv[t] && sel !== t ? t : null; showDesc('peg', t); if (sel && cv.getBoundingClientRect().top < 0) cv.scrollIntoView({behavior: 'smooth', block: 'start'}); tone(600, .05, 'triangle', .1); paintTray(); };
+$('balls').onclick = e => { const t = e.target.dataset?.b; if (t) showDesc('ball', t); };
+function paintPack() { const k = packCost(); setHTML($('pack'), `Open a pack<small>${k.toLocaleString()} coins &middot; 1 random peg or ball</small>`); $('pack').classList.toggle('no', S.coins < k); }
+
+// ---- loop ----
 let last = performance.now(), acc = 0, upT = 0;
 function frame(now) {
   const dt = Math.min(.05, (now - last) / 1000); last = now; acc += dt;
   while (acc >= 1 / 240) { step(1 / 240); acc -= 1 / 240; }
-  for (const p of pegs) p.glow *= .9; bump *= .85; shake *= .88; for (let i = 0; i < SLOTS.length; i++) slotFlash[i] *= .93;
+  for (const k in glow) glow[k] *= .9; bump *= .85; shake *= .88; for (let i = 0; i < SLOTS.length; i++) slotFlash[i] *= .93;
   rings = rings.filter(r => (r.life -= dt * 2, r.r += dt * 90, r.life > 0)); floats = floats.filter(f => (f.life -= dt, f.y -= dt * 40, f.life > 0));
-  shown += (total - shown) * .2; if (Math.abs(total - shown) < .5) shown = total;
-  nEl.firstChild.nodeValue = Math.round(shown).toLocaleString(); nEl.style.transform = `scale(${1 + bump * .12})`;
-  if ((upT -= dt) <= 0) { upT = .1; paintUps(); }
+  shown += (S.coins - shown) * .2; if (Math.abs(S.coins - shown) < .5) shown = S.coins;
+  $('n').firstChild.nodeValue = Math.round(shown).toLocaleString(); $('n').style.transform = `scale(${1 + bump * .1})`;
+  if ((upT -= dt) <= 0) { upT = .1; paintPack(); }
   draw(); requestAnimationFrame(frame);
+}
+function pegShape(x, y, type, g) {
+  const col = PEGS[type].col, r = PR * (1 + g * .3);
+  c.shadowColor = col; c.shadowBlur = 6 + g * 26; c.fillStyle = g > .3 ? '#fff' : col; c.strokeStyle = g > .3 ? '#fff' : col; c.beginPath();
+  if (type === 'bumper') { c.lineWidth = 4; c.arc(x, y, r - 1, 0, 7); c.stroke(); c.beginPath(); c.arc(x, y, r * .35, 0, 7); c.fill(); }
+  else if (type === 'split') { c.moveTo(x, y - r); c.lineTo(x + r, y); c.lineTo(x, y + r); c.lineTo(x - r, y); c.fill(); }
+  else if (type === 'sticky') { c.roundRect(x - r * .85, y - r * .85, r * 1.7, r * 1.7, 4); c.fill(); }
+  else { c.arc(x, y, r, 0, 7); c.fill(); }
+  c.shadowBlur = 0;
 }
 function draw() {
   c.setTransform(2, 0, 0, 2, 0, 0); c.clearRect(0, 0, W, H);
-  if (shake > .01 && !matchMedia('(prefers-reduced-motion: reduce)').matches) c.translate((Math.random() - .5) * 10 * shake, (Math.random() - .5) * 10 * shake);
+  if (shake > .01 && !matchMedia('(prefers-reduced-motion: reduce)').matches) c.translate((Math.random() - .5) * 8 * shake, (Math.random() - .5) * 8 * shake);
   c.textAlign = 'center'; c.textBaseline = 'middle';
+  // drop strip + hand
+  c.fillStyle = 'rgba(122,231,199,.06)'; c.fillRect(0, 0, W, STRIP); c.fillStyle = '#5a6078'; c.font = '600 11px Rubik,sans-serif'; c.fillText(hand.length ? 'TAP HERE TO DROP' : 'ALL BALLS IN PLAY', W / 2, STRIP - 12);
+  hand.forEach((t, i) => { c.fillStyle = BALLS[t].col; c.globalAlpha = i ? .5 : 1; c.beginPath(); c.arc(14 + i * 14, 14, i ? 4 : 5, 0, 7); c.fill(); }); c.globalAlpha = 1;
   for (let i = 0; i < SLOTS.length; i++) {
     const f = slotFlash[i], x = i * SW;
-    const v = SLOTS[i], rgb = v < 0 ? '255,107,122' : v === 0 ? '60,66,86' : '122,231,199';
-    c.fillStyle = `rgba(${rgb},${(v === 0 ? .25 : .08) + f * .5})`; c.fillRect(x + 3, SLOT_TOP, SW - 6, H - SLOT_TOP - 3);
-    c.fillStyle = f > .1 ? '#fff' : v < 0 ? '#ff6b7a' : v === 0 ? '#5a6078' : v >= 5 ? '#ffd166' : '#8d93ab'; c.font = `700 ${22 + f * 10}px Rubik,sans-serif`; c.fillText(v < 0 ? '−' + -v : v, x + SW / 2, (SLOT_TOP + H) / 2);
+    c.fillStyle = `rgba(122,231,199,${.06 + f * .5})`; c.fillRect(x + 3, SLOT_TOP, SW - 6, H - SLOT_TOP - 3);
+    c.fillStyle = f > .1 ? '#fff' : SLOTS[i] >= 5 ? '#ffd166' : '#8d93ab'; c.font = `700 ${20 + f * 10}px Rubik,sans-serif`; c.fillText(SLOTS[i], x + SW / 2, (SLOT_TOP + H) / 2);
   }
   c.strokeStyle = '#283044'; c.lineWidth = 2; for (let i = 1; i < SLOTS.length; i++) { c.beginPath(); c.moveTo(i * SW, SLOT_TOP); c.lineTo(i * SW, H); c.stroke(); }
-  for (const r of rings) { c.strokeStyle = `rgba(122,231,199,${r.life})`; c.lineWidth = 3; c.beginPath(); c.arc(r.x, r.y, r.r, 0, 7); c.stroke(); }
-  c.shadowColor = '#7ae7c7';
-  for (const p of pegs) { c.shadowBlur = 8 + p.glow * 30; c.fillStyle = p.glow > .2 ? '#fff' : '#7ae7c7'; c.beginPath(); c.arc(p.x, p.y, PR * (1 + p.glow * .3), 0, 7); c.fill(); }
-  c.shadowBlur = 0;
-  const ready = balls.length < MAX_FLY && total >= 1;
-  c.strokeStyle = 'rgba(141,147,171,.25)'; c.lineWidth = 4; c.lineCap = 'round'; c.beginPath(); c.moveTo(ZONE[0], DROP_Y); c.lineTo(ZONE[1], DROP_Y); c.stroke();
-  if (ready) { c.setLineDash([4, 8]); c.strokeStyle = 'rgba(141,147,171,.35)'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(aim, DROP_Y); c.lineTo(aim, SLOT_TOP); c.stroke(); c.setLineDash([]);
-    c.globalAlpha = .55; c.fillStyle = '#fff'; c.beginPath(); c.arc(aim, DROP_Y, BR, 0, 7); c.fill(); c.globalAlpha = 1; }
-    for (const b of balls) { c.fillStyle = '#fff'; c.beginPath(); c.arc(b.x, b.y, BR, 0, 7); c.fill(); if (b.hits) { c.strokeStyle = '#ffd166'; c.lineWidth = 2.5; c.beginPath(); c.arc(b.x, b.y, BR + 3, 0, 7); c.stroke(); } }
+  if (sel) { // empty sockets
+    const hi = hover && hover[1] >= STRIP + 20 ? nearestSpot(hover[0], hover[1], true) : -1;
+    SPOTS.forEach((p, i) => { if (S.placed[i]) return; c.strokeStyle = i === hi ? PEGS[sel].col : 'rgba(141,147,171,.3)'; c.lineWidth = 1.5; c.beginPath(); c.arc(p.x, p.y, i === hi ? PR : 4, 0, 7); c.stroke(); });
+  }
+  for (const r of rings) { c.strokeStyle = r.col; c.globalAlpha = r.life; c.lineWidth = 3; c.beginPath(); c.arc(r.x, r.y, r.r, 0, 7); c.stroke(); } c.globalAlpha = 1;
+  for (const k in S.placed) pegShape(SPOTS[k].x, SPOTS[k].y, S.placed[k], glow[k] || 0);
+  if (hand.length) { c.setLineDash([4, 8]); c.strokeStyle = 'rgba(141,147,171,.3)'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(aim, 30); c.lineTo(aim, SLOT_TOP); c.stroke(); c.setLineDash([]);
+    c.globalAlpha = .55; c.fillStyle = BALLS[hand[0]].col; c.beginPath(); c.arc(aim, 30, BALLS[hand[0]].r, 0, 7); c.fill(); c.globalAlpha = 1; }
+  for (const b of flying) { const bt = BALLS[b.type]; c.globalAlpha = b.clone ? .7 : 1; c.fillStyle = bt.col; c.beginPath(); c.arc(b.x, b.y, bt.r, 0, 7); c.fill();
+    if (b.mult > 1) { c.strokeStyle = '#ffd166'; c.lineWidth = 2.5; c.beginPath(); c.arc(b.x, b.y, bt.r + 3, 0, 7); c.stroke(); } } c.globalAlpha = 1;
   for (const f of floats) { c.globalAlpha = Math.min(1, f.life * 2); c.fillStyle = f.col; c.font = `800 ${f.size}px Rubik,sans-serif`; c.fillText(f.txt, f.x, f.y); } c.globalAlpha = 1;
 }
-paintUps(); requestAnimationFrame(frame);
+paintTray(); paintPack(); requestAnimationFrame(frame);
+window.__op = {S, gain, drop, paintTray, get hand() { return hand; }, get flying() { return flying; }};
 </script>
 </body>
 </html>
