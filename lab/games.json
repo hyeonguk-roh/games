@@ -159,7 +159,7 @@
  {
   "slug": "onepeg",
   "title": "One Peg",
-  "pitch": "Start with one ball and one peg. Every peg a ball hits adds x1 to its slot. Buy more balls and more pegs.",
+  "pitch": "Your balls are your money. Each drop costs one; land in a winning slot or fall in a pit that pays nothing or takes balls away. Every peg hit multiplies the result, good or bad.",
   "tags": [
    "physics",
    "prototype"

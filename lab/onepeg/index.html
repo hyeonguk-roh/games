@@ -28,13 +28,13 @@ body{overscroll-behavior:none;-webkit-user-select:none;user-select:none}
   <div class="n" id="n">0<small>balls</small></div>
   <canvas id="board" width="800" height="1280"></canvas>
   <div class="ups"><button id="bBall"></button><button id="bPeg"></button></div>
-  <p class="help">Aim, then click or tap to drop. Each peg a ball hits adds x1 to its slot.</p>
+  <p class="help">Aim, then click or tap to drop. Each drop costs 1 ball. Every peg hit adds x1 to the slot, pits included.</p>
 </div>
 <script src="../../kit/sfx.js"></script>
 <script>
 SFX.mount();
 const W = 400, H = 640, BR = 9, PR = 11, G = 900, SLOT_TOP = 560, DROP_Y = 40;
-const SLOTS = [1, 2, 5, 2, 1], SW = W / SLOTS.length;
+const SLOTS = [-3, 3, 0, 8, 0, 3, -3], SW = W / SLOTS.length;
 // peg spots: staggered grid, filled nearest-to-centre first
 const SPOTS = [];
 for (let r = -3; r <= 3; r++) for (let k = -4; k <= 4; k++) { const x = 200 + 56 * k + (r & 1 ? 28 : 0), y = 300 + 56 * r; if (x >= 30 && x <= 370) SPOTS.push({x, y}); }
@@ -42,7 +42,7 @@ SPOTS.sort((a, b) => Math.hypot(a.x - 200, a.y - 300) - Math.hypot(b.x - 200, b.
 const MAX_PEGS = SPOTS.length, MAX_BALLS = 20;
 const ballCost = () => Math.round(25 * 2.5 ** (nBalls - 1)), pegCost = () => Math.round(10 * 1.6 ** (pegs.length - 1));
 const cv = document.getElementById('board'), c = cv.getContext('2d'), nEl = document.getElementById('n'), $ = id => document.getElementById(id);
-const sv = JSON.parse(localStorage.getItem('onepeg2') || 'null') || {total: +(localStorage.getItem('onepeg') || 0), balls: 1, pegs: 1};
+const sv = JSON.parse(localStorage.getItem('onepeg2') || 'null') || {total: +(localStorage.getItem('onepeg') || 0), balls: 1, pegs: 1}; if (!localStorage.getItem('onepeg2') && !sv.total) sv.total = 10;
 let total = sv.total, nBalls = sv.balls, shown = total, aim = W / 2, balls = [];
 const pegs = SPOTS.slice(0, sv.pegs).map(p => ({...p, glow: 0}));
 let rings = [], floats = [], slotFlash = SLOTS.map(() => 0), shake = 0, bump = 0;
@@ -54,7 +54,7 @@ let ac; function tone(f, dur, type = 'sine', vol = .2) {
 }
 function setAim(e) { const r = cv.getBoundingClientRect(); aim = Math.max(BR + 2, Math.min(W - BR - 2, (e.clientX - r.left) / r.width * W)); }
 cv.addEventListener('pointermove', setAim);
-cv.addEventListener('pointerdown', e => { setAim(e); if (balls.length >= nBalls) return; balls.push({x: aim, y: DROP_Y, vx: 0, vy: 0, hits: 0, last: null, lastT: 0}); SFX.play('click'); });
+cv.addEventListener('pointerdown', e => { setAim(e); if (balls.length >= nBalls || total < 1) return; total -= 1; shown = total; save(); balls.push({x: aim, y: DROP_Y, vx: (Math.random() - .5) * 60, vy: 0, hits: 0, last: null, lastT: 0}); SFX.play('click'); });
 function paintUps() {
   const bc = ballCost(), pc = pegCost();
   $('bBall').innerHTML = nBalls >= MAX_BALLS ? '+1 ball<small>max</small>' : `+1 ball<small>${bc.toLocaleString()} &middot; have ${nBalls}</small>`;
@@ -86,9 +86,12 @@ function step(dt) {
     if (b.y > SLOT_TOP) { const i = Math.floor(b.x / SW), lo = i * SW + BR, hi = (i + 1) * SW - BR; if (b.x < lo) { b.x = lo; b.vx = Math.abs(b.vx) * .3; } else if (b.x > hi) { b.x = hi; b.vx = -Math.abs(b.vx) * .3; } }
     if (b.y > H - BR - 6) {
       const i = Math.min(SLOTS.length - 1, Math.floor(b.x / SW)), v = SLOTS[i] * (1 + b.hits);
-      total += v; slotFlash[i] = 1; bump = 1; save();
-      floats.push({x: (i + .5) * SW, y: SLOT_TOP - 20, txt: '+' + v.toLocaleString(), life: 1.2, col: v >= 10 ? '#ffd166' : '#e8eaf3', size: Math.min(48, 18 + v * 1.2)});
-      SFX.play(v >= 25 ? 'win' : v >= 8 ? 'up' : 'coin'); shake = Math.max(shake, Math.min(1, v / 25)); balls.splice(j, 1);
+      total = Math.max(0, total + v); slotFlash[i] = 1; bump = 1; save();
+      floats.push({x: (i + .5) * SW, y: SLOT_TOP - 20, txt: v > 0 ? '+' + v.toLocaleString() : v < 0 ? '−' + (-v).toLocaleString() : '0', life: 1.2, col: v < 0 ? '#ff6b7a' : v === 0 ? '#8d93ab' : v >= 10 ? '#ffd166' : '#e8eaf3', size: Math.min(48, 18 + Math.abs(v) * 1.2)});
+      if (v < 0) { tone(160, .4, 'sawtooth', .15); shake = Math.max(shake, Math.min(1, -v / 15)); } else if (v === 0) tone(220, .2, 'sine', .12);
+      else { SFX.play(v >= 25 ? 'win' : v >= 8 ? 'up' : 'coin'); shake = Math.max(shake, Math.min(1, v / 25)); }
+      balls.splice(j, 1);
+      if (total < 1 && !balls.length) { total = 1; floats.push({x: W / 2, y: 120, txt: 'Broke. Here, have 1 ball.', life: 2, col: '#8d93ab', size: 18}); save(); }
     }
   }
 }
@@ -110,15 +113,16 @@ function draw() {
   c.textAlign = 'center'; c.textBaseline = 'middle';
   for (let i = 0; i < SLOTS.length; i++) {
     const f = slotFlash[i], x = i * SW;
-    c.fillStyle = `rgba(122,231,199,${.06 + f * .5})`; c.fillRect(x + 3, SLOT_TOP, SW - 6, H - SLOT_TOP - 3);
-    c.fillStyle = f > .1 ? '#fff' : SLOTS[i] === 5 ? '#ffd166' : '#8d93ab'; c.font = `700 ${22 + f * 10}px Rubik,sans-serif`; c.fillText(SLOTS[i], x + SW / 2, (SLOT_TOP + H) / 2);
+    const v = SLOTS[i], rgb = v < 0 ? '255,107,122' : v === 0 ? '60,66,86' : '122,231,199';
+    c.fillStyle = `rgba(${rgb},${(v === 0 ? .25 : .08) + f * .5})`; c.fillRect(x + 3, SLOT_TOP, SW - 6, H - SLOT_TOP - 3);
+    c.fillStyle = f > .1 ? '#fff' : v < 0 ? '#ff6b7a' : v === 0 ? '#5a6078' : v >= 8 ? '#ffd166' : '#8d93ab'; c.font = `700 ${22 + f * 10}px Rubik,sans-serif`; c.fillText(v < 0 ? '−' + -v : v, x + SW / 2, (SLOT_TOP + H) / 2);
   }
   c.strokeStyle = '#283044'; c.lineWidth = 2; for (let i = 1; i < SLOTS.length; i++) { c.beginPath(); c.moveTo(i * SW, SLOT_TOP); c.lineTo(i * SW, H); c.stroke(); }
   for (const r of rings) { c.strokeStyle = `rgba(122,231,199,${r.life})`; c.lineWidth = 3; c.beginPath(); c.arc(r.x, r.y, r.r, 0, 7); c.stroke(); }
   c.shadowColor = '#7ae7c7';
   for (const p of pegs) { c.shadowBlur = 8 + p.glow * 30; c.fillStyle = p.glow > .2 ? '#fff' : '#7ae7c7'; c.beginPath(); c.arc(p.x, p.y, PR * (1 + p.glow * .3), 0, 7); c.fill(); }
   c.shadowBlur = 0;
-  const ready = balls.length < nBalls;
+  const ready = balls.length < nBalls && total >= 1;
   if (ready) { c.setLineDash([4, 8]); c.strokeStyle = 'rgba(141,147,171,.35)'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(aim, DROP_Y); c.lineTo(aim, SLOT_TOP); c.stroke(); c.setLineDash([]);
     c.globalAlpha = .55; c.fillStyle = '#fff'; c.beginPath(); c.arc(aim, DROP_Y, BR, 0, 7); c.fill(); c.globalAlpha = 1; }
   // balls in hand
