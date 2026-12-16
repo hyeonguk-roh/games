@@ -37,6 +37,15 @@ body{overscroll-behavior:none;-webkit-user-select:none;user-select:none}
 .perk:hover,.perk:focus-visible{border-color:var(--a)}
 .perk small{display:block;color:var(--dim);font-weight:400;font-size:.8rem}
 .btn{background:var(--a);color:var(--a-ink)}
+#ov .box{max-height:100%;overflow:auto}
+.shop{display:grid;gap:.35rem;text-align:left;margin:.2rem 0 .8rem}
+.item{display:grid;grid-template-columns:1fr auto;gap:.1rem .6rem;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:.4rem .6rem}
+.item b{font-size:.9rem}.item small{grid-column:1;color:var(--dim);font-size:.72rem}
+.item .pips{color:var(--gold);font-size:.7rem;letter-spacing:.1em}
+.item button{grid-row:1/span 2;grid-column:2;font:600 .85rem Rubik,sans-serif;border:0;border-radius:8px;padding:.35rem .6rem;background:var(--gold);color:#10131c;cursor:pointer}
+.item button:disabled{background:var(--line);color:var(--dim);cursor:default}
+.earn{color:var(--gold);font-weight:600}
+.rr{font:500 .85rem Rubik,sans-serif;margin-top:.6rem;background:none;border:1px solid var(--line);color:var(--ink);border-radius:99px;padding:.3rem .9rem;cursor:pointer}
 .owned{display:flex;flex-wrap:wrap;gap:.3rem;margin-top:.35rem}.owned:empty{display:none}
 .owned span{font-size:.7rem;color:var(--dim);border:1px solid var(--line);border-radius:99px;padding:0 .45rem}
 .perk .own{float:right;color:var(--gold);font-size:.75rem}
@@ -44,7 +53,7 @@ body{overscroll-behavior:none;-webkit-user-select:none;user-select:none}
 </head>
 <body>
 <div class="wrap">
-  <div class="top"><h1>Plink</h1><div class="tools"><button class="tog" id="motion" type="button" aria-pressed="true">Motion on</button></div><a href="../">All games</a></div>
+  <div class="top"><h1>Plink</h1><div class="tools"><span class="tog" id="stars" title="Stars: spend them between runs">&#9733; 0</span><button class="tog" id="motion" type="button" aria-pressed="true">Motion on</button></div><a href="../">All games</a></div>
   <div class="stats">
     <div class="stat"><small>Score</small><b id="score">0</b></div>
     <div class="stat"><small>Best round</small><b id="best">0</b></div>
@@ -68,7 +77,9 @@ const $ = id => document.getElementById(id);
 SFX.mount();
 
 // ---- state ----
-let g = P.newGame((Date.now() & 0x7fffffff) | 1);
+let meta = K.get('plink-meta', {}), stars = K.get('plink-stars', 0);
+let g = P.newGame((Date.now() & 0x7fffffff) | 1, meta);
+const paintStars = () => { $('stars').innerHTML = '&#9733; ' + stars; };
 let aim = W / 2, best = K.get('plink-best-round', 0), shownScore = 0, acc = 0, last = 0;
 const sysReduced = matchMedia('(prefers-reduced-motion: reduce)');
 let motion = K.get('plink-motion', null); if (motion === null) motion = !sysReduced.matches;
@@ -156,26 +167,39 @@ function endOfRound(e) {
   recordBest(); hud();
   const ov = $('ov'), box = $('ovbox');
   if (e.t === 'round') {
-    box.innerHTML = '<h2>Round ' + (g.round + 1) + ' cleared</h2><p>' + fmt(e.roundScore) + ' of ' + fmt(e.goal) + '. Next goal: ' + fmt(P.target({round: g.round + 1})) + (g.carry ? ' (' + fmt(g.carry) + ' carried over)' : '') + '. Pick one perk.</p><div class="perks"></div>';
+    box.innerHTML = '<h2>' + (e.saved ? 'Second chance!' : 'Round ' + (g.round + 1) + ' cleared') + '</h2><p>' + fmt(e.roundScore) + ' of ' + fmt(e.goal) + '. Next goal: ' + fmt(P.target({round: g.round + 1})) + (g.carry ? ' (' + fmt(g.carry) + ' carried over)' : '') + '. Pick one perk.</p><div class="perks"></div>';
     g.offer.forEach((id, i) => {
       const b = document.createElement('button'); b.className = 'perk'; b.type = 'button';
       b.innerHTML = (g.perks[id] ? '<span class="own">have ' + g.perks[id] + '</span>' : '') + (i + 1) + '. ' + P.PERKS[id].name + '<small>' + P.PERKS[id].desc + '</small>'; b.onclick = () => pick(id); box.querySelector('.perks').append(b);
     });
-    SFX.play('up');
+    if (g.rerolls > 0) { const rr = document.createElement('button'); rr.className = 'rr'; rr.type = 'button'; rr.textContent = 'Reroll (' + g.rerolls + ' left) · R'; rr.onclick = doReroll; box.append(rr); }
+    SFX.play(e.saved ? 'win' : 'up');
   } else {
     const nb = e.round + 1 >= best;
-    box.innerHTML = '<h2>Reached round ' + (e.round + 1) + '</h2><p>' + fmt(e.roundScore) + ' of ' + fmt(e.goal) + ' this round · ' + fmt(g.score) + ' total' + (nb ? ' · new best' : ' · best round ' + best) + '</p><button class="btn" id="again" type="button">Play again</button>';
-    $('again').onclick = restart; SFX.play('die');
+    stars += e.stars; K.set('plink-stars', stars); paintStars();
+    box.innerHTML = '<h2>Reached round ' + (e.round + 1) + '</h2><p>' + fmt(e.roundScore) + ' of ' + fmt(e.goal) + ' this round · ' + fmt(g.score) + ' total' + (nb ? ' · new best' : ' · best round ' + best) + '</p><p class="earn">+' + e.stars + ' &#9733; this run · ' + stars + ' &#9733; to spend</p><div class="shop" id="shop"></div><button class="btn" id="again" type="button">Play again</button>';
+    $('again').onclick = restart; SFX.play('die'); renderShop();
   }
   ov.classList.add('show');
   const f = ov.querySelector('button'); if (f) setTimeout(() => f.focus({preventScroll: true}), 0);
 }
+function renderShop() {
+  const el = $('shop'); if (!el) return; el.innerHTML = '';
+  for (const k of P.META_IDS) {
+    const m = P.META[k], lv = P.metaLevel(meta, k), max = m.costs.length, c = P.metaCost(meta, k), row = document.createElement('div');
+    row.className = 'item';
+    row.innerHTML = '<b>' + m.name + (max > 1 ? ' <span class="pips">' + '&#9679;'.repeat(lv) + '&#9675;'.repeat(max - lv) + '</span>' : '') + '</b><small>' + m.desc + '</small><button type="button"' + (c === undefined || stars < c ? ' disabled' : '') + '>' + (c === undefined ? (max > 1 ? 'Max' : 'Owned') : c + ' &#9733;') + '</button>';
+    row.querySelector('button').onclick = () => { const r = P.buy(meta, stars, k); if (!r) return; meta = r.meta; stars = r.stars; K.set('plink-meta', meta); K.set('plink-stars', stars); paintStars(); SFX.play('buy'); renderShop(); };
+    el.append(row);
+  }
+}
+function doReroll() { if (P.reroll(g)) { SFX.play('click'); endOfRound({t: 'round', roundScore: g.roundScore, goal: P.target(g), offer: g.offer, rerolled: true}); } }
 function pick(id) {
   if (!P.choosePerk(g, id)) return;
   $('ov').classList.remove('show'); SFX.play('buy'); cv.focus({preventScroll: true}); hud();
 }
-function restart() { g = P.newGame((Date.now() & 0x7fffffff) | 1); $('ov').classList.remove('show'); parts = []; floats = []; bloom = []; ballFx.clear(); lit.clear(); shownScore = 0; hud(); cv.focus({preventScroll: true}); }
-hud();
+function restart() { g = P.newGame((Date.now() & 0x7fffffff) | 1, meta); $('ov').classList.remove('show'); parts = []; floats = []; bloom = []; ballFx.clear(); lit.clear(); shownScore = 0; hud(); cv.focus({preventScroll: true}); }
+hud(); paintStars();
 
 // ---- input ----
 function tryDrop() {
@@ -197,7 +221,7 @@ const release = ev => {
 };
 cv.addEventListener('pointerup', release); cv.addEventListener('pointercancel', release);
 addEventListener('keydown', ev => {
-  if (g.phase === 'perk') { if (ev.key === '1' || ev.key === '2' || ev.key === '3') { pick(g.offer[+ev.key - 1]); ev.preventDefault(); } return; }
+  if (g.phase === 'perk') { if (ev.key === 'r' || ev.key === 'R') { doReroll(); ev.preventDefault(); return; } if (ev.key === '1' || ev.key === '2' || ev.key === '3') { pick(g.offer[+ev.key - 1]); ev.preventDefault(); } return; }
   if (g.phase !== 'play') return;
   if (ev.key === 'ArrowLeft' || ev.key === 'ArrowRight' || ev.key === 'a' || ev.key === 'd') { keys[ev.key] = true; ev.preventDefault(); }
   else if (ev.key === ' ' || ev.key === 'Enter') { ev.preventDefault(); if (!ev.repeat) tryDrop(); holdDrop = true; keys.drop = true; }

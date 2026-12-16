@@ -26,6 +26,29 @@
   };
   const PERK_IDS = Object.keys(PERKS);
 
+  // Meta progression: stars earned per run buy permanent upgrades and unlock perks.
+  const META = {
+    balls:  {name: 'Deeper bag',     desc: '+1 ball every round.', costs: [3, 7, 12]},
+    start:  {name: 'Head start',     desc: 'Begin each run with a free random perk.', costs: [5, 12]},
+    reroll: {name: 'Reroll',         desc: 'Reroll the perk choices once per run.', costs: [4, 9, 15]},
+    second: {name: 'Second chance',  desc: 'Once per run, miss a goal by under 25% and keep going.', costs: [10]},
+    u_split:    {name: 'Unlock Splitter',      desc: 'Adds Splitter to the perk pool.', costs: [4], unlocks: 'split'},
+    u_finale:   {name: 'Unlock Grand finale',  desc: 'Adds Grand finale to the perk pool.', costs: [6], unlocks: 'finale'},
+    u_magnet:   {name: 'Unlock Centre magnet', desc: 'Adds Centre magnet to the perk pool.', costs: [6], unlocks: 'magnet'},
+    u_overflow: {name: 'Unlock Overflow',      desc: 'Adds Overflow to the perk pool.', costs: [8], unlocks: 'overflow'},
+  };
+  const META_IDS = Object.keys(META);
+  const LOCKED = META_IDS.filter(k => META[k].unlocks).map(k => META[k].unlocks);
+  const metaLevel = (meta, k) => Math.min(META[k].costs.length, Math.max(0, (meta && meta[k]) | 0));
+  const metaCost = (meta, k) => META[k].costs[metaLevel(meta, k)]; // undefined when maxed
+  function buy(meta, stars, k) { // pure: returns {meta, stars} or null
+    const c = metaCost(meta, k);
+    if (c === undefined || stars < c) return null;
+    return {meta: Object.assign({}, meta, {[k]: metaLevel(meta, k) + 1}), stars: stars - c};
+  }
+  const starsFor = s => s.round + Math.floor(s.round / 5) * 2; // rounds cleared, plus a bonus every 5
+  const unlocked = (s, id) => !LOCKED.includes(id) || metaLevel(s.meta, 'u_' + id) > 0;
+
   function rngNext(s) { // mulberry32 on s.seed (state lives in the game object, so runs are reproducible)
     s.seed = (s.seed + 0x6D2B79F5) | 0;
     let t = Math.imul(s.seed ^ (s.seed >>> 15), 1 | s.seed);
@@ -59,7 +82,7 @@
     return pegs;
   }
 
-  function newGame(seed) {
+  function newGame(seed, meta) {
     const s = {
       seed: (seed | 0) || 1, time: 0, cool: 0, round: 0, phase: 'play', score: 0,
       perks: Object.fromEntries(PERK_IDS.map(k => [k, 0])), offer: null,
@@ -68,10 +91,13 @@
     const order = Array.from({length: GRID_PEGS}, (_, i) => i);
     for (let i = order.length - 1; i > 0; i--) { const j = Math.floor(rngNext(s) * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; }
     s.goldOrder = order;
-    s.edges = slotEdges(false); s.pegs = buildPegs(s.perks, s.goldOrder);
+    s.meta = Object.assign({}, meta || {}); s.rerolls = metaLevel(s.meta, 'reroll'); s.second = metaLevel(s.meta, 'second'); s.startPerks = [];
+    for (let i = 0; i < metaLevel(s.meta, 'start'); i++) { const id = pickOffer(s)[0]; s.perks[id]++; s.startPerks.push(id); }
+    s.ballsLeft = ballsPerRound(s);
+    s.edges = slotEdges(s.perks.wide > 0); s.pegs = buildPegs(s.perks, s.goldOrder);
     return s;
   }
-  const ballsPerRound = s => BALLS_PER_ROUND + 2 * s.perks.extra;
+  const ballsPerRound = s => BALLS_PER_ROUND + 2 * s.perks.extra + metaLevel(s.meta, 'balls');
   const target = s => Math.round(260 * Math.pow(1.42, s.round) * Math.pow(1.006, s.round * s.round) / 10) * 10; // goal for this round alone
   const multOf = (s, hits, gold = 0) => (1 + hits * (1 + s.perks.bounce)) * Math.pow(1.5, Math.min(gold, 12));
   const slotValue = (s, i) => Math.round(SLOT_VALUES[i] * Math.pow(1.4, s.perks.slots));
@@ -149,17 +175,27 @@
   }
 
   function pickOffer(s) {
-    const pool = PERK_IDS.filter(id => PERKS[id].stack || s.perks[id] === 0);
+    const pool = PERK_IDS.filter(id => unlocked(s, id) && (PERKS[id].stack || s.perks[id] === 0));
     const out = [];
     while (out.length < 3 && pool.length) out.push(pool.splice(Math.floor(rngNext(s) * pool.length), 1)[0]);
     return out;
   }
   function endRound(s) {
     const goal = target(s);
-    if (s.roundScore < goal) { s.phase = 'over'; return {t: 'end', won: false, score: s.score, round: s.round, roundScore: s.roundScore, goal}; }
-    s.carry = s.perks.overflow ? s.roundScore - goal : 0;
+    let saved = false;
+    if (s.roundScore < goal) {
+      if (s.second > 0 && s.roundScore >= goal * 0.75) { s.second--; saved = true; }
+      else { s.phase = 'over'; return {t: 'end', won: false, score: s.score, round: s.round, roundScore: s.roundScore, goal, stars: starsFor(s)}; }
+    }
+    s.carry = s.perks.overflow ? Math.max(0, s.roundScore - goal) : 0;
     s.phase = 'perk'; s.offer = pickOffer(s);
-    return {t: 'round', round: s.round, score: s.score, roundScore: s.roundScore, goal, offer: s.offer};
+    return {t: 'round', round: s.round, score: s.score, roundScore: s.roundScore, goal, offer: s.offer, saved};
+  }
+  function reroll(s) {
+    if (s.phase !== 'perk' || s.rerolls <= 0) return false;
+    s.rerolls--; const old = s.offer; let next = pickOffer(s), k = 0;
+    while (next.every(id => old.includes(id)) && k++ < 8) next = pickOffer(s);
+    s.offer = next; return true;
   }
   function choosePerk(s, id) {
     if (s.phase !== 'perk' || !s.offer || !s.offer.includes(id)) return false;
@@ -170,6 +206,7 @@
   }
 
   const api = {W, H, DT, BALL_R, PEG_R, DROP_CD, SLOT_TOP, SLOT_VALUES, BALLS_PER_ROUND, PERKS, MAX_STEP, MAX_BALLS,
+    META, META_IDS, LOCKED, metaLevel, metaCost, buy, starsFor, reroll,
     newGame, drop, step, choosePerk, slotEdges, slotAt, buildPegs, multOf, slotValue, stepOf, pitchSemis, pitchFreq, payoutTier, target, ballsPerRound, rngNext};
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Plink = api;

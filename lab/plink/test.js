@@ -151,5 +151,31 @@ t('runs last: sensible aim reaches several rounds, edge-hugging fails early, eve
   }
   ok(sum / 8 >= 4, 'avg rounds ' + sum / 8); ok(early >= 4, 'edge-hugging fails early');
 });
+t('meta: stars buy upgrades, costs rise, maxed upgrades stop', () => {
+  let m = {}, st = 3; const r1 = P.buy(m, st, 'balls'); ok(r1); eq(r1.stars, 0); eq(P.metaLevel(r1.meta, 'balls'), 1);
+  eq(P.buy(r1.meta, 6, 'balls'), null, 'too poor'); let r = {meta: r1.meta, stars: 100};
+  r = P.buy(r.meta, r.stars, 'balls'); r = P.buy(r.meta, r.stars, 'balls'); eq(P.metaLevel(r.meta, 'balls'), 3); eq(P.buy(r.meta, r.stars, 'balls'), null, 'maxed');
+  eq(Object.keys(m).length, 0, 'buy is pure');
+});
+t('meta: upgrades change the run', () => {
+  const s = P.newGame(7, {balls: 2, start: 2, reroll: 1}); eq(s.ballsLeft, 12 + 2 * s.perks.extra); eq(s.startPerks.length, 2);
+  eq(Object.values(s.perks).reduce((a, b) => a + b, 0), 2); eq(s.rerolls, 1);
+  s.phase = 'perk'; s.offer = ['bounce', 'gold', 'slots']; ok(P.reroll(s)); eq(s.rerolls, 0); eq(P.reroll(s), false);
+});
+t('meta: locked perks never appear until unlocked', () => {
+  for (let i = 1; i < 60; i++) { const s = P.newGame(i); s.roundScore = P.target(s); s.ballsLeft = 0; P.step(s); ok(s.offer.every(id => !P.LOCKED.includes(id)), 'locked ' + s.offer); }
+  let seen = false; for (let i = 1; i < 80 && !seen; i++) { const s = P.newGame(i, {u_split: 1}); s.roundScore = P.target(s); s.ballsLeft = 0; P.step(s); seen = s.offer.includes('split'); }
+  ok(seen, 'unlocked perk shows up');
+});
+t('meta: second chance saves a near miss once', () => {
+  const s = P.newGame(3, {second: 1}); s.roundScore = Math.ceil(P.target(s) * 0.8); s.ballsLeft = 0;
+  const ev = P.step(s).find(e => e.t === 'round'); ok(ev && ev.saved, 'saved'); P.choosePerk(s, s.offer[0]);
+  s.roundScore = Math.ceil(P.target(s) * 0.8); s.ballsLeft = 0; ok(P.step(s).some(e => e.t === 'end'), 'only once');
+  const f = P.newGame(3, {second: 1}); f.roundScore = Math.floor(P.target(f) * 0.5); f.ballsLeft = 0; ok(P.step(f).some(e => e.t === 'end'), 'a big miss is not saved');
+});
+t('meta: stars reward deeper runs, total shop takes many runs', () => {
+  ok(P.starsFor({round: 0}) === 0 && P.starsFor({round: 5}) === 7 && P.starsFor({round: 10}) > P.starsFor({round: 9}));
+  const total = P.META_IDS.reduce((a, k) => a + P.META[k].costs.reduce((x, y) => x + y, 0), 0); ok(total > 60 && total < 150, 'shop total ' + total);
+});
 console.log(n + ' passed, ' + fail + ' failed');
 process.exit(fail ? 1 : 0);
