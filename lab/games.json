@@ -159,7 +159,7 @@
  {
   "slug": "onepeg",
   "title": "One Peg",
-  "pitch": "Your balls are your money. Each drop costs one; land in a winning slot or fall in a pit that pays nothing or takes balls away. Every peg hit multiplies the result, good or bad. Spend winnings on more pegs.",
+  "pitch": "Your balls are your money. Each drop costs one and wobbles on the way down: hit the jackpot edges or fall in pits that pay nothing or take balls away. Every peg hit multiplies the result, good or bad. Spend winnings on more pegs.",
   "tags": [
    "physics",
    "prototype"
