@@ -177,5 +177,15 @@ t('meta: stars reward deeper runs, total shop takes many runs', () => {
   ok(P.starsFor({round: 0}) === 0 && P.starsFor({round: 5}) === 7 && P.starsFor({round: 10}) > P.starsFor({round: 9}));
   const total = P.META_IDS.reduce((a, k) => a + P.META[k].costs.reduce((x, y) => x + y, 0), 0); ok(total > 60 && total < 150, 'shop total ' + total);
 });
+t('perk values are exact and every stack shows a change', () => {
+  const s = P.newGame(1); s.perks.finale = 2; eq(P.perkNowNext(s, 'finale'), ['last ball x9', 'last ball x27']);
+  s.perks.split = 1; eq(P.perkNowNext(s, 'split'), ['splits on peg 3', 'splits on peg 3, 6']);
+  for (const id of Object.keys(P.PERKS)) if (P.PERKS[id].stack) { const [a, b] = P.perkNowNext(s, id); ok(a !== b, id + ' shows its next stack'); }
+});
+t('the finale ball shows its real multiplier while falling', () => {
+  const s = P.newGame(2); s.perks.finale = 2; s.ballsLeft = 1; const b = P.drop(s, 200); ok(b.finale); let pegMult = 0, k = 0, bank;
+  while (s.balls.length && k++ < 120 * 40) for (const e of P.step(s)) { if (e.t === 'peg') pegMult = e.mult; if (e.t === 'bank') bank = e; }
+  eq(pegMult, bank.mult, 'tag matches payout multiplier'); ok(bank.mult >= 9);
+});
 console.log(n + ' passed, ' + fail + ' failed');
 process.exit(fail ? 1 : 0);

@@ -150,11 +150,11 @@
           if (p.b) { const v2 = b.vx * nx + b.vy * ny; if (v2 < 360) { b.vx += (360 - v2) * nx; b.vy += (360 - v2) * ny; } }
           if (-vn > 25 && (b.lastPeg !== i || s.time - b.lastT > 0.15)) {
             b.hits++; b.lastPeg = i; b.lastT = s.time; if (p.g) b.gold++;
-            ev.push({t: 'peg', ball: b.id, peg: i, x: p.x, y: p.y, bumper: p.b, gold: p.g, hits: b.hits, step: stepOf(b.hits), mult: multOf(s, b.hits, b.gold)});
+            ev.push({t: 'peg', ball: b.id, peg: i, x: p.x, y: p.y, bumper: p.b, gold: p.g, hits: b.hits, step: stepOf(b.hits), mult: multOf(s, b.hits, b.gold) * (b.finale ? finaleMult(s.perks.finale) : 1), finale: b.finale});
             if (s.perks.split > b.splits && b.hits === 3 * (b.splits + 1) && s.balls.length + born.length < MAX_BALLS) {
               b.splits++;
               const c = newBall(s, b.x, b.y, -b.vx || 40, b.vy, b); born.push(c);
-              ev.push({t: 'split', ball: b.id, child: c.id, x: b.x, y: b.y});
+              ev.push({t: 'split', ball: b.id, child: c.id, x: b.x, y: b.y, nth: b.splits, of: s.perks.split});
             }
           }
         }
@@ -164,7 +164,7 @@
       if (sp < 20) b.stall += DT; else b.stall = 0;
       if (b.stall > 0.4 || b.age > MAX_LIFE) { b.vx += (rngNext(s) < 0.5 ? -1 : 1) * (50 + rngNext(s) * 30); b.stall = 0; if (b.age > MAX_LIFE) b.vy += 200; }
       if (b.y > BANK_Y) {
-        const slot = slotAt(s.edges, b.x), value = slotValue(s, slot), mult = multOf(s, b.hits, b.gold) * (b.finale ? Math.pow(3, s.perks.finale) : 1), payout = Math.round(value * mult);
+        const slot = slotAt(s.edges, b.x), value = slotValue(s, slot), mult = multOf(s, b.hits, b.gold) * (b.finale ? finaleMult(s.perks.finale) : 1), payout = Math.round(value * mult);
         s.score += payout; s.roundScore += payout; s.banked++;
         ev.push({t: 'bank', ball: b.id, slot, value, mult, payout, hits: b.hits, finale: b.finale, x: b.x, y: SLOT_TOP, tier: payoutTier(payout, target(s))});
       } else keep.push(b);
@@ -191,6 +191,21 @@
     s.phase = 'perk'; s.offer = pickOffer(s);
     return {t: 'round', round: s.round, score: s.score, roundScore: s.roundScore, goal, offer: s.offer, saved};
   }
+  const finaleMult = n => Math.pow(3, n);
+  const splitPegs = n => Array.from({length: n}, (_, i) => 3 * (i + 1));
+  // The exact effect of perk `id` at stack level n (n = 0 means not owned).
+  function perkValue(s, id, n) {
+    switch (id) {
+      case 'bounce': return '+' + (1 + n) + ' per peg';
+      case 'extra': return (BALLS_PER_ROUND + 2 * n + metaLevel(s.meta, 'balls')) + ' balls a round';
+      case 'gold': return Math.min(GRID_PEGS, 3 * n) + ' gold pegs (x1.5 each)';
+      case 'slots': return 'centre slot x' + Math.round(SLOT_VALUES[3] * Math.pow(1.4, n));
+      case 'split': return n ? 'splits on peg ' + splitPegs(n).join(', ') : 'no splits';
+      case 'finale': return n ? 'last ball x' + finaleMult(n) : 'off';
+      default: return n ? 'on' : 'off';
+    }
+  }
+  const perkNowNext = (s, id) => [perkValue(s, id, s.perks[id]), perkValue(s, id, s.perks[id] + 1)];
   function reroll(s) {
     if (s.phase !== 'perk' || s.rerolls <= 0) return false;
     s.rerolls--; const old = s.offer; let next = pickOffer(s), k = 0;
@@ -206,7 +221,7 @@
   }
 
   const api = {W, H, DT, BALL_R, PEG_R, DROP_CD, SLOT_TOP, SLOT_VALUES, BALLS_PER_ROUND, PERKS, MAX_STEP, MAX_BALLS,
-    META, META_IDS, LOCKED, metaLevel, metaCost, buy, starsFor, reroll,
+    perkValue, perkNowNext, finaleMult, META, META_IDS, LOCKED, metaLevel, metaCost, buy, starsFor, reroll,
     newGame, drop, step, choosePerk, slotEdges, slotAt, buildPegs, multOf, slotValue, stepOf, pitchSemis, pitchFreq, payoutTier, target, ballsPerRound, rngNext};
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Plink = api;

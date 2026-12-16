@@ -48,6 +48,7 @@ body{overscroll-behavior:none;-webkit-user-select:none;user-select:none}
 .rr{font:500 .85rem Rubik,sans-serif;margin-top:.6rem;background:none;border:1px solid var(--line);color:var(--ink);border-radius:99px;padding:.3rem .9rem;cursor:pointer}
 .owned{display:flex;flex-wrap:wrap;gap:.3rem;margin-top:.35rem}.owned:empty{display:none}
 .owned span{font-size:.7rem;color:var(--dim);border:1px solid var(--line);border-radius:99px;padding:0 .45rem}
+.perk .nn{color:var(--gold);margin-top:.15rem}.perk .nn b{color:var(--gold)}
 .perk .own{float:right;color:var(--gold);font-size:.75rem}
 </style>
 </head>
@@ -124,11 +125,12 @@ function onEvents(evs) {
   for (const e of evs) {
     if (e.t === 'peg') {
       lit.set(e.peg, performance.now());
-      ballFx.set(e.ball, {mult: e.mult, t: performance.now()});
+      ballFx.set(e.ball, {mult: e.mult, t: performance.now(), finale: e.finale});
       blip(P.pitchFreq(e.step) * (e.gold ? 2 : 1), .1, e.bumper || e.gold ? .18 : .12, e.bumper ? 'square' : 'triangle');
       burst(e.x, e.y, e.bumper || e.gold ? 7 : 2, e.bumper || e.gold ? 130 : 50, e.bumper || e.gold ? '#ffd166' : '#4cc9f0', .3);
     } else if (e.t === 'split') {
-      burst(e.x, e.y, 10, 140, '#e8f9ff', .35); blip(880, .08, .1, 'sine');
+      burst(e.x, e.y, 10, 140, '#e8f9ff', .35); blip(880 + 220 * e.nth, .08, .1, 'sine');
+      floats.push({x: Math.max(40, Math.min(W - 40, e.x)), y: e.y - 10, txt: 'split ' + e.nth + '/' + e.of, size: 13, life: .7, max: .7, col: '#e8f9ff'});
     } else if (e.t === 'wall') {
       // soft, no sound: walls are not a scoring event
     } else if (e.t === 'bank') {
@@ -159,7 +161,7 @@ function hud() {
   $('barfill').style.width = Math.min(100, g.roundScore / tg * 100) + '%';
   $('bar').classList.toggle('done', g.roundScore >= tg);
   $('best').textContent = Math.max(best, g.round + 1);
-  const own = Object.keys(P.PERKS).filter(k => g.perks[k]).map(k => P.PERKS[k].name + (g.perks[k] > 1 ? ' x' + g.perks[k] : ''));
+  const own = Object.keys(P.PERKS).filter(k => g.perks[k]).map(k => P.PERKS[k].name + ': ' + P.perkValue(g, k, g.perks[k]));
   if ($('owned').dataset.k !== own.join()) { $('owned').dataset.k = own.join(); $('owned').innerHTML = own.map(t => '<span>' + t + '</span>').join(''); }
 }
 function recordBest() { if (g.round + 1 > best) { best = g.round + 1; K.set('plink-best-round', best); } }
@@ -170,7 +172,8 @@ function endOfRound(e) {
     box.innerHTML = '<h2>' + (e.saved ? 'Second chance!' : 'Round ' + (g.round + 1) + ' cleared') + '</h2><p>' + fmt(e.roundScore) + ' of ' + fmt(e.goal) + '. Next goal: ' + fmt(P.target({round: g.round + 1})) + (g.carry ? ' (' + fmt(g.carry) + ' carried over)' : '') + '. Pick one perk.</p><div class="perks"></div>';
     g.offer.forEach((id, i) => {
       const b = document.createElement('button'); b.className = 'perk'; b.type = 'button';
-      b.innerHTML = (g.perks[id] ? '<span class="own">have ' + g.perks[id] + '</span>' : '') + (i + 1) + '. ' + P.PERKS[id].name + '<small>' + P.PERKS[id].desc + '</small>'; b.onclick = () => pick(id); box.querySelector('.perks').append(b);
+      const [now, next] = P.perkNowNext(g, id);
+      b.innerHTML = (g.perks[id] ? '<span class="own">have ' + g.perks[id] + '</span>' : '') + (i + 1) + '. ' + P.PERKS[id].name + '<small>' + P.PERKS[id].desc + '</small><small class="nn">' + (g.perks[id] || P.PERKS[id].stack ? now + ' &rarr; <b>' + next + '</b>' : '<b>' + next + '</b>') + '</small>'; b.onclick = () => pick(id); box.querySelector('.perks').append(b);
     });
     if (g.rerolls > 0) { const rr = document.createElement('button'); rr.className = 'rr'; rr.type = 'button'; rr.textContent = 'Reroll (' + g.rerolls + ' left) · R'; rr.onclick = doReroll; box.append(rr); }
     SFX.play(e.saved ? 'win' : 'up');
@@ -204,7 +207,7 @@ hud(); paintStars();
 // ---- input ----
 function tryDrop() {
   const b = P.drop(g, aim);
-  if (b) { SFX.play('click'); hud(); }
+  if (b) { SFX.play('click'); hud(); if (b.finale) { ballFx.set(b.id, {mult: P.finaleMult(g.perks.finale), t: performance.now(), finale: true}); floats.push({x: W / 2, y: 90, txt: 'Grand finale x' + P.finaleMult(g.perks.finale), size: 24, life: 1.4, max: 1.4, col: '#ffd166'}); SFX.play('up'); } }
   return b;
 }
 function aimFrom(ev) { const r = cv.getBoundingClientRect(); aim = Math.max(10, Math.min(W - 10, (ev.clientX - r.left) / r.width * W)); }
@@ -269,7 +272,7 @@ function draw(now) {
   for (const b of g.balls) {
     c.beginPath(); c.arc(b.x, b.y, P.BALL_R, 0, 6.283); c.fillStyle = b.finale ? '#ffd166' : '#e8f9ff'; c.fill();
     const fx = ballFx.get(b.id);
-    if (fx) { const pop = Math.max(0, 1 - (now - fx.t) / 160); c.font = '700 ' + (11 + pop * 4) + 'px Rubik,sans-serif'; c.textAlign = 'center'; c.textBaseline = 'alphabetic'; c.fillStyle = '#4cc9f0'; c.fillText('x' + fmt(fx.mult), Math.max(18, Math.min(W - 18, b.x)), b.y - 11); }
+    if (fx) { const pop = Math.max(0, 1 - (now - fx.t) / 160); c.font = '700 ' + (11 + pop * 4 + (fx.finale ? 4 : 0)) + 'px Rubik,sans-serif'; c.textAlign = 'center'; c.textBaseline = 'alphabetic'; c.fillStyle = fx.finale ? '#ffd166' : '#4cc9f0'; c.fillText('x' + fmt(fx.mult), Math.max(18, Math.min(W - 18, b.x)), b.y - 11); }
   }
   // particles + floating payout (drawn last, never over HUD numbers)
   for (const p of parts) { c.globalAlpha = Math.max(0, p.life / p.max); c.fillStyle = p.col; c.beginPath(); c.arc(p.x, p.y, p.r, 0, 6.283); c.fill(); }
