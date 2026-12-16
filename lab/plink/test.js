@@ -1,0 +1,142 @@
+const P = require('./logic.js');
+let n = 0, fail = 0;
+const t = (name, fn) => { try { fn(); n++; } catch (e) { fail++; console.error('FAIL', name, '-', e.message); } };
+const ok = (v, m) => { if (!v) throw new Error(m || 'not true'); };
+const eq = (a, b, m) => { if (JSON.stringify(a) !== JSON.stringify(b)) throw new Error((m || '') + ' expected ' + JSON.stringify(b) + ' got ' + JSON.stringify(a)); };
+
+// Plays a whole game with an aim function; pick chooses perk ids. Returns the state and all events.
+function play(seed, aim, pick, maxSteps = 4e6) {
+  const s = P.newGame(seed), evs = []; let k = 0;
+  while ((s.phase === 'play' || s.phase === 'perk') && k++ < maxSteps) {
+    if (s.phase === 'perk') { P.choosePerk(s, pick ? pick(s) : s.offer[0]); continue; }
+    if (s.ballsLeft > 0 && s.cool === 0) P.drop(s, aim(s));
+    for (const e of P.step(s)) evs.push(e);
+  }
+  return {s, evs};
+}
+const sweep = s => 20 + (s.dropped * 97) % 360;
+
+t('determinism: same seed, same aim gives identical run', () => {
+  const a = play(5, sweep), b = play(5, sweep);
+  eq(a.evs, b.evs); eq(a.s.score, b.s.score);
+  ok(play(6, sweep).s.score !== a.s.score || JSON.stringify(play(6, sweep).evs) !== JSON.stringify(a.evs), 'different seed differs');
+});
+t('determinism: single ball trajectory is bit-identical', () => {
+  const run = () => { const s = P.newGame(9); P.drop(s, 180); const tr = []; for (let i = 0; i < 400 && s.balls.length; i++) { P.step(s); if (s.balls[0]) tr.push(s.balls[0].x, s.balls[0].y); } return tr; };
+  eq(run(), run());
+});
+t('balls stay in bounds and always bank', () => {
+  for (let seed = 1; seed <= 12; seed++) {
+    const s = P.newGame(seed); let steps = 0;
+    for (const x of [8, 200, 392, 100, 300]) { while (s.cool > 0) P.step(s); P.drop(s, x); }
+    while (s.balls.length && steps++ < 120 * 40) {
+      P.step(s);
+      for (const b of s.balls) ok(b.x >= P.BALL_R - 1e-9 && b.x <= P.W - P.BALL_R + 1e-9 && b.y >= 0 && b.y <= P.H && isFinite(b.x + b.y), 'out of bounds ' + b.x + ',' + b.y);
+    }
+    eq(s.balls.length, 0, 'all banked, seed ' + seed);
+  }
+});
+t('peg collision pushes ball out and loses energy', () => {
+  const s = P.newGame(1); const p = s.pegs[0];
+  s.balls.push({id: 99, x: p.x, y: p.y - 9, vx: 0, vy: 300, hits: 0, age: 0, stall: 0, lastPeg: -1, lastT: -1});
+  const ev = P.step(s); const b = s.balls[0];
+  ok(Math.hypot(b.x - p.x, b.y - p.y) >= P.BALL_R + p.r - 1e-6, 'no overlap');
+  ok(b.vy < 0, 'bounced up'); ok(ev.some(e => e.t === 'peg'), 'peg event');
+});
+t('pitch ladder climbs pentatonic, caps at two octaves', () => {
+  eq([0, 1, 2, 3, 4, 5].map(P.pitchSemis), [0, 2, 4, 7, 9, 12]);
+  eq(P.pitchSemis(10), 24); eq(P.pitchSemis(99), 24);
+  for (let i = 1; i <= 10; i++) ok(P.pitchFreq(i) > P.pitchFreq(i - 1));
+  eq(P.stepOf(1), 0); eq(P.stepOf(50), P.MAX_STEP);
+});
+t('multiplier: hits add, bounce perk adds more', () => {
+  const s = P.newGame(1); eq(P.multOf(s, 0), 1); eq(P.multOf(s, 5), 6);
+  s.perks.bounce = 1; eq(P.multOf(s, 5), 11); s.perks.bounce = 2; eq(P.multOf(s, 5), 16);
+});
+t('each peg hit raises ball multiplier by one and steps pitch', () => {
+  const { evs } = play(3, sweep); const byBall = {};
+  for (const e of evs) if (e.t === 'peg') { const prev = byBall[e.ball] || 0; eq(e.hits, prev + 1); ok(e.mult >= 1 + e.hits); ok(e.step <= P.MAX_STEP); byBall[e.ball] = e.hits; }
+  ok(Object.keys(byBall).length > 0);
+});
+t('banking scores slot value x multiplier and adds to score', () => {
+  const s = P.newGame(1);
+  s.balls.push({id: 1, x: (s.edges[3] + s.edges[4]) / 2, y: P.SLOT_TOP + 30, vx: 0, vy: 50, hits: 6, age: 1, stall: 0, lastPeg: -1, lastT: -1});
+  const ev = P.step(s).find(e => e.t === 'bank');
+  eq(ev.slot, 3); eq(ev.value, 10); eq(ev.mult, 7); eq(ev.payout, 70); eq(s.score, 70);
+});
+t('payout tiers are monotonic and span 0..4', () => {
+  let prev = 0; for (const p of [1, 10, 30, 100, 200, 500, 3000]) { const k = P.payoutTier(p); ok(k >= prev); prev = k; }
+  eq(P.payoutTier(5), 0); eq(P.payoutTier(1000), 4);
+});
+t('rate cap: only one drop per 250 ms no matter how often asked', () => {
+  const s = P.newGame(1); ok(P.drop(s, 100)); let drops = 1;
+  for (let i = 0; i < 120; i++) { if (P.drop(s, 100)) drops++; P.step(s); if (P.drop(s, 100)) drops++; } // 1 second spam, twice per tick
+  ok(drops <= 5, 'drops in ~1s: ' + drops); ok(drops >= 4);
+  const s2 = P.newGame(2); P.drop(s2, 100); eq(P.drop(s2, 100), null, 'immediate second drop refused'); eq(s2.ballsLeft, P.BALLS_PER_ROUND - 1);
+  for (let i = 0; i < 29; i++) P.step(s2); eq(P.drop(s2, 100), null, 'still cooling at ~242ms');
+  for (let i = 0; i < 3; i++) P.step(s2); ok(P.drop(s2, 100), 'allowed after 250ms');
+});
+t('drop is clamped to the board and refused with no balls', () => {
+  const s = P.newGame(1); const b = P.drop(s, -50); ok(b.x >= P.BALL_R); s.cool = 0; const c = P.drop(s, 9999); ok(c.x <= P.W - P.BALL_R);
+  s.ballsLeft = 0; s.cool = 0; eq(P.drop(s, 100), null);
+});
+t('round progression: 10 balls, goal met offers 2 perks, then round 2', () => {
+  const s = P.newGame(1); eq(s.ballsLeft, 10); eq(s.round, 0);
+  s.score = P.TARGETS[0]; // pretend we cleared the goal
+  let k = 0; while (s.phase === 'play' && k++ < 1e6) { if (s.ballsLeft > 0 && s.cool === 0) P.drop(s, 200); P.step(s); }
+  eq(s.dropped, 10); eq(s.phase, 'perk'); eq(s.offer.length, 2); ok(s.offer[0] !== s.offer[1]);
+  eq(P.drop(s, 100), null, 'no drops during perk pick');
+  eq(P.choosePerk(s, 'nonsense'), false); ok(P.choosePerk(s, s.offer[0]));
+  eq(s.round, 1); eq(s.phase, 'play'); eq(s.ballsLeft, P.ballsPerRound(s)); eq(P.target(s), P.TARGETS[1]);
+});
+t('missing the goal ends the run; clearing all three rounds wins', () => {
+  const lose = P.newGame(1); lose.score = 0; let k = 0;
+  while (lose.phase === 'play' && k++ < 1e6) { if (lose.ballsLeft > 0 && lose.cool === 0) lose.balls.length || P.drop(lose, 5); P.step(lose); lose.score = 0; }
+  eq(lose.phase, 'over');
+  const s = P.newGame(2); k = 0;
+  while ((s.phase === 'play' || s.phase === 'perk') && k++ < 3e6) {
+    if (s.phase === 'perk') { P.choosePerk(s, s.offer[0]); continue; }
+    s.score = Math.max(s.score, P.target(s));
+    if (s.ballsLeft > 0 && s.cool === 0) P.drop(s, 200); P.step(s);
+  }
+  eq(s.phase, 'won'); eq(s.round, 2);
+});
+t('perk: bounce multiplier raises payouts', () => {
+  const base = play(4, () => 200, s => s.offer[0]).s; // sanity only
+  const a = P.newGame(4), b = P.newGame(4); b.perks.bounce = 1;
+  eq(P.multOf(b, 8) - P.multOf(a, 8), 8);
+  ok(base.score > 0);
+});
+t('perk: bumper row adds bumpers that kick balls', () => {
+  const s = P.newGame(1), before = s.pegs.length; s.phase = 'perk'; s.offer = ['bumpers', 'wide'];
+  ok(P.choosePerk(s, 'bumpers')); eq(s.pegs.length - before, 7); ok(s.pegs.filter(p => p.b).length === 7);
+  const bp = s.pegs.find(p => p.b); s.balls.push({id: 5, x: bp.x, y: bp.y - 12, vx: 0, vy: 150, hits: 0, age: 0, stall: 0, lastPeg: -1, lastT: -1});
+  for (let i = 0; i < 6; i++) P.step(s);
+  ok(s.balls.length === 0 || s.balls[0].vy < -100, 'bumper kicked ball upward');
+});
+t('perk: wide centre slot is wider and still tiles the board', () => {
+  const s = P.newGame(1), w0 = s.edges[4] - s.edges[3]; s.phase = 'perk'; s.offer = ['wide', 'extra'];
+  ok(P.choosePerk(s, 'wide')); const w1 = s.edges[4] - s.edges[3];
+  ok(w1 > w0 * 1.3, 'wider'); eq(s.edges[0], 0); eq(s.edges[7], P.W); eq(P.slotAt(s.edges, P.W / 2), 3);
+});
+t('perk: extra balls grows the supply, one-time perks are not re-offered', () => {
+  const s = P.newGame(1); s.phase = 'perk'; s.offer = ['extra', 'bounce']; P.choosePerk(s, 'extra'); eq(s.ballsLeft, 12);
+  const u = P.newGame(2); u.perks.bumpers = 1; u.perks.wide = 1;
+  for (let i = 0; i < 20; i++) { const o = P.newGame(i + 1); o.perks.bumpers = 1; o.perks.wide = 1; o.phase = 'perk'; o.score = 999; const off = (() => { o.round = 0; return null; })(); }
+  const q = P.newGame(3); q.perks.bumpers = 1; q.perks.wide = 1; q.score = P.TARGETS[0]; q.ballsLeft = 0;
+  const ev = P.step(q); ok(ev.some(e => e.t === 'round')); ok(q.offer.every(id => id === 'bounce' || id === 'extra'));
+});
+t('invalid perk choices are rejected', () => {
+  const s = P.newGame(1); eq(P.choosePerk(s, 'bounce'), false, 'not in perk phase');
+  s.phase = 'perk'; s.offer = ['bounce', 'extra']; eq(P.choosePerk(s, 'wide'), false); eq(s.phase, 'perk');
+});
+t('full run with sensible aim is winnable, with a goal that is not trivial', () => {
+  let wins = 0, r1fail = 0;
+  for (let seed = 1; seed <= 12; seed++) {
+    const r = play(seed, () => 200); if (r.s.phase === 'won') wins++;
+    const lo = play(seed, () => 6).s; if (lo.phase === 'over' && lo.round === 0) r1fail++;
+  }
+  ok(wins >= 6, 'wins ' + wins); ok(r1fail >= 1, 'edge-hugging should sometimes miss round 1');
+});
+console.log(n + ' passed, ' + fail + ' failed');
+process.exit(fail ? 1 : 0);

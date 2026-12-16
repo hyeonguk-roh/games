@@ -1,0 +1,368 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Seam</title>
+<link rel="stylesheet" href="../../kit/kit.css">
+<style>
+:root{--bg:#12141c;--card:#1b1f2d;--ink:#e8eaf3;--dim:#8d93ab;--line:#2a2f45;--a:#ffb703;--a-ink:#1a1300;--bad:#ff6b6b;--hid:#262c40;--hid2:#181c2b}
+html,body{background:var(--bg)}
+body{overscroll-behavior:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.wrap{max-width:30rem;padding-bottom:1rem}
+.top{margin-bottom:.4rem}.top a{color:var(--dim)}
+.stats{margin:.2rem 0 .6rem}
+.stat b{color:var(--ink)}
+.stat.hearts b{letter-spacing:.12em;font-size:1.15rem;color:var(--bad);white-space:nowrap}
+.stat.hearts b i{font-style:normal;display:inline-block}
+.stat.hearts b i.gone{color:var(--line)}
+.stat.hearts.hurt b{animation:hurt .45s ease-out}
+@keyframes hurt{0%{transform:scale(1.35)}100%{transform:scale(1)}}
+.stat.score b{color:var(--a)}
+#stage{width:min(100%,max(16rem,calc(100svh - 23rem)));margin:0 auto;position:relative;will-change:transform;touch-action:manipulation}
+#grid{display:grid;grid-template-columns:repeat(var(--n,7),1fr);gap:clamp(3px,1.1vw,6px);outline:none}
+.tile{position:relative;aspect-ratio:1;border:0;padding:0;border-radius:14%;display:grid;place-items:center;font:700 clamp(1.1rem,6.4vw,1.75rem)/1 Rubik,system-ui,sans-serif;color:var(--ink);
+  background:var(--hid);box-shadow:0 3px 0 #161a28;cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation;transition:transform .06s ease-out,background .1s,box-shadow .06s}
+.tile.hid:hover{background:#2e3550}
+.tile.press{transform:translateY(2px) scale(.89);box-shadow:0 1px 0 #161a28;background:#343c5a}
+.tile.rel{animation:rel .18s ease-out}
+@keyframes rel{0%{transform:scale(.89)}55%{transform:scale(1.07)}100%{transform:scale(1)}}
+.tile.open{background:var(--hid2);box-shadow:inset 0 0 0 1px #232a40;cursor:default}
+.tile.rev{animation:rev .26s cubic-bezier(.2,.9,.3,1.2) both}
+@keyframes rev{0%{transform:scale(.55);filter:brightness(2.2)}60%{transform:scale(1.1);filter:brightness(1.3)}100%{transform:scale(1);filter:none}}
+.tile .s{position:absolute;top:7%;right:10%;font-size:.46em;color:var(--a);font-weight:700}
+.tile.n1{color:#8fb8de}.tile.n2{color:#9ad1b4}.tile.n3{color:#e9a8a0}.tile.n4{color:#c4b0ee}
+.tile.flag{color:var(--a)}
+.tile.flag::after{content:"\2691";font-size:1em}
+.tile.hit{background:#4a1f2a;color:var(--bad);box-shadow:inset 0 0 0 2px var(--bad)}
+.tile.hit::after,.tile.crk::after{content:"\2715"}
+.tile.crk{background:#201a24;color:#a8606a;box-shadow:none}
+.tile.shake{animation:nope .18s}
+@keyframes nope{25%{transform:translateX(-3px)}75%{transform:translateX(3px)}}
+.tile.cur{outline:3px solid var(--a);outline-offset:1px;z-index:1}
+.tile.peeked{box-shadow:inset 0 0 0 2px var(--a)}
+.bloom{position:absolute;left:0;top:0;width:10px;height:10px;margin:-5px 0 0 -5px;border-radius:50%;border:2px solid var(--a);pointer-events:none;opacity:.7;animation:bloom .6s ease-out forwards}
+.bloom.big{border-width:4px;animation-duration:.9s}
+@keyframes bloom{to{transform:scale(var(--k,20));opacity:0}}
+.ft{position:absolute;pointer-events:none;font-weight:700;color:var(--a);transform:translate(-50%,-50%);animation:ft .9s ease-out forwards;text-shadow:0 1px 6px rgba(0,0,0,.6);z-index:3}
+@keyframes ft{0%{opacity:0;transform:translate(-50%,-30%) scale(.7)}15%{opacity:1;transform:translate(-50%,-60%) scale(1.1)}100%{opacity:0;transform:translate(-50%,-190%) scale(1)}}
+#banner{position:absolute;left:0;right:0;top:40%;text-align:center;pointer-events:none;font-weight:700;font-size:clamp(1.6rem,8vw,2.6rem);letter-spacing:-.01em;color:#ffe2a0;text-shadow:0 2px 24px rgba(255,183,3,.5),0 0 4px rgba(0,0,0,.7);opacity:0;z-index:4}
+#banner small{display:block;font-size:.42em;font-weight:500;color:#f3d28c;margin-top:.2em}
+#banner.show{animation:ban 1.4s ease-out both}
+@keyframes ban{0%{opacity:0;transform:scale(.8)}14%{opacity:1;transform:scale(1.05)}25%{transform:scale(1)}78%{opacity:1}100%{opacity:0;transform:scale(1.02) translateY(-8px)}}
+#flash{position:fixed;inset:0;pointer-events:none;opacity:0;z-index:30}
+#flash.bad{background:radial-gradient(circle,transparent 40%,rgba(255,107,107,.35));animation:fl .4s ease-out}
+#flash.good{background:radial-gradient(circle,rgba(255,183,3,.22),transparent 70%);animation:fl .7s ease-out}
+@keyframes fl{0%{opacity:1}100%{opacity:0}}
+.btn{background:var(--a);color:var(--a-ink)}
+.btn.ghost{background:var(--card);color:var(--ink);border:1px solid var(--line);box-shadow:0 2px 0 var(--line)}
+.btn.ghost[aria-pressed=true]{border-color:var(--a);color:var(--a)}
+.row{margin:.6rem 0 .3rem}
+.row .btn{padding:.55rem .6rem;font-size:.92rem}
+.help{font-size:.82rem;margin:.4rem 0}
+.help kbd{font:inherit;border:1px solid var(--line);border-radius:5px;padding:0 .3rem;color:var(--ink)}
+.help b{color:var(--a)}
+dialog{background:var(--card);color:var(--ink);border:1px solid var(--line)}
+dialog p{color:var(--dim)}
+.perks{display:flex;gap:.6rem;margin:.8rem 0 .2rem}
+.perk{flex:1;font:500 1rem Rubik,sans-serif;text-align:left;background:var(--hid);color:var(--ink);border:1px solid var(--line);border-radius:14px;padding:.8rem;cursor:pointer;box-shadow:0 3px 0 #161a28;touch-action:manipulation}
+.perk:active{transform:translateY(2px) scale(.97);box-shadow:none}
+.perk b{display:block;color:var(--a);font-size:1.1rem}
+.perk small{display:block;color:var(--dim);margin-top:.3rem;line-height:1.3}
+.perk i{font-style:normal;float:right;color:var(--dim);font-size:.75rem;border:1px solid var(--line);border-radius:5px;padding:0 .3rem}
+.tog{font:500 .8rem Rubik,sans-serif;background:none;border:1px solid var(--line);color:var(--dim);border-radius:99px;padding:.2rem .7rem;cursor:pointer}
+.tools{display:flex;gap:.5rem;align-items:center;margin-left:auto}
+.tools .sfx-btn{margin-left:0!important}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top"><h1>Seam</h1><div class="tools"><button class="tog" id="motion" type="button" aria-pressed="true">Motion on</button></div><a href="../">All games</a></div>
+  <div class="stats">
+    <div class="stat hearts" id="heartstat"><small>Hearts</small><b id="hearts"></b></div>
+    <div class="stat"><small>Board</small><b id="board">1/5</b></div>
+    <div class="stat score"><small>Score</small><b id="score">0</b></div>
+    <div class="stat"><small>Best</small><b id="best">0</b></div>
+  </div>
+  <div id="stage"><div id="grid" role="grid" aria-label="Seam board" tabindex="0"></div><div id="banner"></div></div>
+  <div class="row">
+    <button class="btn ghost" id="peek" type="button">Peek (P) <span id="peeks">1</span></button>
+    <button class="btn ghost" id="flagmode" type="button" aria-pressed="false">Flag mode (F)</button>
+    <button class="btn ghost" id="restart" type="button">New run (R)</button>
+  </div>
+  <p class="help">Tap a tile to open it. The big number counts cracks in the 4 tiles touching it. The small <b>amber</b> number counts cracks exactly two steps away along its row and column. A crack costs a heart. Long-press, right-click or <kbd>F</kbd> flags. Keys: <kbd>arrows</kbd> move, <kbd>Enter</kbd>/<kbd>Space</kbd> open, <kbd>P</kbd> peek (opens a tile that is safe).</p>
+</div>
+<div id="flash"></div>
+<dialog id="perkdlg"><h2>Board clear</h2><p id="perkmsg">Pick one.</p><div class="perks" id="perks"></div></dialog>
+<dialog id="over"><h2 id="overh">Run over</h2><p id="overmsg"></p><button class="btn" id="again" type="button" autofocus>New run</button></dialog>
+<script src="../../kit/sfx.js"></script>
+<script src="../../kit/kit.js"></script>
+<script src="logic.js"></script>
+<script>
+(() => {
+const KEY_BEST = 'seam:best', KEY_MOTION = 'seam:motion', NB = Seam.LEVELS.length;
+const $ = id => document.getElementById(id);
+const gridEl = $('grid'), stage = $('stage');
+const rmq = matchMedia('(prefers-reduced-motion: reduce)');
+let motion = K.get(KEY_MOTION, null); if (motion === null) motion = !rmq.matches;
+const calm = () => !motion;
+
+let run, tiles = [], cur = {r: 0, c: 0}, showCur = false, flagMode = false, gen = 0, timers = [], trauma = 0, last = performance.now(), raf = 0;
+let press = null, lastAct = 0, shownScore = 0, best = K.get(KEY_BEST, 0), dlgTimer = 0, runSaved = false;
+const seedParam = new URLSearchParams(location.search).get('seed');
+
+// ---------- audio (own context, honours SFX mute) ----------
+let ac = null, master = null;
+function ensureAudio() {
+  if (ac) { if (ac.state === 'suspended') ac.resume(); return; }
+  const C = window.AudioContext || window.webkitAudioContext; if (!C) return;
+  ac = new C(); master = ac.createGain(); master.gain.value = .5; master.connect(ac.destination);
+}
+addEventListener('pointerdown', ensureAudio, {capture: true}); addEventListener('keydown', ensureAudio, {capture: true});
+function tone(f, dur, type = 'triangle', vol = .2, delay = 0, f1 = f) {
+  if (SFX.muted || !ac) return;
+  const t = ac.currentTime + delay, o = ac.createOscillator(), g = ac.createGain();
+  o.type = type; o.frequency.setValueAtTime(f, t); if (f1 !== f) o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + dur);
+  g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + .01); g.gain.exponentialRampToValueAtTime(.0005, t + dur);
+  o.connect(g).connect(master); o.start(t); o.stop(t + dur + .03);
+}
+function noise(dur, vol, hp = 600) {
+  if (SFX.muted || !ac) return;
+  const n = Math.floor(ac.sampleRate * dur), b = ac.createBuffer(1, n, ac.sampleRate), d = b.getChannelData(0);
+  for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n);
+  const s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(); f.type = 'highpass'; f.frequency.value = hp; g.gain.value = vol;
+  s.buffer = b; s.connect(f).connect(g).connect(master); s.start();
+}
+const PENT = [0, 2, 4, 7, 9]; // major pentatonic
+const ladder = (k, root = 262) => root * Math.pow(2, (PENT[k % 5] + 12 * Math.floor(k / 5)) / 12);
+const MAXSTEP = 12;
+const sPress = () => tone(180 + Math.random() * 20, .05, 'sine', .12, 0, 120);
+const sFlag = on => tone(on ? 520 : 400, .07, 'square', .06, 0, on ? 640 : 300);
+const sNope = () => tone(150, .09, 'sine', .1, 0, 110);
+function sWave(step, delay, big) { const f = ladder(Math.min(MAXSTEP, step)); tone(f, .22, 'triangle', .18, delay); if (big) tone(f * 2, .3, 'sine', .06, delay + .01); }
+function sHurt(dead) {
+  tone(220, .28, 'sawtooth', .16, 0, 70); noise(.14, .12, 300);
+  if (dead) { tone(60, .8, 'sine', .4, .05, 35); [392, 330, 262].forEach((f, i) => tone(f, .5, 'sine', .14, .25 + i * .2)); }
+}
+function sClear() {
+  tone(70, .7, 'sine', .35, 0, 40);
+  [0, 1, 2, 3, 4, 5, 7, 9].forEach((k, i) => tone(ladder(k, 330), .45, 'triangle', .15, .06 + i * .07));
+  noise(.3, .04, 4000);
+}
+
+// ---------- board ----------
+const idx = (r, c) => r * run.board.n + c;
+function buildBoard() {
+  const b = run.board; gen++; timers.forEach(clearTimeout); timers = [];
+  gridEl.innerHTML = ''; tiles = []; gridEl.style.setProperty('--n', b.n);
+  gridEl.setAttribute('aria-label', 'Seam board, ' + b.n + ' by ' + b.n);
+  for (let r = 0; r < b.n; r++) for (let c = 0; c < b.n; c++) {
+    const t = document.createElement('div'); t.className = 'tile hid'; t.dataset.r = r; t.dataset.c = c; t.setAttribute('role', 'gridcell'); gridEl.append(t); tiles.push(t);
+  }
+  cur = {r: Math.floor(b.start / b.n), c: b.start % b.n}; paintAll(); updateHud();
+}
+function paint(i, anim) {
+  const b = run.board, t = tiles[i], s = b.st[i], r = (i / b.n) | 0, c = i % b.n;
+  t.className = 'tile';
+  if (s === Seam.OPEN) {
+    const k = Seam.clueAt(b, r, c); t.classList.add('open'); if (k.n) t.classList.add('n' + Math.min(4, k.n));
+    t.innerHTML = (k.n ? k.n : '') + (k.s ? '<span class="s">' + k.s + '</span>' : ''); if (anim && !calm()) t.classList.add('rev');
+    t.setAttribute('aria-label', 'open, ' + k.n + ' touching, ' + k.s + ' seam');
+  } else {
+    t.textContent = ''; t.setAttribute('aria-label', s === Seam.FLAG ? 'flagged' : s === Seam.HIT ? 'crack' : 'closed');
+    t.classList.add(s === Seam.FLAG ? 'flag' : s === Seam.HIT ? 'hit' : 'hid');
+    if (s === Seam.FLAG) t.classList.add('hid');
+  }
+  if (showCur && cur.r === r && cur.c === c) t.classList.add('cur');
+  if (anim && !calm()) t.addEventListener('animationend', () => t.classList.remove('rev', 'rel', 'shake'), {once: true});
+}
+function paintAll() { for (let i = 0; i < tiles.length; i++) paint(i, false); }
+function setCur(r, c) {
+  const n = run.board.n; const o = cur; cur = {r: Math.max(0, Math.min(n - 1, r)), c: Math.max(0, Math.min(n - 1, c))};
+  paint(o.r * n + o.c); paint(cur.r * n + cur.c);
+}
+function later(fn, ms) { const g = gen; if (ms <= 0) return fn(); timers.push(setTimeout(() => { if (g === gen) fn(); }, ms)); }
+
+// ---------- hud ----------
+function updateHud(force) {
+  const hs = $('hearts'); hs.innerHTML = '';
+  for (let i = 0; i < run.slots; i++) { const e = document.createElement('i'); e.textContent = '♥'; if (i >= run.hearts) e.className = 'gone'; hs.append(e); }
+  $('board').textContent = (run.level + 1) + '/' + NB; $('peeks').textContent = run.peeks; $('peek').disabled = run.peeks <= 0 || run.phase !== 'play';
+  $('best').textContent = Math.max(best, run.score);
+  if (force) { shownScore = run.score; $('score').textContent = run.score; }
+}
+function loseHeartFx() { const h = $('heartstat'); h.classList.remove('hurt'); void h.offsetWidth; h.classList.add('hurt'); }
+
+// ---------- effects ----------
+function addTrauma(v) { if (!calm()) { trauma = Math.min(1, trauma + v); if (!raf) { last = performance.now(); raf = requestAnimationFrame(frame); } } }
+function frame(now) {
+  raf = 0; const dt = Math.min(50, now - last); last = now;
+  trauma = Math.max(0, trauma - dt / 1000 * 1.4);
+  if (trauma > 0 && !calm()) {
+    const s = trauma * trauma, t = now / 1000;
+    stage.style.transform = `translate(${(11 * s * (Math.sin(t * 47) + Math.sin(t * 31.7) * .5)).toFixed(2)}px,${(11 * s * (Math.sin(t * 41.3) + Math.sin(t * 27.1) * .5)).toFixed(2)}px) rotate(${(1.5 * s * Math.sin(t * 37)).toFixed(3)}deg)`;
+    raf = requestAnimationFrame(frame);
+  } else stage.style.transform = '';
+  if (shownScore !== run.score) { const d = run.score - shownScore; shownScore += Math.sign(d) * Math.max(1, Math.ceil(Math.abs(d) * .15)); $('score').textContent = shownScore; if (shownScore !== run.score) raf = raf || requestAnimationFrame(frame); }
+}
+function rollScore() { if (calm()) { shownScore = run.score; $('score').textContent = shownScore; } else if (!raf) { last = performance.now(); raf = requestAnimationFrame(frame); } }
+function center(i) { const t = tiles[i], g = gridEl.getBoundingClientRect(), r = t.getBoundingClientRect(), s = stage.getBoundingClientRect(); return {x: r.left + r.width / 2 - s.left, y: r.top + r.height / 2 - s.top, w: r.width, gw: g.width}; }
+function bloom(i, big) {
+  if (calm()) return; const p = center(i), e = document.createElement('div'); e.className = 'bloom' + (big ? ' big' : '');
+  e.style.left = p.x + 'px'; e.style.top = p.y + 'px'; e.style.setProperty('--k', (p.gw / 10 * (big ? 1.7 : 1.1)).toFixed(1)); stage.append(e); setTimeout(() => e.remove(), 1000);
+}
+function floatText(i, txt, size) {
+  const p = center(i), e = document.createElement('div'); e.className = 'ft'; e.textContent = txt; e.style.left = p.x + 'px'; e.style.top = p.y + 'px'; e.style.fontSize = size + 'rem';
+  if (calm()) e.style.animation = 'none'; stage.append(e); setTimeout(() => e.remove(), calm() ? 700 : 950);
+}
+function flash(kind) { if (calm()) return; const f = $('flash'); f.className = ''; void f.offsetWidth; f.className = kind; }
+function banner(title, sub) { const b = $('banner'); b.innerHTML = title + (sub ? '<small>' + sub + '</small>' : ''); b.classList.remove('show'); void b.offsetWidth; b.classList.add('show'); }
+
+// Cascade: tiles appear in waves by flood depth, one pentatonic note per wave, capped.
+function playOpened(list, source, big) {
+  const k = list.length, wave = calm() ? 0 : 46;
+  let maxD = 0; list.forEach(t => { maxD = Math.max(maxD, t.d); });
+  const sw = Math.min(maxD, MAXSTEP);
+  list.forEach(t => { const i = t.r * run.board.n + t.c; later(() => paint(i, true), Math.min(t.d * wave, 640)); });
+  if (!calm()) for (let d = 0; d <= sw; d++) sWave(d + (big ? 0 : 0), d * wave / 1000, k >= 8 && d === sw);
+  else sWave(0, 0, false);
+  const lastMs = Math.min(maxD * wave, 640);
+  if (k >= 8) { bloom(source, k >= 14); addTrauma(k >= 14 ? .3 : .13); }
+  if (k >= 14) later(() => { tone(ladder(MAXSTEP + 1), .5, 'sine', .1); tone(ladder(MAXSTEP - 2), .6, 'sine', .08); }, lastMs);
+  if (k >= 2) floatText(source, '+' + list.length, Math.min(2.2, .95 + k * .05));
+}
+function afterClear(res) {
+  const b = run.board;
+  flash('good'); addTrauma(.45); sClear();
+  banner('Board clear', '+' + res.bonus + ' &middot; ' + run.hearts + ' heart' + (run.hearts === 1 ? '' : 's') + ' left');
+  setTimeout(() => { if (run.phase === 'perk') showPerks(); else if (run.phase === 'won') endRun(true); }, calm() ? 250 : 1100);
+}
+function reveal(res) {
+  const b = run.board, src = res.r * b.n + res.c;
+  if (res.kind === 'crack') {
+    paint(src, true); if (!calm()) tiles[src].classList.add('shake');
+    const dead = res.over; sHurt(dead); addTrauma(dead ? .85 : .55); flash('bad'); loseHeartFx(); updateHud();
+    if (dead) {
+      for (let i = 0; i < b.grid.length; i++) if (b.grid[i] && b.st[i] === Seam.HID) later(() => { tiles[i].className = 'tile crk'; tiles[i].textContent = ''; }, calm() ? 0 : 150 + (i % 7) * 40 + ((i / 7) | 0) * 25);
+      setTimeout(() => endRun(false), calm() ? 300 : 1100);
+    }
+    return;
+  }
+  if (res.kind === 'shield') { paint(src, true); tone(ladder(5), .3, 'sine', .14); tone(ladder(7), .35, 'sine', .1, .06); floatText(src, 'Braced', 1); updateHud(); return; }
+  playOpened(res.opened, src, true);
+  if (res.kind === 'peek') { const t = tiles[src]; later(() => t.classList.add('peeked'), 0); }
+  updateHud(); rollScore();
+  if (res.cleared) later(() => afterClear(res), Math.min(res.opened.reduce((m, t) => Math.max(m, t.d), 0) * (calm() ? 0 : 46), 640) + 60);
+}
+
+// ---------- actions ----------
+function act(fn) { const now = performance.now(); if (now - lastAct < 70) return null; lastAct = now; return fn(); }
+function doOpen(r, c) {
+  const res = act(() => Seam.openCell(run, r, c)); if (!res) return;
+  if (!res.ok) { if (res.reason === 'flag' || res.reason === 'done') { const t = tiles[r * run.board.n + c]; if (res.reason === 'flag' && !calm()) { t.classList.remove('shake'); void t.offsetWidth; t.classList.add('shake'); } sNope(); } return; }
+  reveal(res);
+}
+function doFlag(r, c) {
+  const res = Seam.toggleFlag(run, r, c); if (!res.ok) return false;
+  paint(idx(r, c)); sFlag(res.flagged); if (navigator.vibrate) { try { navigator.vibrate(12); } catch {} } return true;
+}
+function doPeek() {
+  const res = act(() => Seam.peek(run)); if (!res || !res.ok) { if (res === null) return; sNope(); return; }
+  tone(ladder(3), .15, 'sine', .12); reveal(res);
+}
+function showPerks() {
+  const box = $('perks'); box.innerHTML = '';
+  $('perkmsg').textContent = 'Board ' + (run.level + 1) + ' of ' + NB + ' done. Take one for the road.';
+  run.offer.forEach((id, i) => {
+    const p = Seam.PERKS[id], b = document.createElement('button'); b.type = 'button'; b.className = 'perk'; b.dataset.id = id;
+    b.innerHTML = '<i>' + (i + 1) + '</i><b>' + p.name + '</b><small>' + p.desc + '</small>'; b.addEventListener('click', () => pick(id)); box.append(b);
+  });
+  if (!$('perkdlg').open) $('perkdlg').showModal(); box.firstChild.focus();
+}
+function pick(id) {
+  const res = Seam.choosePerk(run, id); if (!res.ok) return;
+  if ($('perkdlg').open) $('perkdlg').close();
+  tone(ladder(4), .16, 'triangle', .16); tone(ladder(7), .2, 'triangle', .14, .07);
+  buildBoard(); shownScore = run.score; $('score').textContent = run.score;
+  introBoard(res.scouted);
+}
+function introBoard(extra) {
+  const b = run.board; const list = b.intro.concat(extra || []);
+  paintAll(); list.forEach(t => { tiles[t.r * b.n + t.c].className = 'tile hid'; tiles[t.r * b.n + t.c].textContent = ''; });
+  playOpened(list.map((t, k) => t), b.start, false);
+  banner('Board ' + (run.level + 1), b.n + '×' + b.n + ' &middot; ' + b.total + ' cracks');
+  updateHud();
+}
+function endRun(won) {
+  if (runSaved) return; runSaved = true;
+  const nb = K.best(KEY_BEST, run.score); if (nb) best = run.score;
+  $('overh').textContent = won ? 'Seam closed' : 'Run over';
+  $('overmsg').textContent = (won ? 'All ' + NB + ' boards cleared. ' : 'Fell on board ' + (run.level + 1) + ' of ' + NB + '. ') + 'Score ' + run.score + (nb && run.score > 0 ? ' – a new best.' : '. Best ' + best + '.');
+  updateHud(); if (won) { flash('good'); [0, 2, 4, 7, 9, 12].forEach((k, i) => tone(ladder(k, 392), .5, 'triangle', .14, i * .09)); }
+  if (!$('over').open) $('over').showModal();
+}
+function start() {
+  clearTimeout(dlgTimer); ['over', 'perkdlg'].forEach(d => { if ($(d).open) $(d).close(); }); runSaved = false; trauma = 0; stage.style.transform = '';
+  run = Seam.newRun(seedParam != null ? +seedParam : (Date.now() ^ (Math.random() * 1e9)) | 0);
+  buildBoard(); updateHud(true); introBoard();
+}
+
+// ---------- pointer ----------
+function tileOf(e) { const t = e.target.closest && e.target.closest('.tile'); return t && gridEl.contains(t) ? t : null; }
+gridEl.addEventListener('contextmenu', e => e.preventDefault());
+gridEl.addEventListener('pointerdown', e => {
+  const t = tileOf(e); if (!t || run.phase !== 'play') return; e.preventDefault();
+  const r = +t.dataset.r, c = +t.dataset.c; showCur = false; setCur(r, c);
+  if (e.button === 2) { doFlag(r, c); return; }
+  if (e.button > 0) return;
+  const st = run.board.st[idx(r, c)];
+  if (st === Seam.OPEN || st === Seam.HIT) return;
+  t.classList.remove('rel'); t.classList.add('press'); sPress();
+  press = {t, r, c, id: e.pointerId, x: e.clientX, y: e.clientY, lp: false, timer: setTimeout(() => { if (press && press.t === t) { press.lp = true; t.classList.remove('press'); doFlag(r, c); } }, 420)};
+});
+addEventListener('pointermove', e => { if (press && e.pointerId === press.id && Math.hypot(e.clientX - press.x, e.clientY - press.y) > 12) cancelPress(); });
+function cancelPress() { if (!press) return; clearTimeout(press.timer); press.t.classList.remove('press'); press = null; }
+addEventListener('pointerup', e => {
+  if (!press || e.pointerId !== press.id) return;
+  const p = press; clearTimeout(p.timer); press = null; p.t.classList.remove('press');
+  if (p.lp) return;
+  if (!calm()) { p.t.classList.add('rel'); }
+  if (flagMode) doFlag(p.r, p.c); else doOpen(p.r, p.c);
+});
+addEventListener('pointercancel', cancelPress);
+
+// ---------- keyboard ----------
+addEventListener('keydown', e => {
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  const k = e.key;
+  if ($('perkdlg').open) { if (k === '1' || k === '2') { const b = $('perks').children[+k - 1]; if (b) { e.preventDefault(); b.click(); } } return; }
+  if ($('over').open) { if (!e.repeat && (k === 'r' || k === 'R')) { e.preventDefault(); start(); } return; }
+  const mv = {ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1], w: [-1, 0], s: [1, 0], a: [0, -1], d: [0, 1]}[k];
+  if (mv) { e.preventDefault(); showCur = true; setCur(cur.r + mv[0], cur.c + mv[1]); return; }
+  if (e.repeat) { if (k === ' ' || k === 'Enter') e.preventDefault(); return; } // holding == tapping
+  if (k === 'Enter' || k === ' ') { if (e.target.closest && e.target.closest('button')) return; e.preventDefault(); showCur = true; setCur(cur.r, cur.c); sPress(); doOpen(cur.r, cur.c); return; }
+  if (k === 'f' || k === 'F') { showCur = true; setCur(cur.r, cur.c); doFlag(cur.r, cur.c); return; }
+  if (k === 'p' || k === 'P') { doPeek(); return; }
+  if (k === 'r' || k === 'R') start();
+});
+
+$('peek').addEventListener('click', doPeek);
+$('peek').addEventListener('keydown', e => e.stopPropagation());
+$('flagmode').addEventListener('click', () => { flagMode = !flagMode; $('flagmode').setAttribute('aria-pressed', String(flagMode)); });
+$('restart').addEventListener('click', start);
+$('restart').addEventListener('keydown', e => e.stopPropagation());
+$('again').addEventListener('click', start);
+$('over').addEventListener('cancel', e => { e.preventDefault(); start(); });
+$('perkdlg').addEventListener('cancel', e => e.preventDefault());
+const motionBtn = $('motion');
+const paintMotion = () => { motionBtn.textContent = motion ? 'Motion on' : 'Motion off'; motionBtn.setAttribute('aria-pressed', String(motion)); };
+motionBtn.addEventListener('click', () => { motion = !motion; K.set(KEY_MOTION, motion); paintMotion(); });
+paintMotion(); SFX.mount();
+
+window.__seam = {get run() { return run; }, open: (r, c) => doOpen(r, c), flag: (r, c) => doFlag(r, c), peek: doPeek, start, pick, get trauma() { return trauma; }, get best() { return best; }};
+start();
+})();
+</script>
+</body>
+</html>

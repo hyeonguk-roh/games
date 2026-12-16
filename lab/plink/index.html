@@ -1,0 +1,282 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Plink</title>
+<link rel="stylesheet" href="../../kit/kit.css">
+<style>
+:root{--bg:#10131c;--card:#1a1f2e;--ink:#e8eaf3;--dim:#8d93ab;--line:#2a3046;--a:#4cc9f0;--a-ink:#10131c;--gold:#ffd166}
+html,body{background:var(--bg);overflow-x:hidden}
+body{overscroll-behavior:none;-webkit-user-select:none;user-select:none}
+.wrap{max-width:30rem;padding:.5rem 1rem 1rem}
+.top{margin-bottom:.4rem}.top a{color:var(--dim)}
+.tog{font:500 .8rem Rubik,sans-serif;background:none;border:1px solid var(--line);color:var(--dim);border-radius:99px;padding:.2rem .7rem;cursor:pointer}
+.tools{display:flex;gap:.5rem;align-items:center;margin-left:auto}
+.tools .sfx-btn{margin-left:0!important}
+.stats{margin:.2rem 0 .4rem}
+.stat b{color:var(--ink)}
+.goal{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:.4rem .7rem;margin-bottom:.5rem}
+.goal .l{display:flex;justify-content:space-between;font-size:.78rem;color:var(--dim)}
+.goal .l b{color:var(--ink);font-variant-numeric:tabular-nums}
+.bar{height:8px;border-radius:4px;background:var(--line);margin-top:.3rem;overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:var(--a);border-radius:4px}
+.bar.done i{background:var(--gold)}
+#stage{position:relative;width:min(100%,max(15rem,calc((100svh - 13.5rem) * .625)));margin:0 auto;touch-action:none;will-change:transform}
+#board{display:block;width:100%;aspect-ratio:400/640;border-radius:14px;background:#0c0f17;touch-action:none;cursor:crosshair;outline:none;-webkit-tap-highlight-color:transparent}
+.help{color:var(--dim);font-size:.8rem;margin:.5rem 0 0;text-align:center}
+.help kbd{font:inherit;border:1px solid var(--line);border-radius:5px;padding:0 .3rem;color:var(--ink)}
+#ov{position:absolute;inset:0;display:none;align-items:center;justify-content:center;background:rgba(10,12,20,.82);border-radius:14px;padding:1rem}
+#ov.show{display:flex}
+#ov .box{text-align:center;width:100%}
+#ov h2{margin:0 0 .2rem;font-size:1.5rem}
+#ov p{color:var(--dim);margin:.2rem 0 .9rem;font-size:.9rem}
+.perks{display:flex;flex-direction:column;gap:.5rem}
+.perk{font:500 1rem Rubik,sans-serif;text-align:left;background:var(--card);color:var(--ink);border:2px solid var(--line);border-radius:12px;padding:.6rem .8rem;cursor:pointer;touch-action:manipulation}
+.perk:hover,.perk:focus-visible{border-color:var(--a)}
+.perk small{display:block;color:var(--dim);font-weight:400;font-size:.8rem}
+.btn{background:var(--a);color:var(--a-ink)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top"><h1>Plink</h1><div class="tools"><button class="tog" id="motion" type="button" aria-pressed="true">Motion on</button></div><a href="../">All games</a></div>
+  <div class="stats">
+    <div class="stat"><small>Score</small><b id="score">0</b></div>
+    <div class="stat"><small>Best</small><b id="best">0</b></div>
+    <div class="stat"><small>Balls left</small><b id="balls">10</b></div>
+  </div>
+  <div class="goal"><div class="l"><span id="rnd">Round 1 of 3</span><span><b id="gs">0</b> / <b id="gt">0</b></span></div><div class="bar" id="bar"><i id="barfill"></i></div></div>
+  <div id="stage">
+    <canvas id="board" tabindex="0" aria-label="Plink board. Arrow keys move the drop point, Space or Enter drops a ball."></canvas>
+    <div id="ov"><div class="box" id="ovbox"></div></div>
+  </div>
+  <p class="help"><kbd>&larr;</kbd><kbd>&rarr;</kbd> aim, <kbd>Space</kbd> drop. Touch: drag to aim, lift to drop.</p>
+</div>
+<script src="../../kit/sfx.js"></script>
+<script src="../../kit/kit.js"></script>
+<script src="logic.js"></script>
+<script>
+(() => {
+const P = Plink, W = P.W, H = P.H;
+const cv = document.getElementById('board'), ctx = cv.getContext('2d');
+const $ = id => document.getElementById(id);
+SFX.mount();
+
+// ---- state ----
+let g = P.newGame((Date.now() & 0x7fffffff) | 1);
+let aim = W / 2, best = K.get('plink-best', 0), shownScore = 0, acc = 0, last = 0;
+const sysReduced = matchMedia('(prefers-reduced-motion: reduce)');
+let motion = K.get('plink-motion', null); if (motion === null) motion = !sysReduced.matches;
+const keys = {}; let holdDrop = false, ptrId = null, touchAim = false;
+let trauma = 0, hitstop = 0, bloom = [], parts = [], floats = [], lit = new Map(), ballFx = new Map(), recorded = false, bank = [0,0,0,0,0,0,0];
+$('best').textContent = best;
+const paintMotion = () => { const b = $('motion'); b.textContent = motion ? 'Motion on' : 'Motion off'; b.setAttribute('aria-pressed', String(motion)); };
+paintMotion();
+$('motion').onclick = () => { motion = !motion; K.set('plink-motion', motion); paintMotion(); };
+
+// ---- canvas sizing (DPR aware) ----
+let scale = 1;
+function fit() {
+  const r = cv.getBoundingClientRect(), d = Math.min(window.devicePixelRatio || 1, 3);
+  cv.width = Math.round(r.width * d); cv.height = Math.round(r.height * d); scale = cv.width / W;
+}
+addEventListener('resize', fit); fit();
+
+// ---- audio: pitched pegs use a small private synth (SFX has fixed voices only) ----
+let ac = null, voices = 0;
+const initAc = () => { if (ac) return; const C = window.AudioContext || window.webkitAudioContext; if (C) { ac = new C(); } };
+addEventListener('pointerdown', initAc); addEventListener('keydown', initAc);
+function blip(f, dur = .11, vol = .13, type = 'triangle') {
+  if (SFX.muted || !ac || voices >= 3) return; if (ac.state === 'suspended') ac.resume();
+  voices++; const t = ac.currentTime, o = ac.createOscillator(), gn = ac.createGain();
+  o.type = type; o.frequency.setValueAtTime(f, t); gn.gain.setValueAtTime(vol, t); gn.gain.exponentialRampToValueAtTime(.001, t + dur);
+  o.connect(gn).connect(ac.destination); o.start(t); o.stop(t + dur + .02);
+}
+function thump(v) {
+  if (SFX.muted || !ac) return; const t = ac.currentTime, o = ac.createOscillator(), gn = ac.createGain();
+  o.type = 'sine'; o.frequency.setValueAtTime(130, t); o.frequency.exponentialRampToValueAtTime(40, t + .35);
+  gn.gain.setValueAtTime(v, t); gn.gain.exponentialRampToValueAtTime(.001, t + .38); o.connect(gn).connect(ac.destination); o.start(t); o.stop(t + .4);
+}
+
+// ---- juice helpers ----
+function burst(x, y, n, speed, col, life = .5) {
+  if (!motion) n = Math.min(n, 4);
+  for (let i = 0; i < n; i++) { const a = Math.random() * 6.283, v = speed * (.4 + Math.random() * .6); parts.push({x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 20, life, max: life, col, r: 1.5 + Math.random() * 2}); }
+  if (parts.length > 220) parts.splice(0, parts.length - 220);
+}
+function onEvents(evs) {
+  for (const e of evs) {
+    if (e.t === 'peg') {
+      lit.set(e.peg, performance.now());
+      ballFx.set(e.ball, {mult: e.mult, t: performance.now()});
+      blip(P.pitchFreq(e.step), .1, e.bumper ? .18 : .12, e.bumper ? 'square' : 'triangle');
+      burst(e.x, e.y, e.bumper ? 6 : 2, e.bumper ? 120 : 50, e.bumper ? '#ffd166' : '#4cc9f0', .3);
+    } else if (e.t === 'wall') {
+      // soft, no sound: walls are not a scoring event
+    } else if (e.t === 'bank') {
+      bank[e.slot] = performance.now();
+      const T = e.tier, x = e.x, y = e.y;
+      floats.push({x: Math.max(40, Math.min(W - 40, x)), y: y - 14, txt: '+' + e.payout, size: 12 + T * 5, life: .5 + T * .2, max: .5 + T * .2, col: T >= 3 ? '#ffd166' : '#e8eaf3'});
+      ballFx.delete(e.ball);
+      SFX.play(['coin', 'coin', 'capture', 'up', 'win'][T]);
+      if (T >= 2) burst(x, y, 8 + T * 8, 90 + T * 50, T >= 3 ? '#ffd166' : '#4cc9f0', .5 + T * .1);
+      if (T >= 1) bloom.push({x, y, r0: 10, r1: 40 + T * 40, life: .35 + T * .1, max: .35 + T * .1, col: T >= 3 ? '255,209,102' : '76,201,240', a: .25 + T * .1});
+      if (motion) { trauma = Math.min(1, trauma + [0, 0, .22, .45, .8][T]); hitstop = Math.max(hitstop, [0, 0, 0, .04, .1][T]); }
+      if (T >= 3) thump(T === 4 ? .5 : .3);
+      hud();
+    } else if (e.t === 'round' || e.t === 'end') {
+      endOfRound(e);
+    }
+  }
+}
+
+// ---- HUD ----
+const fmt = n => Math.round(n).toLocaleString('en');
+function hud() {
+  const tg = P.target(g);
+  $('rnd').textContent = 'Round ' + (g.round + 1) + ' of ' + P.ROUNDS;
+  $('gt').textContent = fmt(tg);
+  $('gs').textContent = fmt(g.score);
+  $('balls').textContent = g.ballsLeft + (g.balls.length ? ' +' + g.balls.length : '');
+  $('barfill').style.width = Math.min(100, g.score / tg * 100) + '%';
+  $('bar').classList.toggle('done', g.score >= tg);
+  $('best').textContent = fmt(Math.max(best, g.score));
+}
+function recordBest() { if (g.score > best) { best = g.score; K.set('plink-best', best); } }
+function endOfRound(e) {
+  recordBest(); hud();
+  const ov = $('ov'), box = $('ovbox');
+  if (e.t === 'round') {
+    box.innerHTML = '<h2>Round ' + (g.round + 1) + ' cleared</h2><p>' + fmt(g.score) + ' of ' + fmt(P.target(g)) + '. Pick one perk.</p><div class="perks"></div>';
+    g.offer.forEach((id, i) => {
+      const b = document.createElement('button'); b.className = 'perk'; b.type = 'button';
+      b.innerHTML = (i + 1) + '. ' + P.PERKS[id].name + '<small>' + P.PERKS[id].desc + '</small>'; b.onclick = () => pick(id); box.querySelector('.perks').append(b);
+    });
+    SFX.play('up');
+  } else {
+    const won = e.won;
+    box.innerHTML = '<h2>' + (won ? 'Run complete' : 'Short of the goal') + '</h2><p>' + fmt(g.score) + (won ? '' : ' of ' + fmt(P.target(g))) + (g.score >= best && g.score > 0 ? ' - new best' : ' - best ' + fmt(best)) + '</p><button class="btn" id="again" type="button">Play again</button>';
+    $('again').onclick = restart; SFX.play(won ? 'win' : 'die');
+  }
+  ov.classList.add('show');
+  const f = ov.querySelector('button'); if (f) setTimeout(() => f.focus({preventScroll: true}), 0);
+}
+function pick(id) {
+  if (!P.choosePerk(g, id)) return;
+  $('ov').classList.remove('show'); SFX.play('buy'); cv.focus({preventScroll: true}); hud();
+}
+function restart() { g = P.newGame((Date.now() & 0x7fffffff) | 1); $('ov').classList.remove('show'); parts = []; floats = []; bloom = []; ballFx.clear(); lit.clear(); shownScore = 0; hud(); cv.focus({preventScroll: true}); }
+hud();
+
+// ---- input ----
+function tryDrop() {
+  const b = P.drop(g, aim);
+  if (b) { SFX.play('click'); hud(); }
+  return b;
+}
+function aimFrom(ev) { const r = cv.getBoundingClientRect(); aim = Math.max(10, Math.min(W - 10, (ev.clientX - r.left) / r.width * W)); }
+cv.addEventListener('pointerdown', ev => {
+  if (ev.button > 0) return; aimFrom(ev); ptrId = ev.pointerId; cv.setPointerCapture?.(ev.pointerId);
+  touchAim = ev.pointerType !== 'mouse';
+  if (!touchAim) { holdDrop = true; tryDrop(); }
+});
+cv.addEventListener('pointermove', ev => { if (ev.pointerType === 'mouse' || ev.pointerId === ptrId) aimFrom(ev); });
+const release = ev => {
+  if (ev.pointerId !== ptrId) return; ptrId = null;
+  if (touchAim && ev.type === 'pointerup') { aimFrom(ev); tryDrop(); }
+  holdDrop = false; touchAim = false;
+};
+cv.addEventListener('pointerup', release); cv.addEventListener('pointercancel', release);
+addEventListener('keydown', ev => {
+  if (g.phase === 'perk') { if (ev.key === '1' || ev.key === '2') { pick(g.offer[+ev.key - 1]); ev.preventDefault(); } return; }
+  if (g.phase !== 'play') return;
+  if (ev.key === 'ArrowLeft' || ev.key === 'ArrowRight' || ev.key === 'a' || ev.key === 'd') { keys[ev.key] = true; ev.preventDefault(); }
+  else if (ev.key === ' ' || ev.key === 'Enter') { ev.preventDefault(); if (!ev.repeat) tryDrop(); holdDrop = true; keys.drop = true; }
+});
+addEventListener('keyup', ev => { delete keys[ev.key]; if (ev.key === ' ' || ev.key === 'Enter') { keys.drop = false; holdDrop = ptrId !== null && !touchAim; } });
+addEventListener('blur', () => { for (const k in keys) delete keys[k]; holdDrop = false; });
+cv.focus({preventScroll: true});
+
+// ---- render ----
+function draw(now) {
+  const c = ctx, s = scale; c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, cv.width, cv.height);
+  c.setTransform(s, 0, 0, s, 0, 0);
+  const T = (now) => now;
+  // slots
+  const e = g.edges;
+  for (let i = 0; i < 7; i++) {
+    const v = P.SLOT_VALUES[i], x0 = e[i], x1 = e[i + 1], age = (now - bank[i]) / 400, f = age < 1 ? 1 - age : 0;
+    c.fillStyle = f > 0 ? 'rgba(76,201,240,' + (.12 + .4 * f) + ')' : (v === 10 ? 'rgba(255,209,102,.1)' : 'rgba(255,255,255,.04)');
+    c.fillRect(x0 + 1, P.SLOT_TOP, x1 - x0 - 2, H - P.SLOT_TOP);
+    c.fillStyle = v === 10 ? '#ffd166' : '#8d93ab'; c.font = '700 ' + (v === 10 ? 22 : 18) + 'px Rubik,sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.fillText('x' + v, (x0 + x1) / 2, P.SLOT_TOP + 46);
+  }
+  c.strokeStyle = '#2a3046'; c.lineWidth = 2; c.beginPath();
+  for (let i = 1; i < 7; i++) { c.moveTo(e[i], P.SLOT_TOP); c.lineTo(e[i], H); } c.stroke();
+  // pegs
+  for (let i = 0; i < g.pegs.length; i++) {
+    const p = g.pegs[i]; if (p.r < 4 && !p.b) continue;
+    const t = lit.get(i), k = t ? Math.max(0, 1 - (now - t) / 350) : 0;
+    c.beginPath(); c.arc(p.x, p.y, p.r + k * 2.5, 0, 6.283);
+    c.fillStyle = p.b ? (k ? '#ffe9a8' : '#c9962e') : (k ? '#ffffff' : '#5b6586'); c.fill();
+    if (k > 0) { c.beginPath(); c.arc(p.x, p.y, p.r + 4 + (1 - k) * 8, 0, 6.283); c.strokeStyle = 'rgba(76,201,240,' + k * .6 + ')'; c.lineWidth = 1.5; c.stroke(); }
+  }
+  c.fillStyle = '#5b6586'; for (const p of g.pegs) if (p.r === 3 && !p.b) { c.beginPath(); c.arc(p.x, p.y, 3, 0, 6.283); c.fill(); }
+  // aim guide
+  if (g.phase === 'play' && g.ballsLeft > 0) {
+    const ready = g.cool <= 0, cd = 1 - g.cool / P.DROP_CD;
+    c.strokeStyle = 'rgba(76,201,240,' + (ready ? .35 : .15) + ')'; c.setLineDash([3, 7]); c.lineWidth = 1.5; c.beginPath(); c.moveTo(aim, 46); c.lineTo(aim, 120); c.stroke(); c.setLineDash([]);
+    c.beginPath(); c.arc(aim, 34, P.BALL_R, 0, 6.283); c.fillStyle = ready ? '#4cc9f0' : 'rgba(76,201,240,.3)'; c.fill();
+    if (!ready) { c.beginPath(); c.arc(aim, 34, P.BALL_R + 4, -1.5708, -1.5708 + 6.283 * cd); c.strokeStyle = 'rgba(76,201,240,.6)'; c.lineWidth = 2; c.stroke(); }
+  }
+  // blooms
+  for (const b of bloom) { const k = 1 - b.life / b.max, r = b.r0 + (b.r1 - b.r0) * (1 - (1 - k) * (1 - k)); c.beginPath(); c.arc(b.x, b.y, r, 0, 6.283); c.fillStyle = 'rgba(' + b.col + ',' + b.a * (1 - k) + ')'; c.fill(); }
+  // balls and their multiplier tags
+  for (const b of g.balls) {
+    c.beginPath(); c.arc(b.x, b.y, P.BALL_R, 0, 6.283); c.fillStyle = '#e8f9ff'; c.fill();
+    const fx = ballFx.get(b.id);
+    if (fx) { const pop = Math.max(0, 1 - (now - fx.t) / 160); c.font = '700 ' + (11 + pop * 4) + 'px Rubik,sans-serif'; c.textAlign = 'center'; c.textBaseline = 'alphabetic'; c.fillStyle = '#4cc9f0'; c.fillText('x' + fx.mult, Math.max(18, Math.min(W - 18, b.x)), b.y - 11); }
+  }
+  // particles + floating payout (drawn last, never over HUD numbers)
+  for (const p of parts) { c.globalAlpha = Math.max(0, p.life / p.max); c.fillStyle = p.col; c.beginPath(); c.arc(p.x, p.y, p.r, 0, 6.283); c.fill(); }
+  c.globalAlpha = 1;
+  for (const f of floats) { const k = 1 - f.life / f.max; c.globalAlpha = Math.min(1, f.life / f.max * 2); c.font = '700 ' + f.size * (k < .12 ? .8 + k * 1.6 : 1) + 'px Rubik,sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = f.col; c.fillText(f.txt, f.x, f.y - k * 36); }
+  c.globalAlpha = 1;
+}
+
+function frame(ts) {
+  const dt = Math.min(.05, (ts - (last || ts)) / 1000); last = ts;
+  voices = 0;
+  // aim by keys
+  const dir = (keys.ArrowRight || keys.d ? 1 : 0) - (keys.ArrowLeft || keys.a ? 1 : 0);
+  if (dir) aim = Math.max(10, Math.min(W - 10, aim + dir * 240 * dt));
+  if (holdDrop && g.phase === 'play') tryDrop(); // cap in logic makes hold == tap rate
+  if (hitstop > 0) hitstop -= dt;
+  else if (g.phase === 'play' || g.balls.length) {
+    acc += dt;
+    while (acc >= P.DT) { acc -= P.DT; const ev = P.step(g); if (ev.length) onEvents(ev); }
+  }
+  // fx decay
+  for (const p of parts) { p.life -= dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 300 * dt; }
+  parts = parts.filter(p => p.life > 0);
+  for (const f of floats) f.life -= dt; floats = floats.filter(f => f.life > 0);
+  for (const b of bloom) b.life -= dt; bloom = bloom.filter(b => b.life > 0);
+  trauma = Math.max(0, trauma - 1.4 * dt);
+  const st = document.getElementById('stage');
+  if (motion && trauma > 0) {
+    const m = trauma * trauma, tt = ts / 1000;
+    st.style.transform = 'translate(' + (10 * m * Math.sin(tt * 61)) + 'px,' + (10 * m * Math.sin(tt * 47 + 1.3)) + 'px) rotate(' + (1.5 * m * Math.sin(tt * 37)) + 'deg)';
+  } else st.style.transform = '';
+  // score roll-up
+  if (shownScore !== g.score) { shownScore += (g.score - shownScore) * Math.min(1, dt * 14); if (Math.abs(g.score - shownScore) < 1) shownScore = g.score; $('score').textContent = fmt(shownScore); }
+  draw(performance.now());
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+window.__plink = {get g() { return g; }, aim: x => { aim = x; }, tryDrop};
+})();
+</script>
+</body>
+</html>
