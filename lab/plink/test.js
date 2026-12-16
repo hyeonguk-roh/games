@@ -185,10 +185,10 @@ t('meta: second chance saves a near miss once', () => {
 });
 t('meta: stars reward deeper runs, total shop takes many runs', () => {
   ok(P.starsFor({round: 0}) === 0 && P.starsFor({round: 5}) === 7 && P.starsFor({round: 10}) > P.starsFor({round: 9}));
-  const total = P.META_IDS.reduce((a, k) => a + P.META[k].costs.reduce((x, y) => x + y, 0), 0); ok(total > 60 && total < 150, 'shop total ' + total);
+  const total = P.META_IDS.reduce((a, k) => a + P.META[k].costs.reduce((x, y) => x + y, 0), 0); ok(total > 200 && total < 400, 'shop total ' + total);
 });
 t('perk values are exact and every stack shows a change', () => {
-  const s = P.newGame(1); s.perks.finale = 2; eq(P.perkNowNext(s, 'finale'), ['last ball x9', 'last ball x27']);
+  const s = P.newGame(1); s.perks.finale = 2; eq(P.perkNowNext(s, 'finale'), ['last ball x6', 'last ball x9']);
   s.perks.split = 1; eq(P.perkNowNext(s, 'split'), ['dropped ball, every 3rd peg: +1 ball', 'dropped ball, every 3rd peg: +2 balls']);
   for (const id of Object.keys(P.PERKS)) if (P.PERKS[id].stack) { const [a, b] = P.perkNowNext(s, id); ok(a !== b, id + ' shows its next stack'); }
 });
@@ -197,5 +197,44 @@ t('the finale ball shows its real multiplier while falling', () => {
   while (s.balls.length && k++ < 120 * 40) for (const e of P.step(s)) { if (e.t === 'peg') pegMult = e.mult; if (e.t === 'bank') bank = e; }
   eq(pegMult, bank.mult, 'tag matches payout multiplier'); ok(bank.mult >= 9);
 });
+const ALL = Object.fromEntries(P.META_IDS.map(k => [k, P.META[k].costs.length]));
+const fall = (s, x, n = 120 * 40) => { const ev = []; P.drop(s, x); let k = 0; while (s.balls.length && k++ < n) ev.push(...P.step(s)); return ev; };
+t('new perks each do something', () => {
+  const runWith = (perks, opts, x = 200) => { let pay = 0, evs = []; for (let i = 1; i <= 12; i++) { const s = P.newGame(i, ALL, opts); Object.assign(s.perks, perks); s.pegs = P.buildPegs(s); s.ballsLeft = 99; const e = fall(s, x); evs.push(...e); pay += s.roundScore; } return {pay, evs}; };
+  const base = runWith({gold: 4});
+  ok(runWith({gold: 4, goldrush: 1}).evs.some(e => e.t === 'spawn' && e.why === 'gold'), 'gold rush spawns');
+  ok(runWith({hole: 3}).evs.some(e => e.t === 'peg' && e.hole), 'black hole is touched');
+  ok(runWith({rebound: 1}, {}, 15).evs.some(e => e.t === 'peg' && e.wall), 'rebound counts walls');
+  ok(runWith({encore: 5}).evs.some(e => e.why === 'encore'), 'encore re-drops');
+  ok(runWith({bumpers: 1, charge: 2}).pay > runWith({bumpers: 1}).pay, 'bumper charge pays more');
+  ok(base.pay > 0);
+});
+t('combo pays more for streaks in the same slot', () => {
+  const s = P.newGame(3); s.perks.combo = 1; s.ballsLeft = 99; s.lastSlot = 3; s.streak = 2;
+  s.balls.push({id: 99, x: 200, y: P.SLOT_TOP + 30, vx: 0, vy: 50, r: 6, hits: 0, gold: 0, since: 0, age: 0, stall: 0, lastPeg: -1, lastT: -1});
+  const e = P.step(s).find(x => x.t === 'bank'); eq(e.streak, 3); eq(e.mult, 2.5);
+});
+t('balls and boards need buying; each one plays differently', () => {
+  eq(P.newGame(1, {}, {ball: 'heavy', board: 'dense'}).ballType, 'standard');
+  eq(P.newGame(1, {}, {ball: 'heavy', board: 'dense'}).board, 'classic');
+  const h = P.newGame(1, ALL, {ball: 'heavy'}); eq(h.ballType, 'heavy'); eq(P.ballsPerRound(h), P.ballsPerRound(P.newGame(1, ALL)) - 3);
+  eq(P.newGame(1, ALL, {ball: 'magnetic'}).perks.gold, 1, 'magnetic starts with gold');
+  const scores = {};
+  for (const board of Object.keys(P.BOARDS)) { const s = P.newGame(5, ALL, {board}); s.ballsLeft = 99; const ev = fall(s, 120); scores[board] = s.roundScore; if (board === 'portals') { const q = P.newGame(5, ALL, {board}); q.ballsLeft = 99; let port = false; for (let x = 20; x < 120 && !port; x += 7) port = fall(q, x).some(e => e.t === 'portal'); ok(port, 'portals teleport'); } }
+  ok(new Set(Object.values(scores)).size > 2, 'boards differ ' + JSON.stringify(scores));
+  const sp = P.newGame(5, ALL, {board: 'spinner'}), p0 = sp.pegs.find(p => p.spin), x0 = p0.x; for (let i = 0; i < 30; i++) P.step(sp); ok(p0.x !== x0, 'spinner pegs move');
+});
+t('ascension: unlocked at round 20, adds twists, pays more stars', () => {
+  eq(P.newGame(1, ALL, {asc: 3}).asc, 0, 'locked levels are ignored');
+  const m = Object.assign({}, ALL, {ascMax: 8});
+  const a0 = P.newGame(1, m), a8 = P.newGame(1, m, {asc: 8});
+  ok(P.target(a8) > P.target(a0)); ok(P.ballsPerRound(a8) < P.ballsPerRound(a0)); eq(a8.rerolls, 0); eq(a8.second, 0);
+  eq(a8.pegs.filter(p => p.c).length, 8); eq(a0.pegs.filter(p => p.c).length, 0);
+  a8.phase = 'perk'; a8.round = 1; a8.offer = null; eq((function () { a8.phase = 'play'; a8.ballsLeft = 0; a8.balls = []; a8.roundScore = 1e12; const e = P.step(a8).find(x => x.t === 'round'); return e.offer.length; })(), 2);
+  const s = P.newGame(1, Object.assign({}, m, {ascMax: 2}), {asc: 2}); s.round = 19; s.ballsLeft = 0; s.roundScore = 0; const end = P.step(s).find(x => x.t === 'end'); eq(end.ascUnlocked, 3);
+  const s2 = P.newGame(1, m, {asc: 2}); s2.round = 19; eq(P.starsFor(s2), 50);
+  eq(P.ascTwists(9).length, 9);
+});
+t('grand finale adds x3 per stack (no runaway)', () => { eq(P.finaleMult(1), 3); eq(P.finaleMult(21), 63); });
 console.log(n + ' passed, ' + fail + ' failed');
 process.exit(fail ? 1 : 0);

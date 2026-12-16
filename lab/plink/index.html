@@ -50,6 +50,14 @@ body{overscroll-behavior:none;-webkit-user-select:none;user-select:none}
 .owned span{font-size:.7rem;color:var(--dim);border:1px solid var(--line);border-radius:99px;padding:0 .45rem}
 .perk .nn{color:var(--gold);margin-top:.15rem}.perk .nn b{color:var(--gold)}
 .perk .own{float:right;color:var(--gold);font-size:.75rem}
+.grp{font-size:.72rem;color:var(--dim);text-transform:uppercase;letter-spacing:.08em;margin:.5rem 0 0}
+.setup{text-align:left;margin:.2rem 0 .7rem;display:grid;gap:.35rem}
+.setup .row{display:flex;flex-wrap:wrap;gap:.3rem;align-items:center}
+.setup .row>span{font-size:.75rem;color:var(--dim);width:4.6rem}
+.chip{font:500 .78rem Rubik,sans-serif;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:99px;padding:.2rem .6rem;cursor:pointer}
+.chip[aria-pressed=true]{border-color:var(--a);background:var(--a);color:var(--a-ink)}
+.setup .tw{font-size:.72rem;color:var(--dim);margin:0}
+#ov .unl{color:var(--gold);font-weight:700}
 </style>
 </head>
 <body>
@@ -79,7 +87,10 @@ SFX.mount();
 
 // ---- state ----
 let meta = K.get('plink-meta', {}), stars = K.get('plink-stars', 0);
-let g = P.newGame((Date.now() & 0x7fffffff) | 1, meta);
+if (!P.ascMax(meta) && K.get('plink-best-round', 0) >= P.ASC_ROUND) { meta = Object.assign({}, meta, {ascMax: 1}); K.set('plink-meta', meta); } // players who already got there
+let setup = K.get('plink-setup', {ball: 'standard', board: 'classic', asc: 0});
+const newRun = () => P.newGame((Date.now() & 0x7fffffff) | 1, meta, setup);
+let g = newRun();
 const paintStars = () => { $('stars').innerHTML = '&#9733; ' + stars; };
 let aim = W / 2, best = K.get('plink-best-round', 0), shownScore = 0, acc = 0, last = 0;
 const sysReduced = matchMedia('(prefers-reduced-motion: reduce)');
@@ -124,19 +135,26 @@ function burst(x, y, n, speed, col, life = .5) {
 function onEvents(evs) {
   for (const e of evs) {
     if (e.t === 'peg') {
-      lit.set(e.peg, performance.now());
+      if (e.peg !== undefined) lit.set(e.peg, performance.now());
+      if (e.curse) burst(e.x, e.y, 6, 90, '#ff5d73', .35);
+      if (e.hole) burst(e.x, e.y, 10, 120, '#b388ff', .4);
       ballFx.set(e.ball, {mult: e.mult, t: performance.now(), finale: e.finale});
       blip(P.pitchFreq(e.step) * (e.gold ? 2 : 1), .1, e.bumper || e.gold ? .18 : .12, e.bumper ? 'square' : 'triangle');
       burst(e.x, e.y, e.bumper || e.gold ? 7 : 2, e.bumper || e.gold ? 130 : 50, e.bumper || e.gold ? '#ffd166' : '#4cc9f0', .3);
     } else if (e.t === 'split') {
       burst(e.x, e.y, 10, 140, '#e8f9ff', .35); blip(660 + 220 * e.into, .08, .1, 'sine');
       if (g.balls.length < 12) floats.push({x: Math.max(40, Math.min(W - 40, e.x)), y: e.y - 10, txt: 'split x' + e.into, size: 13, life: .7, max: .7, col: '#e8f9ff'});
+    } else if (e.t === 'spawn') {
+      burst(e.x, e.y, 8, 120, '#ffd166', .35); blip(990, .07, .09, 'sine');
+      if (g.balls.length < 12) floats.push({x: Math.max(40, Math.min(W - 40, e.x)), y: e.y - 10, txt: e.why === 'encore' ? 'encore!' : '+ball', size: 13, life: .7, max: .7, col: '#ffd166'});
+    } else if (e.t === 'portal') {
+      burst(e.x, e.y, 10, 120, '#b388ff', .35); burst(e.tx, e.ty, 10, 120, '#b388ff', .35); blip(520, .12, .1, 'sine');
     } else if (e.t === 'wall') {
       // soft, no sound: walls are not a scoring event
     } else if (e.t === 'bank') {
       bank[e.slot] = performance.now();
       const T = e.tier, x = e.x, y = e.y;
-      floats.push({x: Math.max(40, Math.min(W - 40, x)), y: y - 14, txt: '+' + fmt(e.payout) + (e.finale ? ' finale' : ''), size: 12 + T * 5, life: .5 + T * .2, max: .5 + T * .2, col: T >= 3 ? '#ffd166' : '#e8eaf3'});
+      floats.push({x: Math.max(40, Math.min(W - 40, x)), y: y - 14, txt: '+' + fmt(e.payout) + (e.finale ? ' finale' : '') + (e.streak ? ' combo ' + (e.streak + 1) : ''), size: 12 + T * 5, life: .5 + T * .2, max: .5 + T * .2, col: T >= 3 ? '#ffd166' : '#e8eaf3'});
       ballFx.delete(e.ball);
       SFX.play(['coin', 'coin', 'capture', 'up', 'win'][T]);
       if (T >= 2) burst(x, y, 8 + T * 8, 90 + T * 50, T >= 3 ? '#ffd166' : '#4cc9f0', .5 + T * .1);
@@ -151,10 +169,11 @@ function onEvents(evs) {
 }
 
 // ---- HUD ----
-const fmt = n => Math.round(n).toLocaleString('en');
+const BIG = ['', 'K', 'M', 'B', 'T', 'Qa', 'Qi', 'Sx', 'Sp', 'Oc', 'No', 'Dc'];
+const fmt = n => { n = Math.round(n); if (Math.abs(n) < 1e6) return n.toLocaleString('en'); const e = Math.floor(Math.log10(Math.abs(n)) / 3); return e < BIG.length ? (n / Math.pow(1000, e)).toFixed(n / Math.pow(1000, e) < 100 ? 2 : 1) + ' ' + BIG[e] : n.toExponential(2).replace('+', ''); };
 function hud() {
   const tg = P.target(g);
-  $('rnd').textContent = 'Round ' + (g.round + 1);
+  $('rnd').textContent = 'Round ' + (g.round + 1) + (g.asc ? ' · Ascension ' + g.asc : '') + (g.ballType !== 'standard' ? ' · ' + P.BALLS[g.ballType].name : '') + (g.board !== 'classic' ? ' · ' + P.BOARDS[g.board].name : '');
   $('gt').textContent = fmt(tg);
   $('gs').textContent = fmt(g.roundScore);
   $('balls').textContent = g.ballsLeft + (g.balls.length ? ' +' + g.balls.length : '');
@@ -169,7 +188,7 @@ function endOfRound(e) {
   recordBest(); hud();
   const ov = $('ov'), box = $('ovbox');
   if (e.t === 'round') {
-    box.innerHTML = '<h2>' + (e.saved ? 'Second chance!' : 'Round ' + (g.round + 1) + ' cleared') + '</h2><p>' + fmt(e.roundScore) + ' of ' + fmt(e.goal) + '. Next goal: ' + fmt(P.target({round: g.round + 1})) + (g.carry ? ' (' + fmt(g.carry) + ' carried over)' : '') + '. Pick one perk.</p><div class="perks"></div>';
+    box.innerHTML = '<h2>' + (e.saved ? 'Second chance!' : 'Round ' + (g.round + 1) + ' cleared') + '</h2><p>' + fmt(e.roundScore) + ' of ' + fmt(e.goal) + '. Next goal: ' + fmt(P.target({round: g.round + 1, asc: g.asc})) + (g.carry ? ' (' + fmt(g.carry) + ' carried over)' : '') + '. Pick one perk.</p><div class="perks"></div>';
     g.offer.forEach((id, i) => {
       const b = document.createElement('button'); b.className = 'perk'; b.type = 'button';
       const [now, next] = P.perkNowNext(g, id);
@@ -180,19 +199,32 @@ function endOfRound(e) {
   } else {
     const nb = e.round + 1 >= best;
     stars += e.stars; K.set('plink-stars', stars); paintStars();
-    box.innerHTML = '<h2>Reached round ' + (e.round + 1) + '</h2><p>' + fmt(e.roundScore) + ' of ' + fmt(e.goal) + ' this round · ' + fmt(g.score) + ' total' + (nb ? ' · new best' : ' · best round ' + best) + '</p><p class="earn">+' + e.stars + ' &#9733; this run · ' + stars + ' &#9733; to spend</p><div class="shop" id="shop"></div><button class="btn" id="again" type="button">Play again</button>';
-    $('again').onclick = restart; SFX.play('die'); renderShop();
+    if (e.ascUnlocked) { meta = Object.assign({}, meta, {ascMax: e.ascUnlocked}); K.set('plink-meta', meta); setup.asc = e.ascUnlocked; }
+    box.innerHTML = '<h2>Reached round ' + (e.round + 1) + '</h2><p>' + fmt(e.roundScore) + ' of ' + fmt(e.goal) + ' this round · ' + fmt(g.score) + ' total' + (nb ? ' · new best' : ' · best round ' + best) + '</p>' + (e.ascUnlocked ? '<p class="unl">Ascension ' + e.ascUnlocked + ' unlocked!</p>' : '') + '<p class="earn">+' + e.stars + ' &#9733; this run · ' + stars + ' &#9733; to spend</p><div class="setup" id="setup"></div><button class="btn" id="again" type="button">Play again</button><div class="shop" id="shop"></div>';
+    $('again').onclick = restart; SFX.play('die'); renderShop(); renderSetup();
   }
   ov.classList.add('show');
-  const f = ov.querySelector('button'); if (f) setTimeout(() => f.focus({preventScroll: true}), 0);
+  const f = ov.querySelector('#again, .perk'); if (f) setTimeout(() => f.focus({preventScroll: true}), 0);
+}
+function renderSetup() {
+  const el = $('setup'); if (!el) return;
+  if (!P.ballOwned(meta, setup.ball)) setup.ball = 'standard'; if (!P.boardOwned(meta, setup.board)) setup.board = 'classic'; setup.asc = Math.min(setup.asc | 0, P.ascMax(meta));
+  const row = (label, key, opts) => '<div class="row"><span>' + label + '</span>' + opts.map(([v, t, tip]) => '<button class="chip" type="button" data-k="' + key + '" data-v="' + v + '" title="' + (tip || '') + '" aria-pressed="' + (String(setup[key]) === String(v)) + '">' + t + '</button>').join('') + '</div>';
+  const balls = Object.keys(P.BALLS).filter(b => P.ballOwned(meta, b)), boards = Object.keys(P.BOARDS).filter(b => P.boardOwned(meta, b));
+  const asc = Array.from({length: P.ascMax(meta) + 1}, (_, i) => [i, i ? 'A' + i : 'Off']);
+  const tw = P.ascTwists(setup.asc);
+  el.innerHTML = (balls.length > 1 ? row('Ball', 'ball', balls.map(b => [b, P.BALLS[b].name, P.BALLS[b].desc])) : '') + (boards.length > 1 ? row('Board', 'board', boards.map(b => [b, P.BOARDS[b].name, P.BOARDS[b].desc])) : '') +
+    (asc.length > 1 ? row('Ascension', 'asc', asc) + (tw.length ? '<p class="tw">' + tw.join(' ') + ' Stars x' + (1 + .5 * setup.asc) + '.</p>' : '') : '<p class="tw">Reach round ' + P.ASC_ROUND + ' to unlock Ascension: harder runs that pay more stars.</p>');
+  for (const b of el.querySelectorAll('.chip')) b.onclick = () => { setup[b.dataset.k] = b.dataset.k === 'asc' ? +b.dataset.v : b.dataset.v; K.set('plink-setup', setup); SFX.play('click'); renderSetup(); };
 }
 function renderShop() {
-  const el = $('shop'); if (!el) return; el.innerHTML = '';
+  const el = $('shop'); if (!el) return; el.innerHTML = ''; let grp = '';
   for (const k of P.META_IDS) {
+    if (P.META[k].group !== grp) { grp = P.META[k].group; const h = document.createElement('p'); h.className = 'grp'; h.textContent = grp; el.append(h); }
     const m = P.META[k], lv = P.metaLevel(meta, k), max = m.costs.length, c = P.metaCost(meta, k), row = document.createElement('div');
     row.className = 'item';
     row.innerHTML = '<b>' + m.name + (max > 1 ? ' <span class="pips">' + '&#9679;'.repeat(lv) + '&#9675;'.repeat(max - lv) + '</span>' : '') + '</b><small>' + m.desc + '</small><button type="button"' + (c === undefined || stars < c ? ' disabled' : '') + '>' + (c === undefined ? (max > 1 ? 'Max' : 'Owned') : c + ' &#9733;') + '</button>';
-    row.querySelector('button').onclick = () => { const r = P.buy(meta, stars, k); if (!r) return; meta = r.meta; stars = r.stars; K.set('plink-meta', meta); K.set('plink-stars', stars); paintStars(); SFX.play('buy'); renderShop(); };
+    row.querySelector('button').onclick = () => { const r = P.buy(meta, stars, k); if (!r) return; meta = r.meta; stars = r.stars; K.set('plink-meta', meta); K.set('plink-stars', stars); paintStars(); SFX.play('buy'); renderShop(); renderSetup(); };
     el.append(row);
   }
 }
@@ -201,7 +233,7 @@ function pick(id) {
   if (!P.choosePerk(g, id)) return;
   $('ov').classList.remove('show'); SFX.play('buy'); cv.focus({preventScroll: true}); hud();
 }
-function restart() { g = P.newGame((Date.now() & 0x7fffffff) | 1, meta); $('ov').classList.remove('show'); parts = []; floats = []; bloom = []; ballFx.clear(); lit.clear(); shownScore = 0; hud(); cv.focus({preventScroll: true}); }
+function restart() { K.set('plink-setup', setup); g = newRun(); $('ov').classList.remove('show'); parts = []; floats = []; bloom = []; ballFx.clear(); lit.clear(); shownScore = 0; hud(); cv.focus({preventScroll: true}); }
 hud(); paintStars();
 
 // ---- input ----
@@ -234,6 +266,7 @@ addEventListener('blur', () => { for (const k in keys) delete keys[k]; holdDrop 
 cv.focus({preventScroll: true});
 
 // ---- render ----
+const BALL_COL = {standard: '#e8f9ff', heavy: '#9fb3c8', ghost: '#d9ccff', bouncy: '#7cf0b0', magnetic: '#ff9e6b'};
 function draw(now) {
   const c = ctx, s = scale; c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, cv.width, cv.height);
   c.setTransform(s, 0, 0, s, 0, 0);
@@ -251,26 +284,29 @@ function draw(now) {
   for (let i = 1; i < 7; i++) { c.moveTo(e[i], P.SLOT_TOP); c.lineTo(e[i], H); } c.stroke();
   // pegs
   for (let i = 0; i < g.pegs.length; i++) {
-    const p = g.pegs[i]; if (p.r < 4 && !p.b) continue;
+    const p = g.pegs[i]; if (p.div) continue;
     const t = lit.get(i), k = t ? Math.max(0, 1 - (now - t) / 350) : 0;
     c.beginPath(); c.arc(p.x, p.y, p.r + k * 2.5, 0, 6.283);
-    c.fillStyle = p.b ? (k ? '#ffe9a8' : '#c9962e') : p.g ? (k ? '#fff3c4' : '#ffd166') : (k ? '#ffffff' : '#5b6586'); c.fill();
+    c.fillStyle = p.h ? '#05060a' : p.c ? (k ? '#ffb3bd' : '#c23a4f') : p.b ? (k ? '#ffe9a8' : '#c9962e') : p.g ? (k ? '#fff3c4' : '#ffd166') : (k ? '#ffffff' : '#5b6586'); c.fill();
+    if (p.h) { for (let j = 0; j < 3; j++) { c.beginPath(); c.arc(p.x, p.y, p.r + 3 + j * 4 + (now / 90 % 4), 0, 6.283); c.strokeStyle = 'rgba(179,136,255,' + (.45 - j * .13) + ')'; c.lineWidth = 1.5; c.stroke(); } }
+    if (p.c) { c.strokeStyle = '#ff5d73'; c.lineWidth = 1.2; c.beginPath(); c.moveTo(p.x - 2.5, p.y - 2.5); c.lineTo(p.x + 2.5, p.y + 2.5); c.moveTo(p.x + 2.5, p.y - 2.5); c.lineTo(p.x - 2.5, p.y + 2.5); c.stroke(); }
     if (p.g) { c.beginPath(); c.arc(p.x, p.y, p.r + 3, 0, 6.283); c.strokeStyle = 'rgba(255,209,102,.35)'; c.lineWidth = 1.5; c.stroke(); }
     if (k > 0) { c.beginPath(); c.arc(p.x, p.y, p.r + 4 + (1 - k) * 8, 0, 6.283); c.strokeStyle = 'rgba(76,201,240,' + k * .6 + ')'; c.lineWidth = 1.5; c.stroke(); }
   }
-  c.fillStyle = '#5b6586'; for (const p of g.pegs) if (p.r === 3 && !p.b) { c.beginPath(); c.arc(p.x, p.y, 3, 0, 6.283); c.fill(); }
+  if (g.board === 'portals') for (const q of P.PORTALS) { const sp = now / 300; c.lineWidth = 3; c.strokeStyle = '#b388ff'; c.beginPath(); c.arc(q.x, q.y, q.r, sp, sp + 4.7); c.stroke(); c.lineWidth = 1.5; c.strokeStyle = 'rgba(179,136,255,.35)'; c.beginPath(); c.arc(q.tx, q.ty, 9, 0, 6.283); c.stroke(); }
+  c.fillStyle = '#5b6586'; for (const p of g.pegs) if (p.div) { c.beginPath(); c.arc(p.x, p.y, 3, 0, 6.283); c.fill(); }
   // aim guide
   if (g.phase === 'play' && g.ballsLeft > 0) {
     const ready = g.cool <= 0, cd = 1 - g.cool / P.DROP_CD;
     c.strokeStyle = 'rgba(76,201,240,' + (ready ? .35 : .15) + ')'; c.setLineDash([3, 7]); c.lineWidth = 1.5; c.beginPath(); c.moveTo(aim, 46); c.lineTo(aim, 120); c.stroke(); c.setLineDash([]);
-    c.beginPath(); c.arc(aim, 34, P.BALL_R, 0, 6.283); c.fillStyle = ready ? '#4cc9f0' : 'rgba(76,201,240,.3)'; c.fill();
+    c.beginPath(); c.arc(aim, 34, P.BALLS[g.ballType].r, 0, 6.283); c.fillStyle = ready ? '#4cc9f0' : 'rgba(76,201,240,.3)'; c.fill();
     if (!ready) { c.beginPath(); c.arc(aim, 34, P.BALL_R + 4, -1.5708, -1.5708 + 6.283 * cd); c.strokeStyle = 'rgba(76,201,240,.6)'; c.lineWidth = 2; c.stroke(); }
   }
   // blooms
   for (const b of bloom) { const k = 1 - b.life / b.max, r = b.r0 + (b.r1 - b.r0) * (1 - (1 - k) * (1 - k)); c.beginPath(); c.arc(b.x, b.y, r, 0, 6.283); c.fillStyle = 'rgba(' + b.col + ',' + b.a * (1 - k) + ')'; c.fill(); }
   // balls and their multiplier tags
   for (const b of g.balls) {
-    c.beginPath(); c.arc(b.x, b.y, P.BALL_R, 0, 6.283); c.fillStyle = b.finale ? '#ffd166' : '#e8f9ff'; c.fill();
+    c.beginPath(); c.arc(b.x, b.y, b.r || P.BALL_R, 0, 6.283); c.fillStyle = b.finale ? '#ffd166' : BALL_COL[g.ballType]; c.globalAlpha = g.ballType === 'ghost' ? .6 : 1; c.fill(); c.globalAlpha = 1;
     const fx = ballFx.get(b.id);
     if (fx && (g.balls.length <= 25 || fx.finale)) { const pop = Math.max(0, 1 - (now - fx.t) / 160); c.font = '700 ' + (11 + pop * 4 + (fx.finale ? 4 : 0)) + 'px Rubik,sans-serif'; c.textAlign = 'center'; c.textBaseline = 'alphabetic'; c.fillStyle = fx.finale ? '#ffd166' : '#4cc9f0'; c.fillText('x' + fmt(fx.mult), Math.max(18, Math.min(W - 18, b.x)), b.y - 11); }
   }
