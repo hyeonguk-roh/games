@@ -362,7 +362,7 @@ function spawnShot(t, i, mul = 1, isEcho = false) {
   } else if (k === "shell") {
     const aimD = Math.max(120, Math.min(800 * L.mult("speed", t.stats.speed), Math.hypot(t.ax - t.x, t.ay - t.y)));
     const a = tp.base + (Math.random() - .5) * S.spread * 2, tx = t.x + Math.cos(a) * aimD, ty = t.y + Math.sin(a) * aimD;
-    add(mkShot(t, "shell", tp.x, tp.y, 0, 0, { x0: tp.x, y0: tp.y, tx, ty, dur: Math.max(.35, Math.min(.95, aimD / S.spd)), r: S.r }));
+    add(mkShot(t, "shell", tp.x, tp.y, 0, 0, { life: Infinity, x0: tp.x, y0: tp.y, tx, ty, dur: Math.max(.35, Math.min(.95, aimD / S.spd)), r: S.r }));
   } else if (k === "drone") {
     add(mkShot(t, "drone", tp.x, tp.y, Math.cos(tp.base) * S.spd, Math.sin(tp.base) * S.spd, { hits: 5 + 2 * t.stats.pierce, life: Infinity }));
     t.drones++;
