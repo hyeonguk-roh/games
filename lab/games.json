@@ -157,6 +157,18 @@
   "accent": "#7ae7c7"
  },
  {
+  "slug": "onepeg",
+  "title": "One Peg",
+  "pitch": "A feel test: one ball, one peg, five slots. Aim, drop, and try to hit the peg (x2) and still land in the 5.",
+  "tags": [
+   "physics",
+   "prototype"
+  ],
+  "added": "2026-12-16",
+  "by": "owner session",
+  "accent": "#7ae7c7"
+ },
+ {
   "slug": "reagent",
   "title": "Reagent",
   "pitch": "Pour sand, water, oil, seed, acid, fire and lava onto a grid and watch them react. Every new reaction you provoke is logged in a Codex of 15; optional commissions give you goals.",

@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>One Peg</title>
+<link rel="stylesheet" href="../../kit/kit.css">
+<style>
+:root{--bg:#0f1219;--ink:#e8eaf3;--dim:#8d93ab;--a:#7ae7c7}
+html,body{background:var(--bg);overflow:hidden}
+body{overscroll-behavior:none;-webkit-user-select:none;user-select:none}
+.wrap{max-width:30rem;padding:.5rem 1rem 1rem;text-align:center}
+.top{display:flex;justify-content:space-between;align-items:center}.top a{color:var(--dim)}
+.n{font:700 clamp(2.4rem,9vw,3.6rem)/1 Rubik,sans-serif;font-variant-numeric:tabular-nums;margin:.3rem 0 .5rem;display:inline-block}
+.n small{font-size:.4em;color:var(--dim);font-weight:500;margin-left:.3rem}
+#board{display:block;margin:0 auto;width:min(100%,calc((100svh - 9rem) * .625));aspect-ratio:400/640;border-radius:14px;background:#0a0d14;touch-action:none;cursor:crosshair}
+.help{color:var(--dim);font-size:.8rem;margin:.5rem 0 0}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top"><a href="../">&larr; Lab</a><span></span></div>
+  <div class="n" id="n">0<small>balls</small></div>
+  <canvas id="board" width="800" height="1280"></canvas>
+  <p class="help">Aim, then click or tap to drop. Hitting the peg doubles the slot.</p>
+</div>
+<script src="../../kit/sfx.js"></script>
+<script>
+SFX.mount();
+const W = 400, H = 640, BR = 9, PR = 11, PEG = {x: 200, y: 300}, G = 900, SLOT_TOP = 560, DROP_Y = 40;
+const SLOTS = [1, 2, 5, 2, 1], SW = W / SLOTS.length;
+const cv = document.getElementById('board'), c = cv.getContext('2d'), nEl = document.getElementById('n');
+let total = +(localStorage.getItem('onepeg') || 0), shown = total, aim = W / 2, ball = null;
+let pegGlow = 0, rings = [], floats = [], slotFlash = SLOTS.map(() => 0), shake = 0, bump = 0;
+let ac; function tone(f, dur, type = 'sine', vol = .25) {
+  if (SFX.muted) return; ac ||= new AudioContext(); const t = ac.currentTime, o = ac.createOscillator(), g = ac.createGain();
+  o.type = type; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(f * .5, t + dur);
+  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.001, t + dur); o.connect(g).connect(ac.destination); o.start(t); o.stop(t + dur);
+}
+function setAim(e) { const r = cv.getBoundingClientRect(); aim = Math.max(BR + 2, Math.min(W - BR - 2, (e.clientX - r.left) / r.width * W)); }
+cv.addEventListener('pointermove', setAim);
+cv.addEventListener('pointerdown', e => { setAim(e); if (ball) return; ball = {x: aim, y: DROP_Y, vx: 0, vy: 0, hit: false}; SFX.play('click'); });
+
+function step(dt) {
+  const b = ball; if (!b) return;
+  b.vy += G * dt; b.x += b.vx * dt; b.y += b.vy * dt;
+  if (b.x < BR) { b.x = BR; b.vx = Math.abs(b.vx) * .5; } else if (b.x > W - BR) { b.x = W - BR; b.vx = -Math.abs(b.vx) * .5; }
+  const dx = b.x - PEG.x, dy = b.y - PEG.y, d = Math.hypot(dx, dy), rs = BR + PR;
+  if (d < rs) {
+    const nx = dx / (d || 1e-4), ny = dy / (d || 1e-4), vn = b.vx * nx + b.vy * ny; b.x = PEG.x + nx * rs; b.y = PEG.y + ny * rs;
+    if (vn < 0) {
+      b.vx -= 1.6 * vn * nx; b.vy -= 1.6 * vn * ny; if (Math.abs(nx) < .05) b.vx += (Math.random() - .5) * 60;
+      if (-vn > 40) { pegGlow = 1; rings.push({r: PR, life: 1}); tone(b.hit ? 990 : 660, .25, 'triangle'); if (!b.hit) floats.push({x: PEG.x, y: PEG.y - 26, txt: 'x2', life: 1, col: '#7ae7c7', size: 22}); b.hit = true; shake = Math.max(shake, .25); }
+    }
+  }
+  if (b.y > SLOT_TOP) { const i = Math.floor(b.x / SW), lo = i * SW + BR, hi = (i + 1) * SW - BR; if (b.x < lo) { b.x = lo; b.vx = Math.abs(b.vx) * .3; } else if (b.x > hi) { b.x = hi; b.vx = -Math.abs(b.vx) * .3; } }
+  if (b.y > H - BR - 6) {
+    const i = Math.min(SLOTS.length - 1, Math.floor(b.x / SW)), v = SLOTS[i] * (b.hit ? 2 : 1);
+    total += v; localStorage.setItem('onepeg', total); slotFlash[i] = 1; bump = 1;
+    floats.push({x: (i + .5) * SW, y: SLOT_TOP - 20, txt: '+' + v, life: 1.2, col: v >= 10 ? '#ffd166' : '#e8eaf3', size: 18 + v * 1.6});
+    SFX.play(v >= 10 ? 'win' : v >= 4 ? 'up' : 'coin'); shake = Math.max(shake, Math.min(1, v / 10)); ball = null;
+  }
+}
+
+let last = performance.now(), acc = 0;
+function frame(now) {
+  const dt = Math.min(.05, (now - last) / 1000); last = now; acc += dt;
+  while (acc >= 1 / 240) { step(1 / 240); acc -= 1 / 240; }
+  pegGlow *= .9; bump *= .85; shake *= .88; for (let i = 0; i < SLOTS.length; i++) slotFlash[i] *= .93;
+  rings = rings.filter(r => (r.life -= dt * 2, r.r += dt * 90, r.life > 0)); floats = floats.filter(f => (f.life -= dt, f.y -= dt * 40, f.life > 0));
+  shown += (total - shown) * .2; if (Math.abs(total - shown) < .5) shown = total;
+  nEl.firstChild.nodeValue = Math.round(shown).toLocaleString(); nEl.style.transform = `scale(${1 + bump * .12})`;
+  draw(); requestAnimationFrame(frame);
+}
+function draw() {
+  c.setTransform(2, 0, 0, 2, 0, 0); c.clearRect(0, 0, W, H);
+  if (shake > .01 && !matchMedia('(prefers-reduced-motion: reduce)').matches) c.translate((Math.random() - .5) * 10 * shake, (Math.random() - .5) * 10 * shake);
+  c.textAlign = 'center'; c.textBaseline = 'middle';
+  for (let i = 0; i < SLOTS.length; i++) {
+    const f = slotFlash[i], x = i * SW;
+    c.fillStyle = `rgba(122,231,199,${.06 + f * .5})`; c.fillRect(x + 3, SLOT_TOP, SW - 6, H - SLOT_TOP - 3);
+    c.fillStyle = f > .1 ? '#fff' : SLOTS[i] === 5 ? '#ffd166' : '#8d93ab'; c.font = `700 ${22 + f * 10}px Rubik,sans-serif`; c.fillText(SLOTS[i], x + SW / 2, (SLOT_TOP + H) / 2);
+  }
+  c.strokeStyle = '#283044'; c.lineWidth = 2; for (let i = 1; i < SLOTS.length; i++) { c.beginPath(); c.moveTo(i * SW, SLOT_TOP); c.lineTo(i * SW, H); c.stroke(); }
+  for (const r of rings) { c.strokeStyle = `rgba(122,231,199,${r.life})`; c.lineWidth = 3; c.beginPath(); c.arc(PEG.x, PEG.y, r.r, 0, 7); c.stroke(); }
+  c.shadowColor = '#7ae7c7'; c.shadowBlur = 8 + pegGlow * 30; c.fillStyle = pegGlow > .2 ? '#fff' : '#7ae7c7';
+  c.beginPath(); c.arc(PEG.x, PEG.y, PR * (1 + pegGlow * .3), 0, 7); c.fill(); c.shadowBlur = 0;
+  if (!ball) { c.setLineDash([4, 8]); c.strokeStyle = 'rgba(141,147,171,.35)'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(aim, DROP_Y); c.lineTo(aim, SLOT_TOP); c.stroke(); c.setLineDash([]); }
+  const b = ball || {x: aim, y: DROP_Y, hit: false};
+  c.globalAlpha = ball ? 1 : .55; c.fillStyle = b.hit ? '#7ae7c7' : '#fff'; c.beginPath(); c.arc(b.x, b.y, BR, 0, 7); c.fill(); c.globalAlpha = 1;
+  for (const f of floats) { c.globalAlpha = Math.min(1, f.life * 2); c.fillStyle = f.col; c.font = `800 ${f.size}px Rubik,sans-serif`; c.fillText(f.txt, f.x, f.y); } c.globalAlpha = 1;
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
