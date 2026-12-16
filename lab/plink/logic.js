@@ -1,4 +1,5 @@
 // Plink: pure rules + deterministic fixed-step physics. No DOM. Works in browser (global Plink) and node.
+// Endless: every round has its own goal, goals grow each round, perks stack (some multiply) to keep up.
 (function (root) {
   const W = 400, H = 640, DT = 1 / 120;
   const BALL_R = 6, PEG_R = 4, BUMPER_R = 8;
@@ -6,17 +7,22 @@
   const DROP_CD = 0.25;            // seconds of sim time between drops, hard cap
   const DROP_Y = 34, SLOT_TOP = 548, BANK_Y = SLOT_TOP + 18;
   const SLOT_VALUES = [6, 3, 2, 10, 2, 3, 6];
-  const BALLS_PER_ROUND = 10, ROUNDS = 3;
-  const TARGETS = [300, 780, 1400];  // cumulative score needed at the end of each round
+  const BALLS_PER_ROUND = 10, GRID_PEGS = 77, MAX_BALLS = 60;
   const PENT = [0, 2, 4, 7, 9];     // pentatonic ladder (semitones within an octave)
   const MAX_STEP = 10;              // 2 octaves
   const MAX_LIFE = 30;
 
   const PERKS = {
-    bounce: {id: 'bounce', name: '+1 per bounce', desc: 'Every peg hit adds 1 more to the ball multiplier.', stack: true},
-    bumpers: {id: 'bumpers', name: 'Bumper row', desc: 'A row of bouncy bumpers above the slots. They kick hard.', stack: false},
-    wide: {id: 'wide', name: 'Wider centre slot', desc: 'The x10 centre slot grows by half.', stack: false},
-    extra: {id: 'extra', name: '+2 balls a round', desc: 'Every round gives you two more balls.', stack: true},
+    bounce:   {id: 'bounce',   name: '+1 per bounce',      desc: 'Every peg hit adds 1 more to the ball multiplier.', stack: true},
+    extra:    {id: 'extra',    name: '+2 balls a round',   desc: 'Every round gives you two more balls.', stack: true},
+    gold:     {id: 'gold',     name: 'Gold pegs',          desc: 'Three pegs turn gold. Each gold peg a ball hits multiplies it by 1.5.', stack: true},
+    slots:    {id: 'slots',    name: 'Richer slots',       desc: 'Every slot pays 40% more.', stack: true},
+    split:    {id: 'split',    name: 'Splitter',           desc: 'Balls split in two on their 3rd peg (and again every 3 more, per stack).', stack: true},
+    finale:   {id: 'finale',   name: 'Grand finale',       desc: 'The last ball of each round pays x3.', stack: true},
+    bumpers:  {id: 'bumpers',  name: 'Bumper row',         desc: 'A row of bouncy bumpers above the slots. They kick hard.', stack: false},
+    wide:     {id: 'wide',     name: 'Wider centre slot',  desc: 'The x10 centre slot grows by half.', stack: false},
+    magnet:   {id: 'magnet',   name: 'Centre magnet',      desc: 'Falling balls drift gently toward the x10 slot.', stack: false},
+    overflow: {id: 'overflow', name: 'Overflow',           desc: 'Score past a round\'s goal carries into the next round.', stack: false},
   };
   const PERK_IDS = Object.keys(PERKS);
 
@@ -39,55 +45,66 @@
     return edges.length - 2;
   }
 
-  function buildPegs(perks) {
+  function buildPegs(perks, goldOrder) {
     const pegs = [];
     for (let row = 0; row < 9; row++) {
       const y = 130 + row * 42, odd = row % 2;
       const n = odd ? 8 : 9, x0 = odd ? 46 : 24;
-      for (let i = 0; i < n; i++) pegs.push({x: x0 + i * 44, y, r: PEG_R, b: false});
+      for (let i = 0; i < n; i++) pegs.push({x: x0 + i * 44, y, r: PEG_R, b: false, g: false});
     }
+    if (goldOrder) for (const i of goldOrder.slice(0, Math.min(GRID_PEGS, 3 * perks.gold))) pegs[i].g = true;
     const edges = slotEdges(perks.wide > 0);
-    for (let i = 1; i < edges.length - 1; i++) pegs.push({x: edges[i], y: SLOT_TOP, r: 3, b: false}); // divider tops
-    if (perks.bumpers > 0) for (let i = 0; i < edges.length - 1; i++) pegs.push({x: (edges[i] + edges[i + 1]) / 2, y: 506, r: BUMPER_R, b: true});
+    for (let i = 1; i < edges.length - 1; i++) pegs.push({x: edges[i], y: SLOT_TOP, r: 3, b: false, g: false}); // divider tops
+    if (perks.bumpers > 0) for (let i = 0; i < edges.length - 1; i++) pegs.push({x: (edges[i] + edges[i + 1]) / 2, y: 506, r: BUMPER_R, b: true, g: false});
     return pegs;
   }
 
   function newGame(seed) {
     const s = {
       seed: (seed | 0) || 1, time: 0, cool: 0, round: 0, phase: 'play', score: 0,
-      perks: {bounce: 0, bumpers: 0, wide: 0, extra: 0}, offer: null,
-      balls: [], nextId: 1, ballsLeft: BALLS_PER_ROUND, dropped: 0, roundScore: 0, banked: 0,
+      perks: Object.fromEntries(PERK_IDS.map(k => [k, 0])), offer: null,
+      balls: [], nextId: 1, ballsLeft: BALLS_PER_ROUND, dropped: 0, roundScore: 0, banked: 0, carry: 0,
     };
-    s.edges = slotEdges(false); s.pegs = buildPegs(s.perks);
+    const order = Array.from({length: GRID_PEGS}, (_, i) => i);
+    for (let i = order.length - 1; i > 0; i--) { const j = Math.floor(rngNext(s) * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; }
+    s.goldOrder = order;
+    s.edges = slotEdges(false); s.pegs = buildPegs(s.perks, s.goldOrder);
     return s;
   }
   const ballsPerRound = s => BALLS_PER_ROUND + 2 * s.perks.extra;
-  const target = s => TARGETS[Math.min(s.round, ROUNDS - 1)];
-  const multOf = (s, hits) => 1 + hits * (1 + s.perks.bounce);
+  const target = s => Math.round(260 * Math.pow(1.42, s.round) * Math.pow(1.006, s.round * s.round) / 10) * 10; // goal for this round alone
+  const multOf = (s, hits, gold = 0) => (1 + hits * (1 + s.perks.bounce)) * Math.pow(1.5, Math.min(gold, 12));
+  const slotValue = (s, i) => Math.round(SLOT_VALUES[i] * Math.pow(1.4, s.perks.slots));
   const stepOf = hits => Math.max(0, Math.min(MAX_STEP, hits - 1));
   function pitchSemis(step) { step = Math.max(0, Math.min(MAX_STEP, step)); return 12 * Math.floor(step / 5) + PENT[step % 5]; }
   function pitchFreq(step, base = 330) { return base * Math.pow(2, pitchSemis(step) / 12); }
-  // Juice tier of a payout: 0 tick .. 4 climax.
-  function payoutTier(p) { return p < 20 ? 0 : p < 60 ? 1 : p < 140 ? 2 : p < 280 ? 3 : 4; }
+  // Juice tier of a payout, relative to the round's goal so late rounds still climax: 0 tick .. 4 climax.
+  function payoutTier(p, goal = 300) { const r = p / goal; return r < .066 ? 0 : r < .2 ? 1 : r < .46 ? 2 : r < .93 ? 3 : 4; }
 
+  function newBall(s, x, y, vx, vy, from) {
+    return {id: s.nextId++, x, y, vx, vy, hits: from ? from.hits : 0, gold: from ? from.gold : 0, finale: from ? from.finale : false,
+      splits: from ? from.splits : 0, age: 0, stall: 0, lastPeg: from ? from.lastPeg : -1, lastT: from ? from.lastT : -1};
+  }
   // Returns the new ball, or null when the cap / phase / supply says no. Extra attempts are simply ignored.
   function drop(s, x) {
     if (s.phase !== 'play' || s.ballsLeft <= 0 || s.cool > 0) return null;
     x = Math.max(BALL_R + 4, Math.min(W - BALL_R - 4, x));
-    const b = {id: s.nextId++, x: x + (rngNext(s) - 0.5) * 0.6, y: DROP_Y, vx: (rngNext(s) - 0.5) * 6, vy: 0, hits: 0, age: 0, stall: 0, lastPeg: -1, lastT: -1};
+    const b = newBall(s, x + (rngNext(s) - 0.5) * 0.6, DROP_Y, (rngNext(s) - 0.5) * 6, 0);
     s.balls.push(b); s.ballsLeft--; s.dropped++; s.cool = DROP_CD;
+    if (s.ballsLeft === 0 && s.perks.finale) b.finale = true;
     return b;
   }
 
-  // One fixed 1/120 s tick. Returns events: {t:'drop'|'peg'|'wall'|'bank'|'round'|'end', ...}
+  // One fixed 1/120 s tick. Returns events: {t:'peg'|'wall'|'split'|'bank'|'round'|'end', ...}
   function step(s) {
     const ev = [];
     s.time += DT;
     if (s.cool > 0) s.cool = Math.max(0, s.cool - DT);
-    const keep = [];
+    const keep = [], born = [];
     for (const b of s.balls) {
       b.age += DT;
       b.vy += GRAVITY * DT;
+      if (s.perks.magnet && b.y > 200 && b.y < SLOT_TOP) b.vx += (W / 2 - b.x) * 1.1 * DT;
       b.x += b.vx * DT; b.y += b.vy * DT;
       if (b.x < BALL_R) { b.x = BALL_R; if (b.vx < 0) { b.vx = -b.vx * REST_WALL; ev.push({t: 'wall', ball: b.id, x: b.x, y: b.y}); } }
       else if (b.x > W - BALL_R) { b.x = W - BALL_R; if (b.vx > 0) { b.vx = -b.vx * REST_WALL; ev.push({t: 'wall', ball: b.id, x: b.x, y: b.y}); } }
@@ -106,8 +123,13 @@
           b.vx += (rngNext(s) - 0.5) * 10; // tiny deterministic nudge
           if (p.b) { const v2 = b.vx * nx + b.vy * ny; if (v2 < 360) { b.vx += (360 - v2) * nx; b.vy += (360 - v2) * ny; } }
           if (-vn > 25 && (b.lastPeg !== i || s.time - b.lastT > 0.15)) {
-            b.hits++; b.lastPeg = i; b.lastT = s.time;
-            ev.push({t: 'peg', ball: b.id, peg: i, x: p.x, y: p.y, bumper: p.b, hits: b.hits, step: stepOf(b.hits), mult: multOf(s, b.hits)});
+            b.hits++; b.lastPeg = i; b.lastT = s.time; if (p.g) b.gold++;
+            ev.push({t: 'peg', ball: b.id, peg: i, x: p.x, y: p.y, bumper: p.b, gold: p.g, hits: b.hits, step: stepOf(b.hits), mult: multOf(s, b.hits, b.gold)});
+            if (s.perks.split > b.splits && b.hits === 3 * (b.splits + 1) && s.balls.length + born.length < MAX_BALLS) {
+              b.splits++;
+              const c = newBall(s, b.x, b.y, -b.vx || 40, b.vy, b); born.push(c);
+              ev.push({t: 'split', ball: b.id, child: c.id, x: b.x, y: b.y});
+            }
           }
         }
       }
@@ -116,12 +138,12 @@
       if (sp < 20) b.stall += DT; else b.stall = 0;
       if (b.stall > 0.4 || b.age > MAX_LIFE) { b.vx += (rngNext(s) < 0.5 ? -1 : 1) * (50 + rngNext(s) * 30); b.stall = 0; if (b.age > MAX_LIFE) b.vy += 200; }
       if (b.y > BANK_Y) {
-        const slot = slotAt(s.edges, b.x), value = SLOT_VALUES[slot], mult = multOf(s, b.hits), payout = value * mult;
+        const slot = slotAt(s.edges, b.x), value = slotValue(s, slot), mult = multOf(s, b.hits, b.gold) * (b.finale ? Math.pow(3, s.perks.finale) : 1), payout = Math.round(value * mult);
         s.score += payout; s.roundScore += payout; s.banked++;
-        ev.push({t: 'bank', ball: b.id, slot, value, mult, payout, hits: b.hits, x: b.x, y: SLOT_TOP, tier: payoutTier(payout)});
+        ev.push({t: 'bank', ball: b.id, slot, value, mult, payout, hits: b.hits, finale: b.finale, x: b.x, y: SLOT_TOP, tier: payoutTier(payout, target(s))});
       } else keep.push(b);
     }
-    s.balls = keep;
+    s.balls = keep.concat(born);
     if (s.phase === 'play' && s.ballsLeft === 0 && s.balls.length === 0) ev.push(endRound(s));
     return ev;
   }
@@ -129,26 +151,26 @@
   function pickOffer(s) {
     const pool = PERK_IDS.filter(id => PERKS[id].stack || s.perks[id] === 0);
     const out = [];
-    while (out.length < 2 && pool.length) out.push(pool.splice(Math.floor(rngNext(s) * pool.length), 1)[0]);
+    while (out.length < 3 && pool.length) out.push(pool.splice(Math.floor(rngNext(s) * pool.length), 1)[0]);
     return out;
   }
   function endRound(s) {
-    const reached = s.score >= target(s), last = s.round >= ROUNDS - 1;
-    if (!reached) { s.phase = 'over'; return {t: 'end', won: false, score: s.score}; }
-    if (last) { s.phase = 'won'; return {t: 'end', won: true, score: s.score}; }
+    const goal = target(s);
+    if (s.roundScore < goal) { s.phase = 'over'; return {t: 'end', won: false, score: s.score, round: s.round, roundScore: s.roundScore, goal}; }
+    s.carry = s.perks.overflow ? s.roundScore - goal : 0;
     s.phase = 'perk'; s.offer = pickOffer(s);
-    return {t: 'round', round: s.round, score: s.score, offer: s.offer};
+    return {t: 'round', round: s.round, score: s.score, roundScore: s.roundScore, goal, offer: s.offer};
   }
   function choosePerk(s, id) {
     if (s.phase !== 'perk' || !s.offer || !s.offer.includes(id)) return false;
     s.perks[id]++;
-    if (id === 'bumpers' || id === 'wide') { s.pegs = buildPegs(s.perks); s.edges = slotEdges(s.perks.wide > 0); }
-    s.round++; s.phase = 'play'; s.offer = null; s.ballsLeft = ballsPerRound(s); s.roundScore = 0; s.cool = 0;
+    s.pegs = buildPegs(s.perks, s.goldOrder); s.edges = slotEdges(s.perks.wide > 0);
+    s.round++; s.phase = 'play'; s.offer = null; s.ballsLeft = ballsPerRound(s); s.roundScore = s.carry; s.carry = 0; s.cool = 0;
     return true;
   }
 
-  const api = {W, H, DT, BALL_R, PEG_R, DROP_CD, SLOT_TOP, SLOT_VALUES, BALLS_PER_ROUND, ROUNDS, TARGETS, PERKS, MAX_STEP,
-    newGame, drop, step, choosePerk, slotEdges, slotAt, buildPegs, multOf, stepOf, pitchSemis, pitchFreq, payoutTier, target, ballsPerRound, rngNext};
+  const api = {W, H, DT, BALL_R, PEG_R, DROP_CD, SLOT_TOP, SLOT_VALUES, BALLS_PER_ROUND, PERKS, MAX_STEP, MAX_BALLS,
+    newGame, drop, step, choosePerk, slotEdges, slotAt, buildPegs, multOf, slotValue, stepOf, pitchSemis, pitchFreq, payoutTier, target, ballsPerRound, rngNext};
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Plink = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
