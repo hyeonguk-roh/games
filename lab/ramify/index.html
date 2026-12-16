@@ -294,6 +294,7 @@ function showStamp(title, sub) {
 }
 
 // ---------- firing ----------
+const soft = l => 1 - Math.pow(.75, l || 0); // control effects level off at 1; damage never does
 const odMult = t => (t.odT || 0) > G.time ? 1 + .7 * t.M.overdrive : 1;
 function tipOf(t, b) {
   const R = t.D.r, base = t.a + b.a, fwd = R * (1.15 + t.A.len * .75), lat = b.off * R;
@@ -303,7 +304,7 @@ function fire(t, dt, firing) {
   const k = t.A.kind, S = t.S, od = odMult(t);
   t.beams.length = 0; t.dashCd -= dt; t.flingCd -= dt;
   for (let i = 0; i < t.kick.length; i++) t.kick[i] = Math.max(0, t.kick[i] - dt * 6);
-  if (k === "dash") { if (firing && t.dashCd <= 0) dash(t, S.interval); return; }
+  if (k === "dash") { if (firing && t.dashCd <= 0) dash(t, Math.max(t === G.p ? .8 : 3, S.interval)); /* bots dash rarely */ return; }
   if (k === "orbit") {
     t.cool[0] -= dt * od;
     const cap = 5 + Math.floor(t.stats.reload / 3);
@@ -404,7 +405,7 @@ function damage(target, dmg, src) {
   if (target === G.p) { shake(Math.min(.35, dmg / target.D.maxHp * 1.5)); SFX.play("hurt"); target.lastHit = G.time; }
   else if (src === G.p) SFX.play("hit");
   if (isTank(target)) target.lastHit = G.time;
-  if (isTank(src) && src.M && src.M.leech && src.alive && src !== target) src.hp = Math.min(src.D.maxHp, src.hp + Math.min(src.D.maxHp * .02, dmg * .04 * src.M.leech));
+  if (isTank(src) && src.M && src.M.leech && src.alive && src !== target) { if (G.time - (src.leechW || 0) > 1) { src.leechW = G.time; src.leechS = 0; } const h = Math.min(src.D.maxHp * .1 * soft(src.M.leech) - src.leechS, dmg * .1); if (h > 0) { src.leechS += h; src.hp = Math.min(src.D.maxHp, src.hp + h); } } // at most 10% hp per second
   if (target.hp <= 0) kill(target, src);
 }
 function credit(target, src) {
@@ -433,7 +434,7 @@ function kill(target, src) {
 }
 function effects(s, x, y, o, dmg) {
   const M = s.m, own = s.owner;
-  if (M.frost && o && live(o)) { o.slowT = G.time + 1.6; o.slow = Math.min(.7, .22 * M.frost); }
+  if (M.frost && o && live(o)) { const tk = isTank(o); o.slowT = G.time + (tk ? .8 : 1.6); o.slow = (tk ? .35 : .7) * soft(M.frost); } // tanks: at most 35% slow
   if (M.explosive || s.kind === "shell") {
     let rad = (s.kind === "shell" ? 75 : 42) + 70 * (1 - Math.pow(.8, M.explosive)); // radius levels off; damage keeps scaling
     if (M.gravity) { rad *= 1.6; discover("vortex", own); }
@@ -514,7 +515,7 @@ function update(dt) {
     steer(p, ix * p.D.move, iy * p.D.move, dt);
     const w = screenToWorld(input.mx, input.my); p.ax = w.x; p.ay = w.y;
     if (input.aimTouch || !input.stick || input.firing) p.a = Math.atan2(w.y - p.y, w.x - p.x);
-    if (k.has("shift") && p.M.dash && p.dashCd <= 0) dash(p, 2.6 / (1 + .35 * p.M.dash));
+    if (k.has("shift") && p.M.dash && p.dashCd <= 0) dash(p, 2.6 / (1 + soft(p.M.dash)));
     fire(p, dt, input.firing || input.auto || k.has(" "));
   }
 
@@ -568,7 +569,7 @@ function update(dt) {
       }
     }
     if (s.m.gravity && ((G.time * 60) | 0) % 2 === 0) near(s.x, s.y, o => { if (o.team === s.team || !live(o)) return; const dx = s.x - o.x, dy = s.y - o.y, d2 = dx * dx + dy * dy, R = 120 + 80 * (1 - Math.pow(.8, s.m.gravity));
-      if (d2 > R * R) return; const d = Math.sqrt(d2) || 1, k = (o.kind === "shard" ? 260 : 90) * s.m.gravity * dt * 2; o.vx += dx / d * k; o.vy += dy / d * k; });
+      if (d2 > R * R) return; const d = Math.sqrt(d2) || 1, k = (o.kind === "shard" ? 700 : 70) * soft(s.m.gravity) * dt * 2; /* tanks feel a tug, not a trap */ o.vx += dx / d * k; o.vy += dy / d * k; });
     if (s.life <= 0) continue;
     near(s.x, s.y, o => {
       if (o.team === s.team || !live(o) || s.hit.has(o)) return;
@@ -643,7 +644,7 @@ function homing(s, dt) {
     if (!s.tgt) { bd = 280 ** 2; for (let i = 0; i < G.shards.length; i += 2) { const e = G.shards[i], d = dist2(e, s); if (d < bd) { bd = d; s.tgt = e; } } }
   }
   if (!s.tgt) return;
-  const want = Math.atan2(s.tgt.y - s.y, s.tgt.x - s.x), cur = Math.atan2(s.vy, s.vx), turn = (1.6 + 1.2 * s.m.homing) * dt;
+  const want = Math.atan2(s.tgt.y - s.y, s.tgt.x - s.x), cur = Math.atan2(s.vy, s.vx), turn = (1.4 + 2 * soft(s.m.homing)) * (isTank(s.tgt) ? .55 : 1) * dt; // tank-seeking shots stay dodgeable
   const na = cur + Math.max(-turn, Math.min(turn, L.norm(want - cur))), sp = Math.hypot(s.vx, s.vy);
   s.vx = Math.cos(na) * sp; s.vy = Math.sin(na) * sp;
 }
@@ -689,7 +690,7 @@ function botThink(b, dt) {
       b.ax = t.x + t.vx * lead; b.ay = t.y + t.vy * lead; b.a = Math.atan2(b.ay - b.y, b.ax - b.x);
       const want = low ? 1100 : want0, f = d > want + 60 ? 1 : d < want - 60 ? -1 : 0;
       mx = nx * f - ny * b.strafe * .8; my = ny * f + nx * b.strafe * .8; b.firing = d < reach && !(low && b.A.kind === "dash");
-      if (b.M.dash && b.dashCd <= 0 && ((low && d < 400) || (!low && b.aggro > 1 && d < 350))) { if (low) { b.ax = b.x - dx; b.ay = b.y - dy; } dash(b, 2.6 / (1 + .35 * b.M.dash)); }
+      if (b.M.dash && b.dashCd <= 0 && low && d < 400) { b.ax = b.x - dx; b.ay = b.y - dy; dash(b, 6); } // bots only dash to escape
     } else {
       b.ax = t.x; b.ay = t.y; b.a = Math.atan2(dy, dx);
       const want = b.A.kind === "dash" ? 0 : Math.min(300, want0);
@@ -967,7 +968,7 @@ function toggleMute() { const m = SFX.toggle(); $("bMute").setAttribute("aria-pr
 $("bAuto").onclick = toggleAuto; $("bTree").onclick = toggleTree; $("bMute").onclick = toggleMute; $("bShake").onclick = toggleShake; $("bShake").setAttribute("aria-pressed", shakeOn); $("bMute").setAttribute("aria-pressed", !SFX.muted);
 $("evo").onclick = openEvo; $("play").onclick = () => start(); $("again").onclick = () => start();
 $("fresh1").onclick = $("fresh2").onclick = () => start(true);
-$("dash").onclick = () => { const p = G.p; if (p.M.dash && p.dashCd <= 0) dash(p, 2.6 / (1 + .35 * p.M.dash)); };
+$("dash").onclick = () => { const p = G.p; if (p.M.dash && p.dashCd <= 0) dash(p, 2.6 / (1 + soft(p.M.dash))); };
 setInterval(save, 4000); addEventListener("pagehide", save);
 
 // ---------- loop ----------
