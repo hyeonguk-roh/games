@@ -12,7 +12,8 @@
 :root{--bg:#0d0e12;--ink:#eef0f6;--dim:#8a90a8;--line:#262a36;--card:#14161cee;--a:#69db7c}
 *{box-sizing:border-box}
 html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--ink);font:1rem/1.4 "Bricolage Grotesque",system-ui,sans-serif;-webkit-user-select:none;user-select:none}
-canvas{display:block;position:fixed;inset:0;width:100vw;height:100vh;touch-action:none;cursor:crosshair}
+canvas{display:block;position:fixed;inset:0;width:100vw;height:100vh;touch-action:none;cursor:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='40' viewBox='0 0 40 40'%3E%3Cg fill='none' stroke-linecap='round'%3E%3Cg stroke='%23000' stroke-width='5' stroke-opacity='.7'%3E%3Ccircle cx='20' cy='20' r='11'/%3E%3Cpath d='M20 2v8M20 30v8M2 20h8M30 20h8'/%3E%3C/g%3E%3Cg stroke='%23fff' stroke-width='2.2'%3E%3Ccircle cx='20' cy='20' r='11'/%3E%3Cpath d='M20 2v8M20 30v8M2 20h8M30 20h8'/%3E%3C/g%3E%3C/g%3E%3Ccircle cx='20' cy='20' r='2.6' fill='%23ff3b5c' stroke='%23000' stroke-width='1.2'/%3E%3C/svg%3E") 20 20,crosshair}
+.card canvas,.pick canvas{cursor:pointer}
 .mono{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.72rem;letter-spacing:.08em;text-transform:uppercase}
 button{font:inherit;color:inherit;cursor:pointer}
 .ui{position:fixed;z-index:2}
