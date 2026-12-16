@@ -19,11 +19,24 @@ body{overscroll-behavior:none;-webkit-user-select:none;user-select:none}
 .coins small{font-size:.45em;color:var(--dim);font-weight:500;margin-left:.3rem}
 .rate{font:600 1.1rem Rubik,sans-serif;color:var(--a);font-variant-numeric:tabular-nums}
 .rate small{color:var(--dim);font-weight:400;font-size:.75rem;margin-left:.3rem}
+.gbc{font:700 1.05rem Rubik,sans-serif;color:var(--gold);font-variant-numeric:tabular-nums}
+.gd{display:inline-block;width:.72em;height:.72em;border-radius:50%;background:radial-gradient(circle at 35% 35%,#fff6d0,#ffd166 45%,#b8862b);vertical-align:-.05em;margin-right:.25em;box-shadow:0 0 6px rgba(255,209,102,.6)}
+.bst{font:600 .8rem Rubik,sans-serif;color:var(--a-ink);background:var(--a);border-radius:99px;padding:.15rem .6rem}
+.gpanel{margin-bottom:.8rem;border-color:rgba(255,209,102,.35)}
+.boosts{display:grid;grid-template-columns:repeat(auto-fill,minmax(9.5rem,1fr));gap:.35rem}
+.boost{font:inherit;text-align:left;color:var(--ink);background:#1c1a14;border:1px solid rgba(255,209,102,.3);border-radius:10px;padding:.4rem .55rem;cursor:pointer;touch-action:manipulation}
+.boost b{display:flex;justify-content:space-between;font-size:.84rem}.boost b span{color:var(--gold);font-weight:700}
+.boost small{display:block;color:var(--dim);font-size:.7rem}
+.boost:disabled{opacity:.45;cursor:default}.boost:not(:disabled):hover{border-color:var(--gold)}
+.boost.on{border-color:var(--a)}.boost.on small{color:var(--a)}
+.epics{display:grid;gap:.3rem;margin-top:.5rem}
+.epics .item button{background:var(--gold)}
+.sub{font-size:.7rem;color:var(--dim);text-transform:uppercase;letter-spacing:.08em;margin:.6rem 0 .3rem}
 .frz{display:none;font:700 1rem Rubik,sans-serif;color:var(--a-ink);background:var(--gold);border-radius:99px;padding:.2rem .8rem}
 .frz.on{display:inline-block;animation:pulse .6s ease-in-out infinite alternate}
 @keyframes pulse{to{transform:scale(1.06)}}
 .cols{display:grid;grid-template-columns:minmax(0,1fr);gap:1rem}
-@media (min-width:52rem){.cols{grid-template-columns:minmax(0,25rem) minmax(0,1fr)}}
+@media (min-width:52rem){.cols{grid-template-columns:minmax(0,25rem) minmax(0,1fr)}.side{max-height:calc(100svh - 7.5rem);overflow:auto;padding-right:.3rem;overscroll-behavior:contain}}
 @media (max-width:51.99rem){#stage{width:min(100%,max(13rem,calc((100svh - 19rem) * .625)))}}
 #stage{position:relative;width:min(100%,max(15rem,calc((100svh - 10rem) * .625)));margin:0 auto;touch-action:none;will-change:transform}
 #board{display:block;width:100%;aspect-ratio:400/640;border-radius:14px;background:#0a0d14;touch-action:none;cursor:crosshair;outline:none;-webkit-tap-highlight-color:transparent}
@@ -89,7 +102,8 @@ body{overscroll-behavior:none;-webkit-user-select:none;user-select:none}
   <div class="head">
     <div class="coins" id="coins">0</div>
     <div class="rate" id="rate">0 /s<small>income</small></div>
-    <span class="frz" id="frz">FRENZY x7</span>
+    <span class="gbc" id="gb" title="Golden balls"></span>
+    <span class="frz" id="frz">FRENZY x7</span><span id="boosts" style="display:flex;gap:.3rem"></span>
   </div>
   <div class="cols">
     <div>
@@ -97,12 +111,15 @@ body{overscroll-behavior:none;-webkit-user-select:none;user-select:none}
       <div class="dbar" id="dbar"><i id="dfill"></i><span id="dtxt"></span></div>
       <p class="help"><kbd>&larr;</kbd><kbd>&rarr;</kbd> aim, <kbd>Space</kbd> drop (hold works). Your balls pay <b id="hm">x3</b> and heat pegs 5x faster.</p>
     </div>
-    <div>
+    <div class="side">
       <div class="panel mpanel"><div class="ph"><h2>Missions</h2><span style="color:var(--dim);font-size:.75rem" id="mdone"></span></div><div class="ms" id="ms"></div></div>
       <div class="panel">
         <div class="ph"><h2>Upgrades</h2><span class="amt" id="amt"></span></div>
         <div class="ups" id="ups"></div>
       </div>
+      <div class="panel gpanel" style="margin-top:.8rem;margin-bottom:0"><div class="ph"><h2>Golden balls</h2><span class="gbc" id="gb2"></span></div>
+        <p style="margin:0 0 .45rem;color:var(--dim);font-size:.75rem">From frenzy balls (+3), missions (+1, +5 every 8th) and lucky hand balls (glowing, 1%). Epic upgrades survive rebuilds.</p>
+        <div class="boosts" id="boostl"></div><p class="sub">Epic upgrades</p><div class="epics" id="epics"></div></div>
       <div class="panel rb" id="rb"></div>
     </div>
   </div>
@@ -191,7 +208,13 @@ function onEvents(evs) {
       if (e.mine || e.level >= 4) { burst(e.x, e.y, 4 + e.level, 60 + e.level * 8, PEG_COL(e.level), .4); }
       if (e.mine && e.level >= 2 && g.balls.length < 20) { floats.push({x: e.x, y: e.y - 10, txt: 'peg lv ' + e.level, size: 10 + e.level, life: .6, max: .6, col: PEG_COL(e.level)}); blip(440 * Math.pow(2, e.level / 6), .07, .07, 'sine'); }
     } else if (e.t === 'mission') {
-      pop('Mission complete', '+' + fmt(e.coins) + ' coins' + (e.stars ? ' &middot; +' + e.stars + ' &#9733;' : ''), '#7ae7c7'); thump(.4, 170); SFX.play('win'); flash(.15); mKey = ''; rbKey = ''; persist();
+      pop('Mission complete', '+' + fmt(e.coins) + ' balls &middot; +' + e.gb + ' golden', '#7ae7c7'); thump(.4, 170); SFX.play('win'); flash(.15); mKey = ''; rbKey = ''; persist();
+    } else if (e.t === 'gb') {
+      const x = e.x !== undefined ? Math.max(60, Math.min(W - 60, e.x)) : W / 2;
+      floats.push({x, y: e.why === 'lucky' ? G.SLOT_TOP - 40 : 120, txt: '+' + e.n + ' golden ball' + (e.n > 1 ? 's' : ''), size: 16, life: 1.3, max: 1.3, col: '#ffd166'});
+      blip(1320, .12, .12, 'sine'); blip(1760, .16, .1, 'sine'); burst(x, G.SLOT_TOP - 10, 14, 150, '#ffd166', .6); gKey = '';
+    } else if (e.t === 'boostEnd') {
+      floats.push({x: W / 2, y: 100, txt: G.BOOST[e.id].name + ' ended', size: 15, life: 1.2, max: 1.2, col: '#8d93ab'}); gKey = '';
     } else if (e.t === 'newMission') {
       mKey = ''; SFX.play('click');
     } else if (e.t === 'split') {
@@ -224,7 +247,7 @@ function onEvents(evs) {
 function milestone(r) { pop(G.UP[r.id].name + ' x2', 'level ' + r.level + ' milestone', '#7ae7c7'); thump(.4, 150); flash(.2); SFX.play('win'); }
 function checkMagnitude() {
   const m = Math.floor(Math.log10(Math.max(1, g.peak)) / 3);
-  if (m > mag) { mag = m; K.set('pegworks-mag', mag); if (m >= 1) { pop(NAMES[Math.min(m, NAMES.length - 1)].toUpperCase(), 'coins reached 1' + '0'.repeat(3 * m).replace(/(\d)(?=(\d{3})+$)/g, '$1,').slice(0, 24) + (m > 7 ? '...' : ''), '#ffd166'); flash(.45); thump(.6, 110); SFX.play('win'); if (motion) trauma = Math.min(1, trauma + .7); } }
+  if (m > mag) { mag = m; K.set('pegworks-mag', mag); if (m >= 1) { pop(NAMES[Math.min(m, NAMES.length - 1)].toUpperCase(), 'balls reached 1' + '0'.repeat(3 * m).replace(/(\d)(?=(\d{3})+$)/g, '$1,').slice(0, 24) + (m > 7 ? '...' : ''), '#ffd166'); flash(.45); thump(.6, 110); SFX.play('win'); if (motion) trauma = Math.min(1, trauma + .7); } }
 }
 
 // ---- shop ----
@@ -243,7 +266,7 @@ function paintShop(force) {
       b.onclick = () => buy(id); el.append(b);
     }
     const next = G.UP_IDS.find(id => !vis.includes(id) && G.unlockedUp(g, id) && (!G.UP[id].need || G.lv(g, G.UP[id].need)));
-    if (next) { const tz = document.createElement('div'); tz.className = 'tease'; tz.textContent = 'Something new appears at ' + fmt(G.cost(g, next) / 3) + ' coins.'; el.append(tz); }
+    if (next) { const tz = document.createElement('div'); tz.className = 'tease'; tz.textContent = 'Something new appears at ' + fmt(G.cost(g, next) / 3) + ' balls.'; el.append(tz); }
   }
   for (const b of el.querySelectorAll('.up')) {
     const id = b.dataset.id, u = G.UP[id], l = G.lv(g, id), n = want(id), c = G.cost(g, id, n), mx = G.maxed(g, id);
@@ -264,14 +287,32 @@ function paintMissions() {
   if (key === mKey) return; mKey = key;
   $('mdone').textContent = g.mDone ? g.mDone + ' done' : '';
   $('ms').innerHTML = g.missions.map(m => m.id === 'wait' ? '<div class="mi wait">Next mission in ' + fmtT(Math.ceil(m.wait)) + '</div>' :
-    '<div class="mi"><b>' + m.text + '</b><span class="rw">+' + fmt(Math.max(100, g.inc * m.secs)) + (m.stars ? ' &middot; ' + m.stars + ' &#9733;' : '') + '</span><span class="pb"><i style="width:' + Math.min(100, m.have / m.need * 100) + '%"></i></span></div>').join('');
+    '<div class="mi"><b>' + m.text + '</b><span class="rw">+' + fmt(Math.max(100, g.inc * m.secs)) + ' &middot; <span class="gd"></span>' + (m.gb || 1) + '</span><span class="pb"><i style="width:' + Math.min(100, m.have / m.need * 100) + '%"></i></span></div>').join('');
 }
 function paintBar() {
-  const cap = G.barCap(g), free = g.frenzy > 0, c = Math.floor(g.charge);
+  const cap = G.barCap(g), free = g.frenzy > 0 || g.boosts.refill > 0, c = Math.floor(g.charge);
   $('dfill').style.width = (free ? 100 : g.charge / cap * 100) + '%';
   $('dbar').classList.toggle('free', free); $('dbar').classList.toggle('empty', !free && g.charge < 1);
-  const t = free ? 'Free drops during frenzy' : c + ' / ' + cap + ' drops' + (c < cap ? ' &middot; +' + G.barRate(g).toFixed(1) + '/s' : '');
+  const t = free ? (g.frenzy > 0 ? 'Free drops during frenzy' : 'Free drops &middot; ' + Math.ceil(g.boosts.refill) + 's') : c + ' / ' + cap + ' drops' + (c < cap ? ' &middot; +' + G.barRate(g).toFixed(1) + '/s' : '');
   if ($('dtxt').dataset.t !== t) { $('dtxt').dataset.t = t; $('dtxt').innerHTML = t; }
+}
+let gKey = '';
+function paintGolden() {
+  const gbt = '<span class="gd"></span>' + fmt(g.gb);
+  if ($('gb').dataset.v !== gbt) { $('gb').dataset.v = gbt; $('gb').innerHTML = gbt; $('gb2').innerHTML = gbt; }
+  const act = G.BOOST_IDS.filter(id => g.boosts[id] > 0);
+  $('boosts').innerHTML = act.map(id => '<span class="bst">' + (id === 'double' ? 'x2' : id === 'over' ? 'x10' : 'free drops') + ' &middot; ' + fmtT(Math.ceil(g.boosts[id])) + '</span>').join('');
+  const key = g.gb + '|' + JSON.stringify(g.ek) + '|' + act.join() + '|' + g.storm;
+  if (key === gKey) return; gKey = key;
+  $('boostl').innerHTML = G.BOOST_IDS.map(id => { const B = G.BOOST[id]; return '<button type="button" class="boost' + (g.boosts[id] > 0 ? ' on' : '') + '" data-id="' + id + '"' + (g.gb < B.cost ? ' disabled' : '') + '><b>' + B.name + '<span><span class="gd"></span>' + B.cost + '</span></b><small>' + (g.boosts[id] > 0 ? 'Active: buying adds more time' : B.desc) + '</small></button>'; }).join('');
+  for (const b of $('boostl').children) b.onclick = () => { if (G.buyBoost(g, b.dataset.id)) { const id = b.dataset.id; SFX.play('win'); flash(.25); thump(.5, 140); pop(G.BOOST[id].name, G.BOOST[id].desc, '#ffd166'); if (id === 'heat') lit.clear(); gKey = ''; mKey = ''; persist(); } };
+  $('epics').innerHTML = '';
+  for (const id of G.EPIC_IDS) {
+    const E = G.EPIC[id], l = G.ek(g, id), c = G.epicCost(g, id), row = document.createElement('div'); row.className = 'item';
+    row.innerHTML = '<b>' + E.name + ' <span class="pips" style="color:var(--gold)">' + '&#9679;'.repeat(l) + '&#9675;'.repeat(E.max - l) + '</span></b><small>' + E.desc + '</small><button type="button"' + (c === undefined || g.gb < c ? ' disabled' : '') + '>' + (c === undefined ? 'Max' : '<span class="gd"></span>' + c) + '</button>';
+    row.querySelector('button').onclick = () => { if (G.buyEpic(g, id)) { SFX.play('buy'); thump(.3, 160); gKey = ''; persist(); } };
+    $('epics').append(row);
+  }
 }
 let rbKey = '', confirmRb = false;
 function paintRebuild() {
@@ -280,7 +321,7 @@ function paintRebuild() {
   if (key === rbKey) return; rbKey = key;
   const el = $('rb');
   let h = '<div class="ph"><h2>Rebuild</h2><span style="color:var(--star);font-weight:600">&#9733; ' + g.stars + '</span></div>';
-  if (got) h += '<p><span class="big">+' + got + ' &#9733;</span> · all income x' + cur.toFixed(1) + ' &rarr; x' + after.toFixed(1) + '. Coins and upgrades reset; stars and the star shop stay.</p><button class="btn star" id="rbgo" type="button">' + (confirmRb ? 'Tap again to rebuild' : 'Rebuild for ' + got + ' &#9733;') + '</button>';
+  if (got) h += '<p><span class="big">+' + got + ' &#9733;</span> · all income x' + cur.toFixed(1) + ' &rarr; x' + after.toFixed(1) + '. Balls, upgrades and peg heat reset; stars, golden balls and epic upgrades stay.</p><button class="btn star" id="rbgo" type="button">' + (confirmRb ? 'Tap again to rebuild' : 'Rebuild for ' + got + ' &#9733;') + '</button>';
   else h += '<p>Earn ' + fmt(G.REBUILD_AT) + ' in one run to rebuild the board for stars. Each star ever earned adds +10% to all income, forever.</p><div class="bar"><i style="width:' + Math.min(100, g.run / G.REBUILD_AT * 100) + '%"></i></div>';
   if (g.starsEver) h += '<p style="margin-top:.6rem">Stars earned: ' + g.starsEver + ' (income x' + cur.toFixed(1) + ')</p>';
   h += '<div class="shop" id="sshop"></div>';
@@ -302,7 +343,7 @@ function doRebuild() {
 function welcome(secs) {
   const a = G.away(g, secs); if (a.coins <= 0) return;
   $('awayt').textContent = 'You were away for ' + fmtT(secs) + '. Your droppers kept going.';
-  $('awayv').textContent = '+' + fmt(a.coins);
+  $('awayv').textContent = '+' + fmt(a.coins) + ' balls';
   $('awayn').textContent = (secs > a.secs ? 'Counted the first ' + fmtT(a.secs) + '. ' : '') + 'Away pay is ' + Math.round(G.napRate(g) * 100) + '% of your dropper rate.';
   $('away').classList.add('show'); setTimeout(() => $('awayok').focus(), 0); persist();
 }
@@ -312,7 +353,7 @@ if (saved && saved.at) { const gap = (Date.now() - saved.at) / 1000; if (gap > 1
 // ---- input ----
 function tryDrop() { const b = G.drop(g, aim); if (b) SFX.play('click'); return b; }
 function aimFrom(ev) { const r = cv.getBoundingClientRect(); aim = Math.max(10, Math.min(W - 10, (ev.clientX - r.left) / r.width * W)); }
-cv.addEventListener('pointerdown', ev => { if (ev.button > 0) return; aimFrom(ev); ptrId = ev.pointerId; cv.setPointerCapture?.(ev.pointerId); touchAim = ev.pointerType !== 'mouse'; holdDrop = true; if (!tryDrop() && g.charge < 1 && !g.frenzy) blip(150, .09, .08, 'square'); });
+cv.addEventListener('pointerdown', ev => { if (ev.button > 0) return; aimFrom(ev); ptrId = ev.pointerId; cv.setPointerCapture?.(ev.pointerId); touchAim = ev.pointerType !== 'mouse'; holdDrop = true; if (!tryDrop() && g.charge < 1 && !g.frenzy && !(g.boosts.refill > 0)) blip(150, .09, .08, 'square'); });
 cv.addEventListener('pointermove', ev => { if (ev.pointerType === 'mouse' || ev.pointerId === ptrId) aimFrom(ev); });
 const release = ev => { if (ev.pointerId !== ptrId) return; ptrId = null; holdDrop = false; touchAim = false; };
 cv.addEventListener('pointerup', release); cv.addEventListener('pointercancel', release);
@@ -356,12 +397,13 @@ function draw(now) {
   const iv = G.dropInterval(g);
   for (const d of g.droppers) { const k = 1 - Math.max(0, d.t) / iv; c.fillStyle = '#3a4460'; c.beginPath(); c.moveTo(d.x - 6, 10); c.lineTo(d.x + 6, 10); c.lineTo(d.x, 20); c.fill(); c.fillStyle = '#6f7ba3'; c.fillRect(d.x - 6, 6, 12 * k, 2); }
   // aim
-  const ready = g.cool <= 0 && (g.charge >= 1 || g.frenzy > 0);
+  const ready = g.cool <= 0 && (g.charge >= 1 || g.frenzy > 0 || g.boosts.refill > 0);
   c.strokeStyle = 'rgba(122,231,199,' + (ready ? .35 : .15) + ')'; c.setLineDash([3, 7]); c.lineWidth = 1.5; c.beginPath(); c.moveTo(aim, 46); c.lineTo(aim, 100); c.stroke(); c.setLineDash([]);
   c.beginPath(); c.arc(aim, G.DROP_Y, G.BALL_R, 0, 6.283); c.fillStyle = ready ? '#7ae7c7' : 'rgba(122,231,199,.3)'; c.fill();
   for (const b of bloom) { const k = 1 - b.life / b.max, r = b.r0 + (b.r1 - b.r0) * (1 - (1 - k) * (1 - k)); c.beginPath(); c.arc(b.x, b.y, r, 0, 6.283); c.fillStyle = 'rgba(' + b.col + ',' + b.a * (1 - k) + ')'; c.fill(); }
   for (const b of g.balls) {
-    c.beginPath(); c.arc(b.x, b.y, G.BALL_R * (b.kind === 'frenzy' ? 1.4 : 1), 0, 6.283); c.fillStyle = BALL_COL[b.kind]; c.fill();
+    c.beginPath(); c.arc(b.x, b.y, G.BALL_R * (b.kind === 'frenzy' ? 1.4 : 1), 0, 6.283); c.fillStyle = b.lucky ? '#ffe7a0' : BALL_COL[b.kind]; c.fill();
+    if (b.lucky) { const a = now / 150; c.strokeStyle = 'rgba(255,209,102,.8)'; c.lineWidth = 1.5; c.beginPath(); c.arc(b.x, b.y, 10, a, a + 1.6); c.stroke(); c.beginPath(); c.arc(b.x, b.y, 10, a + 3.14, a + 4.74); c.stroke(); }
     if (b.kind === 'frenzy') { c.beginPath(); c.arc(b.x, b.y, 14 + 3 * Math.sin(now / 90), 0, 6.283); c.strokeStyle = 'rgba(255,209,102,.5)'; c.lineWidth = 2; c.stroke(); }
     const fx = ballFx.get(b.id);
     if (fx) { const pp = Math.max(0, 1 - (now - fx.t) / 160); c.font = '700 ' + (11 + pp * 4) + 'px Rubik,sans-serif'; c.textAlign = 'center'; c.textBaseline = 'alphabetic'; c.fillStyle = b.kind === 'frenzy' ? '#ffd166' : '#7ae7c7'; c.fillText('x' + fmt(fx.mult), Math.max(18, Math.min(W - 18, b.x)), b.y - 11); }
@@ -390,7 +432,7 @@ function frame(ts) {
   const st = $('stage');
   if (motion && trauma > 0) { const m = trauma * trauma, tt = ts / 1000; st.style.transform = 'translate(' + (8 * m * Math.sin(tt * 61)) + 'px,' + (8 * m * Math.sin(tt * 47 + 1.3)) + 'px) rotate(' + (1.2 * m * Math.sin(tt * 37)) + 'deg)'; } else st.style.transform = '';
   if (shownCoins !== g.coins) { shownCoins += (g.coins - shownCoins) * Math.min(1, dt * 14); if (Math.abs(g.coins - shownCoins) < Math.max(1, g.coins * 1e-4)) shownCoins = g.coins; }
-  $('coins').innerHTML = fmt(shownCoins) + '<small>coins</small>';
+  $('coins').innerHTML = fmt(shownCoins) + '<small>balls</small>';
   checkMagnitude();
   if ((uiT -= dt) <= 0) {
     uiT = .15;
@@ -398,13 +440,13 @@ function frame(ts) {
     $('frz').classList.toggle('on', g.frenzy > 0); $('frz').textContent = 'FRENZY x' + G.FRENZY_MULT + ' · ' + Math.ceil(g.frenzy) + 's';
     cv.classList.toggle('frenzy', g.frenzy > 0);
     $('hm').textContent = 'x' + G.handMult(g);
-    paintShop(); paintRebuild(); paintMissions();
+    paintShop(); paintRebuild(); paintMissions(); paintGolden();
   }
   paintBar();
   draw(performance.now());
   requestAnimationFrame(frame);
 }
-paintAmt(); paintShop(true); paintRebuild(); paintMissions(); cv.focus({preventScroll: true});
+paintAmt(); paintShop(true); paintRebuild(); paintMissions(); paintGolden(); cv.focus({preventScroll: true});
 requestAnimationFrame(frame);
 window.__pw = {get g() { return g; }, set aim(x) { aim = x; }, tryDrop, buy, doRebuild, welcome};
 })();

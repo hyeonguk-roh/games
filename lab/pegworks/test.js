@@ -117,16 +117,41 @@ t('living pegs: hits heat pegs, your balls 5x faster, hotter pegs count for more
   const s3 = G.newGame(24); for (const p of s3.pegs) if (!p.div) s3.pegXp[p.key] = G.pegXpFor(1) - 1; G.load; s3.pegs.forEach(p => { if (!p.div) p.lv = 0; }); G.drop(s3, 200); ok(run(s3, 4, false).some(e => e.t === 'pegUp'), 'level-up event');
   s3.run = 1e9; G.rebuildGame(s3); eq(s3.pegXp, {}, 'rebuild cools the board');
 });
-t('missions: three at a time, progress, pay coins, refill after a wait, stars every 8th', () => {
+t('missions: three at a time, progress, pay coins, refill after a wait, golden balls', () => {
   const s = G.newGame(25); eq(s.missions.length, 3); eq(new Set(s.missions.map(m => m.id)).size, 3);
   s.missions[0] = {id: 'hand', need: 3, have: 0, text: 'Drop 3 balls by hand', secs: 20, stars: 0}; s.inc = 50;
   const c0 = s.coins; for (let i = 0; i < 4 * 30; i++) { G.drop(s, 200); G.step(s); }
   eq(s.mDone, 1); eq(s.missions[0].id, 'wait'); ok(s.coins >= c0 + 1000 - 1, 'paid');
   for (let i = 0; i < 120 * (G.MISSION_WAIT + 1); i++) G.step(s); ok(s.missions[0].id !== 'wait', 'refilled');
-  const t2 = G.newGame(26); t2.mDone = 7; t2.missions[1] = {id: 'slot10', need: 1, have: 0, text: '', secs: 20, stars: 1}; G.track(t2, 'slot10', 1); eq(t2.stars, 1); eq(t2.starsEver, 1);
+  const t2 = G.newGame(26); t2.mDone = 7; t2.missions[1] = {id: 'slot10', need: 1, have: 0, text: '', secs: 20, gb: 5}; G.track(t2, 'slot10', 1); eq(t2.gb, 5); eq(t2.stars, 0, 'missions no longer pay stars');
   const t3 = G.newGame(27); t3.missions[0] = {id: 'hits', need: 5, have: 0, text: '', secs: 20, stars: 0}; G.track(t3, 'hits', 3, true); G.track(t3, 'hits', 4, true); eq(t3.missions[0].have, 4, 'peak, not sum');
   ok(!G.newGame(28).missions.some(m => m.id === 'gold'), 'gold missions need gold pegs');
   const L = G.load(JSON.parse(JSON.stringify(G.save(s)))); eq(L.missions.length, 3);
+});
+t('golden balls: frenzy, missions and lucky hand balls pay them', () => {
+  const s = G.newGame(30); s.nextFrenzy = 0.01; run(s, 6, false); eq(s.gb, 3, 'frenzy ball');
+  let lucky = 0, gb = 0; const r = G.newGame(31); r.nextFrenzy = 1e9;
+  for (let i = 0; i < 120 * 200; i++) { const b = G.drop(r, 200); if (b && b.lucky) lucky++; for (const e of G.step(r)) if (e.t === 'gb' && e.why === 'lucky') gb++; r.charge = 30; }
+  ok(lucky > 2 && lucky < 30, 'about 1% of hand balls are lucky: ' + lucky); ok(gb >= lucky - 2, 'lucky balls pay when they land');
+});
+t('boosts: cost golden balls, multiply income, extend, and never inflate away pay', () => {
+  const s = G.newGame(32); ok(!G.buyBoost(s, 'double'), 'needs golden balls'); s.gb = 100;
+  ok(G.buyBoost(s, 'double')); eq(G.boostMult(s), 2); ok(G.buyBoost(s, 'double')); eq(s.boosts.double, 1200, 'extends'); ok(G.buyBoost(s, 'over')); eq(G.boostMult(s), 20); eq(s.gb, 100 - 80);
+  for (let i = 0; i < 120 * 61; i++) G.step(s); eq(G.boostMult(s), 2, 'overdrive ran out');
+  const a = G.newGame(33), b = G.newGame(33); a.coins = b.coins = 1e9; G.buy(a, 'drop', 8); G.buy(b, 'drop', 8); a.nextFrenzy = b.nextFrenzy = 1e9; b.gb = 100; G.buyBoost(b, 'over');
+  const a0 = a.coins, b0 = b.coins; run(a, 30, false); run(b, 30, false); ok(Math.abs(a.rate - b.rate) / a.rate < 0.05, 'rate ignores boosts ' + a.rate + ' ' + b.rate); ok(b.coins - b0 > (a.coins - a0) * 3, 'overdrive pays');
+  const f = G.newGame(34); f.gb = 100; f.charge = 0; G.buyBoost(f, 'refill'); let made = 0; for (let i = 0; i < 120 * 10; i++) { if (G.drop(f, 200)) made++; G.step(f); } ok(made >= 39, 'free drops ' + made);
+  const st = G.newGame(35); st.gb = 12; G.buyBoost(st, 'storm'); const id0 = st.nextId; run(st, 5, false); ok(st.nextId - id0 >= 40, 'storm');
+  const h = G.newGame(36); h.gb = 20; G.buyBoost(h, 'heat'); ok(h.pegs.filter(p => !p.div).every(p => p.lv === 2), 'heat wave');
+});
+t('epic upgrades: permanent, survive rebuild, warm start heats the new board', () => {
+  const s = G.newGame(37); s.gb = 1e4;
+  eq(G.epicCost(s, 'ghand'), 10); ok(G.buyEpic(s, 'ghand')); eq(G.epicCost(s, 'ghand'), 17);
+  G.buyEpic(s, 'gbar'); eq(G.barCap(s), 50); G.buyEpic(s, 'long'); eq(G.frenzyTime(s), 25); G.buyEpic(s, 'luck'); eq(G.luckChance(s), 0.015);
+  G.buyEpic(s, 'warm'); G.buyEpic(s, 'warm'); s.run = 1e10; const gb = s.gb; G.rebuildGame(s);
+  eq(s.gb, gb, 'golden balls stay'); eq(s.ek.ghand, 1); ok(s.pegs.filter(p => !p.div).every(p => p.lv === 2), 'warm start');
+  for (let i = 0; i < 20; i++) G.buyEpic(s, 'gbar'); eq(G.ek(s, 'gbar'), 5); eq(G.epicCost(s, 'gbar'), undefined);
+  const L = G.load(JSON.parse(JSON.stringify(G.save(s)))); eq(L.ek, s.ek); eq(L.gb, s.gb);
 });
 console.log(n + ' passed, ' + f + ' failed');
 if (f) process.exit(1);

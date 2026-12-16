@@ -44,6 +44,32 @@
     u_portal: {name: 'Unlock Portals', costs: [25], desc: 'Adds the Portals upgrade to the board.'},
   };
   const STAR_IDS = Object.keys(STAR);
+
+  // Golden balls: the rare second currency. Earned from frenzy balls, missions and lucky hand balls.
+  // Boosts are spent now; epic upgrades are permanent and survive rebuilds.
+  const BOOST = {
+    double: {name: 'Double time', cost: 25, secs: 600, desc: 'All income x2 for 10 minutes.'},
+    over:   {name: 'Overdrive',   cost: 30, secs: 60,  desc: 'All income x10 for 60 seconds.'},
+    refill: {name: 'Refill',      cost: 6,  secs: 30,  desc: 'Fill your drop bar, then 30 seconds of free drops.'},
+    storm:  {name: 'Ball storm',  cost: 12, desc: '40 of your balls rain across the board.'},
+    heat:   {name: 'Heat wave',   cost: 20, desc: 'Every peg on the board gains 2 levels.'},
+  };
+  const BOOST_IDS = Object.keys(BOOST);
+  const EPIC = {
+    ghand:  {name: 'Golden hand',     base: 10, r: 1.7, max: 8, desc: 'Your balls pay +25% per level.'},
+    gdrop:  {name: 'Gilded droppers', base: 10, r: 1.7, max: 8, desc: 'Dropper balls pay +25% per level.'},
+    gbar:   {name: 'Deep bar',        base: 8,  r: 1.8, max: 5, desc: 'Your drop bar holds 20 more.'},
+    luck:   {name: 'Lucky streak',    base: 15, r: 1.8, max: 6, desc: '+0.5% chance a hand ball is a lucky golden ball.'},
+    long:   {name: 'Long frenzy',     base: 12, r: 1.7, max: 6, desc: 'Frenzies last 5 seconds longer.'},
+    warm:   {name: 'Warm start',      base: 25, r: 2.2, max: 4, desc: 'After a rebuild, every peg starts one level hotter.'},
+  };
+  const EPIC_IDS = Object.keys(EPIC);
+  const ek = (s, id) => Math.min(EPIC[id].max, s.ek[id] | 0);
+  const epicCost = (s, id) => ek(s, id) >= EPIC[id].max ? undefined : Math.round(EPIC[id].base * Math.pow(EPIC[id].r, ek(s, id)));
+  const luckChance = s => 0.01 + 0.005 * ek(s, 'luck');
+  const frenzyTime = s => FRENZY_TIME + 5 * ek(s, 'long');
+  const boostMult = s => (s.boosts.double > 0 ? 2 : 1) * (s.boosts.over > 0 ? 10 : 1);
+  const freeDrops = s => s.frenzy > 0 || s.boosts.refill > 0;
   const starLv = (s, k) => Math.min(STAR[k].costs.length, s.sk[k] | 0);
 
   function rngNext(s) {
@@ -95,7 +121,7 @@
   const globalMult = s => 1 + 0.1 * s.starsEver;
   const frenzyOn = s => s.frenzy > 0;
   // Drop bar (hand drops spend charge; it refills over time; frenzy refills it and makes drops free)
-  const barCap = s => 30 + 10 * lv(s, 'cap');
+  const barCap = s => 30 + 10 * lv(s, 'cap') + 20 * ek(s, 'gbar');
   const barRate = s => 2 * Math.pow(1.2, lv(s, 'rech'));
   // Living pegs: every hit heats a peg; your own balls heat it 5x faster. Hotter pegs count for more.
   const PEG_MAX = 12;
@@ -139,13 +165,13 @@
   function newGame(seed) {
     const s = {seed: (seed | 0) || 1, time: 0, coins: 0, run: 0, life: 0, peak: 0, lv: {}, sk: {}, stars: 0, starsEver: 0, rebuilds: 0,
       balls: [], nextId: 1, cool: 0, droppers: [], frenzy: 0, nextFrenzy: 90, rate: 0, rateAcc: 0, rateT: 0, runTime: 0,
-      charge: 30, pegXp: {}, missions: [], mDone: 0, inc: 0, incAcc: 0};
+      charge: 30, pegXp: {}, missions: [], mDone: 0, inc: 0, incAcc: 0, gb: 0, gbEver: 0, ek: {}, boosts: {}, storm: 0};
     s.order = Array.from({length: MAX_ROWS * 9}, (_, i) => i);
     for (let i = s.order.length - 1; i > 0; i--) { const j = Math.floor(rngNext(s) * (i + 1)); [s.order[i], s.order[j]] = [s.order[j], s.order[i]]; }
     rebuild(s); refillMissions(s);
     return s;
   }
-  const SAVE_KEYS = ['seed', 'time', 'coins', 'run', 'life', 'peak', 'lv', 'sk', 'stars', 'starsEver', 'rebuilds', 'frenzy', 'nextFrenzy', 'rate', 'order', 'runTime', 'charge', 'pegXp', 'missions', 'mDone', 'inc'];
+  const SAVE_KEYS = ['seed', 'time', 'coins', 'run', 'life', 'peak', 'lv', 'sk', 'stars', 'starsEver', 'rebuilds', 'frenzy', 'nextFrenzy', 'rate', 'order', 'runTime', 'charge', 'pegXp', 'missions', 'mDone', 'inc', 'gb', 'gbEver', 'ek', 'boosts', 'storm'];
   const save = s => JSON.parse(JSON.stringify(Object.fromEntries(SAVE_KEYS.map(k => [k, s[k]]))));
   function load(data) {
     const s = newGame(1);
@@ -159,23 +185,24 @@
     return {id: s.nextId++, x: x + (rngNext(s) - 0.5) * 0.6, y: DROP_Y, vx: (rngNext(s) - 0.5) * 6, vy: 0,
       kind, hits: 0, pts: 0, gold: 0, bump: 0, since: 0, age: 0, stall: 0, lastPeg: -1, lastT: -1, ports: 0, x0: x};
   }
+  const handBall = (s, x) => { const b = newBall(s, x, 'hand'); if (rngNext(s) < luckChance(s)) b.lucky = true; return b; };
   // kind: 'hand' (you), 'auto' (dropper), 'frenzy' (the golden ball), 'free' (split/encore: pays like auto)
   function drop(s, x) {
-    if (s.cool > 0 || s.balls.length >= MAX_BALLS || (!frenzyOn(s) && s.charge < 1)) return null;
-    if (!frenzyOn(s)) s.charge -= 1;
+    if (s.cool > 0 || s.balls.length >= MAX_BALLS || (!freeDrops(s) && s.charge < 1)) return null;
+    if (!freeDrops(s)) s.charge -= 1;
     track(s, 'hand', 1);
     x = Math.max(BALL_R + 4, Math.min(W - BALL_R - 4, x));
-    const b = newBall(s, x, 'hand'); s.balls.push(b); s.cool = HAND_CD;
+    const b = handBall(s, x); s.balls.push(b); s.cool = HAND_CD;
     return b;
   }
   function payFor(s, b, slot) {
-    const who = b.kind === 'hand' ? handMult(s) : b.kind === 'frenzy' ? handMult(s) * 3 : autoMult(s);
-    return slotValue(s, slot) * ballMult(s, b) * who * globalMult(s) * (frenzyOn(s) ? FRENZY_MULT : 1);
+    const who = b.kind === 'hand' ? handMult(s) * (1 + 0.25 * ek(s, 'ghand')) : b.kind === 'frenzy' ? handMult(s) * 3 : autoMult(s) * (1 + 0.25 * ek(s, 'gdrop'));
+    return slotValue(s, slot) * ballMult(s, b) * who * globalMult(s) * (frenzyOn(s) ? FRENZY_MULT : 1) * boostMult(s);
   }
   function earn(s, v, auto) {
     s.coins += v; s.run += v; s.life += v; s.incAcc += v; if (s.coins > s.peak) s.peak = s.coins;
     track(s, 'earn', v);
-    if (auto) s.rateAcc += v;
+    if (auto) s.rateAcc += v / boostMult(s) / (frenzyOn(s) ? FRENZY_MULT : 1); // away pay never counts boosts
   }
 
   // One fixed 1/120 s tick. Events: peg, split, spawn, portal, bank, frenzy, frenzyEnd, auto (autobuy)
@@ -186,7 +213,9 @@
     if (s.frenzy > 0 && (s.frenzy -= DT) <= 0) { s.frenzy = 0; ev.push({t: 'frenzyEnd'}); }
     // income rate (auto balls only, no frenzy): smoothed per 5 s window, used for away earnings
     if ((s.rateT += DT) >= 5) { const r = s.rateAcc / s.rateT, i = s.incAcc / s.rateT; s.rate = s.rate ? s.rate * 0.7 + r * 0.3 : r; s.inc = s.inc ? s.inc * 0.7 + i * 0.3 : i; s.rateAcc = 0; s.incAcc = 0; s.rateT = 0; }
-    s.charge = frenzyOn(s) ? barCap(s) : Math.min(barCap(s), s.charge + barRate(s) * DT);
+    s.charge = freeDrops(s) ? barCap(s) : Math.min(barCap(s), s.charge + barRate(s) * DT);
+    for (const k in s.boosts) if (s.boosts[k] > 0 && (s.boosts[k] -= DT) <= 0) { s.boosts[k] = 0; ev.push({t: 'boostEnd', id: k}); }
+    if (s.storm > 0 && Math.floor(s.time * 10) !== Math.floor((s.time - DT) * 10) && s.balls.length < MAX_BALLS) { s.storm--; s.balls.push(handBall(s, 20 + rngNext(s) * (W - 40))); }
     for (const m of s.done || []) ev.push(m); s.done = [];
     for (let i = 0; i < s.missions.length; i++) if (s.missions[i].id === 'wait' && (s.missions[i].wait -= DT) <= 0) { s.missions[i] = {id: 'x'}; s.missions[i] = newMission(s); ev.push({t: 'newMission'}); }
     const room = () => s.balls.length + born.length < MAX_BALLS;
@@ -251,8 +280,9 @@
         earn(s, payout, b.kind === 'auto' || b.kind === 'free');
         if (slot === 3) track(s, 'slot10', 1);
         track(s, 'mult', ballMult(s, b), true);
-        ev.push({t: 'bank', ball: b.id, kind: b.kind, slot, payout, mult: ballMult(s, b), hits: b.hits, x: b.x, y: SLOT_TOP});
-        if (b.kind === 'frenzy') { s.frenzy = FRENZY_TIME; ev.push({t: 'frenzy', mult: FRENZY_MULT, time: FRENZY_TIME}); }
+        ev.push({t: 'bank', ball: b.id, kind: b.kind, lucky: !!b.lucky, slot, payout, mult: ballMult(s, b), hits: b.hits, x: b.x, y: SLOT_TOP});
+        if (b.kind === 'frenzy') { s.frenzy = frenzyTime(s); ev.push({t: 'frenzy', mult: FRENZY_MULT, time: frenzyTime(s)}); getGb(s, 3, 'frenzy', ev); }
+        if (b.lucky) getGb(s, 1, 'lucky', ev, b.x);
         if (lv(s, 'encore') && !b.encored && b.hits >= encoreAt(s) && room()) { const c = newBall(s, b.x0, 'free'); c.encored = true; born.push(c); ev.push({t: 'spawn', ball: b.id, x: b.x0, y: DROP_Y}); }
       } else keep.push(b);
     }
@@ -260,6 +290,7 @@
     return ev;
   }
 
+  function getGb(s, n, why, ev, x) { s.gb += n; s.gbEver += n; if (ev) ev.push({t: 'gb', n, why, x}); }
   // Away earnings: the dropper rate times part of the time away, capped. Nothing is ever lost.
   function away(s, secs) {
     secs = Math.max(0, Math.min(secs, napCap(s)));
@@ -275,7 +306,8 @@
     if (got < 1) return 0;
     s.stars += got; s.starsEver += got; s.rebuilds++;
     s.coins = 0; s.run = 0; s.peak = 0; s.lv = {}; s.balls = []; s.frenzy = 0; s.rate = 0; s.rateAcc = 0; s.rateT = 0; s.runTime = 0;
-    s.pegXp = {}; s.inc = 0; s.incAcc = 0; s.charge = barCap(s); s.missions = [];
+    s.pegXp = {}; if (ek(s, 'warm')) for (let k = 0; k < MAX_ROWS * 9; k++) s.pegXp[k] = pegXpFor(ek(s, 'warm'));
+    s.inc = 0; s.incAcc = 0; s.charge = barCap(s); s.missions = []; s.boosts = {}; s.storm = 0;
     rebuild(s); syncDroppers(s); refillMissions(s);
     return got;
   }
@@ -288,6 +320,20 @@
     return true;
   }
 
+  function buyBoost(s, id) {
+    const B = BOOST[id]; if (!B || s.gb < B.cost) return false;
+    s.gb -= B.cost;
+    if (id === 'refill') { s.charge = barCap(s); s.boosts.refill = (s.boosts.refill || 0) + B.secs; }
+    else if (id === 'storm') s.storm += 40;
+    else if (id === 'heat') { for (const p of s.pegs) if (p.key !== undefined) { const L = Math.min(PEG_MAX, p.lv + 2); s.pegXp[p.key] = Math.max(s.pegXp[p.key] || 0, pegXpFor(L)); p.lv = pegLevel(s.pegXp[p.key]); } }
+    else s.boosts[id] = (s.boosts[id] || 0) + B.secs; // buying again extends it
+    return true;
+  }
+  function buyEpic(s, id) {
+    const c = epicCost(s, id); if (c === undefined || s.gb < c) return false;
+    s.gb -= c; s.ek[id] = ek(s, id) + 1; return true;
+  }
+
   // ---- missions: three short goals at a time; each pays a burst of coins, every 5th also pays stars ----
   const nice = v => { const e = Math.pow(10, Math.floor(Math.log10(Math.max(1, v)))); return Math.max(1, Math.ceil(v / e) * e); };
   const MISSIONS = {
@@ -297,7 +343,7 @@
     hand:   {text: n => 'Drop ' + n + ' balls by hand', need: s => nice(barRate(s) * 180)},
     pegup:  {text: n => 'Level up pegs ' + n + ' times', need: (s, k) => 12 + 4 * k},
     hits:   {text: n => 'Get one of your balls to ' + n + ' hits', need: s => rows(s) + 4, peak: true},
-    earn:   {text: n => 'Earn ' + fmtShort(n) + ' coins', need: s => nice(Math.max(1000, s.inc * 300))},
+    earn:   {text: n => 'Earn ' + fmtShort(n) + ' balls', need: s => nice(Math.max(1000, s.inc * 300))},
     gold:   {text: n => 'Hit gold pegs ' + n + ' times', need: s => nice(Math.max(40, ballsPerSec(s) * 60)), when: s => lv(s, 'gold') > 0},
     mult:   {text: n => 'Land a ball worth x' + fmtShort(n), need: s => nice(Math.max(5, (1 + (rows(s) + 1) * perPeg(s)) * 3)), peak: true},
   };
@@ -307,8 +353,8 @@
     const pool = Object.keys(MISSIONS).filter(id => id !== 'wait').filter(id => !taken.includes(id) && (!MISSIONS[id].when || MISSIONS[id].when(s)));
     const id = pool[Math.floor(rngNext(s) * pool.length)];
     const need = MISSIONS[id].need(s, k);
-    const stars = (k + 1) % 8 === 0 ? 1 + Math.floor(k / 40) : 0;
-    return {id, need, have: 0, text: MISSIONS[id].text(need), secs: 20 + 5 * Math.min(k, 4), stars};
+    const gb = (k + 1) % 8 === 0 ? 5 : 1;
+    return {id, need, have: 0, text: MISSIONS[id].text(need), secs: 20 + 5 * Math.min(k, 4), gb};
   }
   const MISSION_WAIT = 90;
   function refillMissions(s) { while (s.missions.length < 3) s.missions.push(newMission(s)); }
@@ -321,8 +367,8 @@
       if (m.have >= m.need) {
         const coins = Math.max(100, s.inc * m.secs); s.mDone++;
         s.coins += coins; s.run += coins; s.life += coins; if (s.coins > s.peak) s.peak = s.coins;
-        if (m.stars) { s.stars += m.stars; s.starsEver += m.stars; }
-        (s.done = s.done || []).push({t: 'mission', text: m.text, coins, stars: m.stars});
+        const gb = m.gb || 1; s.gb += gb; s.gbEver += gb;
+        (s.done = s.done || []).push({t: 'mission', text: m.text, coins, gb});
         s.missions.splice(i, 1, {id: 'wait', wait: MISSION_WAIT}); return;
       }
     }
@@ -354,7 +400,7 @@
 
   const api = {W, H, DT, BALL_R, SLOT_TOP, DROP_Y, MAX_BALLS, MAX_DROPPERS, FRENZY_MULT, FRENZY_TIME, PORTALS, REBUILD_AT, UP, UP_IDS, STAR, STAR_IDS,
     newGame, save, load, drop, step, away, buy, cost, maxAfford, visible, maxed, unlockedUp, rebuildGame, buyStar, starCost, starLv, starsFor,
-    barCap, barRate, pegLevel, pegXpFor, pegWeight, PEG_MAX, MISSIONS, MISSION_WAIT, track, slotValue, slotMult, perPeg, handMult, autoMult, dropInterval, globalMult, rows, ballMult, upText, napCap, napRate, pitchFreq, rngNext, lv};
+    BOOST, BOOST_IDS, EPIC, EPIC_IDS, ek, epicCost, buyBoost, buyEpic, luckChance, boostMult, frenzyTime, barCap, barRate, pegLevel, pegXpFor, pegWeight, PEG_MAX, MISSIONS, MISSION_WAIT, track, slotValue, slotMult, perPeg, handMult, autoMult, dropInterval, globalMult, rows, ballMult, upText, napCap, napRate, pitchFreq, rngNext, lv};
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Pegworks = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
