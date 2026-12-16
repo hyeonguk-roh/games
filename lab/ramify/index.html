@@ -257,7 +257,7 @@ function spawnBot() {
 }
 
 // ---------- feel ----------
-function shake(v) { if (!RM) G.trauma = Math.min(1, G.trauma + v); }
+function shake(v) { if (!RM) G.trauma = Math.min(.6, G.trauma + v * .4); } // gentle: max ~4px
 function hitstop(ms) { if (!RM) G.stop = Math.max(G.stop, ms / 1000); }
 function burst(x, y, c, n, sp, life = .6, size = 3) {
   n = RM ? Math.ceil(n / 3) : n;
@@ -740,7 +740,7 @@ function render() {
   const lx = p.alive ? Math.max(-60, Math.min(60, (w.x - p.x) * .06)) : 0, ly = p.alive ? Math.max(-60, Math.min(60, (w.y - p.y) * .06)) : 0;
   cam.x += (p.x + lx - cam.x) * .12; cam.y += (p.y + ly - cam.y) * .12;
   const tr = G.trauma * G.trauma, tt = G.time * 40;
-  const sx = 14 * tr * (Math.sin(tt * 1.1) + Math.sin(tt * 2.7) * .5), sy = 14 * tr * (Math.cos(tt * 1.3) + Math.sin(tt * 3.1) * .5);
+  const sx = 8 * tr * (Math.sin(tt * 1.1) + Math.sin(tt * 2.7) * .5), sy = 8 * tr * (Math.cos(tt * 1.3) + Math.sin(tt * 3.1) * .5);
   c.setTransform(DPR, 0, 0, DPR, 0, 0); c.fillStyle = "#0d0e12"; c.fillRect(0, 0, W, H);
   c.translate(W / 2 + sx, H / 2 + sy); c.scale(cam.z, cam.z); c.translate(-cam.x, -cam.y);
   const vw = W / cam.z / 2 + 120, vh = H / cam.z / 2 + 120, vis = (x, y) => Math.abs(x - cam.x) < vw && Math.abs(y - cam.y) < vh;
