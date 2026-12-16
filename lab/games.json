@@ -132,12 +132,12 @@
   "trend": "Friday Night Funkin' / Geometry Dash rhythm lane (itch.io top-rated web, CrazyGames popular; all-time rather than this week) - https://itch.io/games/top-rated/platform-web"
  },
  {
-  "slug": "ramify",
-  "title": "Ramify",
-  "pitch": "An arena shooter whose upgrade tree never ends. Every branch splits into three more, stats have no cap, and branches combine in ways you can discover.",
+  "slug": "arsenal",
+  "title": "Arsenal",
+  "pitch": "Arena tank shooter with 48 original tanks on a fixed tree: pick one of five lines at level 10, specialise at 20 and 30. Free-for-all bots, level cap 40.",
   "tags": [
    "arena shooter",
-   "infinite tree"
+   "tank tree"
   ],
   "added": "2026-12-16",
   "by": "owner session",
