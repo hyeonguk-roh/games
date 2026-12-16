@@ -687,9 +687,16 @@ function steer(t, tx, ty, dt) { if (t.dashT > 0) return; const k = Math.min(1, d
 function enemiesOf(o) { return [G.p, ...G.bots].filter(e => e.alive && e.team !== o.team); }
 function homing(s, dt) {
   if (!s.tgt || !live(s.tgt) || s.t - (s.tgtT || 0) > .2) {
-    s.tgtT = s.t; s.tgt = null; let bd = 450 ** 2;
-    for (const e of enemiesOf(s)) { const d = dist2(e, s); if (d < bd) { bd = d; s.tgt = e; } }
-    if (!s.tgt) { bd = 280 ** 2; for (let i = 0; i < G.shards.length; i += 2) { const e = G.shards[i], d = dist2(e, s); if (d < bd) { bd = d; s.tgt = e; } } }
+    s.tgtT = s.t; s.tgt = null;
+    const aim = { x: s.owner.ax, y: s.owner.ay }, foes = enemiesOf(s); let bd;
+    // 1. whatever is under the cursor (tank or shape)
+    bd = Infinity; for (const e of [...foes, ...G.shards]) { if (!live(e)) continue; const r = (e.kind === "shard" ? e.r : e.D.r) + 40, d = dist2(e, aim); if (d < r * r && d < bd) { bd = d; s.tgt = e; } }
+    // 2. the enemy tank nearest the cursor
+    if (!s.tgt) { bd = 350 ** 2; for (const e of foes) { const d = dist2(e, aim); if (d < bd) { bd = d; s.tgt = e; } } }
+    // 3. the enemy tank nearest the shot
+    if (!s.tgt) { bd = 450 ** 2; for (const e of foes) { const d = dist2(e, s); if (d < bd) { bd = d; s.tgt = e; } } }
+    // 4. shapes near the shot, only when no enemy tank is anywhere close (farming)
+    if (!s.tgt && !foes.some(e => dist2(e, s.owner) < 900 ** 2)) { bd = 280 ** 2; for (const e of G.shards) { const d = dist2(e, s); if (d < bd) { bd = d; s.tgt = e; } } }
   }
   if (!s.tgt) return;
   const want = Math.atan2(s.tgt.y - s.y, s.tgt.x - s.x), cur = Math.atan2(s.vy, s.vx), turn = 2.6 * s.m.homing * (isTank(s.tgt) ? .55 : 1) * dt; // tank-seeking shots stay dodgeable
