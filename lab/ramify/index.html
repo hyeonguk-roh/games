@@ -209,7 +209,7 @@ function derive(t) {
   t.hp = Math.max(1, ratio * t.D.maxHp);
 }
 const pending = () => G && G.p ? Math.max(0, Math.floor(G.p.level / 5) - G.p.path.length) : 0;
-const SAVE = "ramify-run2";
+const SAVE = "ramify-run3"; // run2 saves came from the XP runaway
 function loadRun() { try { const r = JSON.parse(localStorage.getItem(SAVE)); return r && typeof r.path === "string" && /^[012]*$/.test(r.path) ? r : null; } catch (e) { return null; } }
 function save() { if (G && G.p && G.p.alive && running) localStorage.setItem(SAVE, JSON.stringify({ path: G.p.path, level: G.p.level, xp: G.p.xp, stats: G.p.stats, pts: G.p.pts })); }
 function newGame(run) {
@@ -239,7 +239,7 @@ function spawnShard(anywhere) {
   sides = Math.min(8, sides);
   const tier = sides - 3, scale = G.p ? Math.max(1, Math.pow(1.15, G.p.n.depth * 0.6)) : 1, max = 12 * Math.pow(2.7, tier) * scale;
   G.shards.push({ kind: "shard", x, y, vx: rand(-8, 8), vy: rand(-8, 8), rot: rand(0, 6.28), vr: rand(-.4, .4), sides, tier,
-    r: 13 + tier * 7, hp: max, max, xp: Math.round(8 * Math.pow(2.9, tier) * scale), flash: 0, team: -1 });
+    r: 13 + tier * 7, hp: max, max, xp: Math.round(8 * Math.pow(2.9, tier) * (1 + .15 * (G.p ? G.p.n.depth : 0))), flash: 0, team: -1 });
 }
 
 // ---------- bots: a free-for-all lobby ----------
@@ -329,7 +329,7 @@ function mkShot(t, kind, x, y, vx, vy, extra) {
     rot: Math.atan2(vy, vx), hit: new Set(), bounces: t.M.ricochet, m: t.M, child: false }, extra);
 }
 function spawnShot(t, i, mul = 1, isEcho = false) {
-  if (G.shots.length >= MAX_SHOTS || !t.alive) return;
+  if (G.shots.length >= MAX_SHOTS || (t.nShots || 0) > 260 || !t.alive) return;
   const k = t.A.kind, b = t.n.layout[i], tp = tipOf(t, b), S = t.S;
   const add = s => { s.dmg *= mul; if (t.M.boomerang && (s.kind === "bullet" || s.kind === "pellet")) { s.life *= 2.2; s.boom = true; s.life0 = s.life; } G.shots.push(s); };
   if (k === "bullet" || k === "pellet") {
@@ -425,7 +425,7 @@ function kill(target, src) {
   burst(target.x, target.y, target.color, 40, 360, 1.1, 5); burst(target.x, target.y, "#ffffff", 16, 220, .5, 3);
   feed(src, target);
   if (target === G.p) { G.killer = src; SFX.play("die"); shake(1); hitstop(160); setTimeout(gameOver, 900); return; }
-  const xp = Math.round(L.xpToNext(target.level) * 1.3 + target.score * .15);
+  const xp = Math.round(L.xpToNext(Math.min(target.level, src ? src.level : target.level)) * 1.3); // at most ~1 of your levels per kill
   if (src) { gainXp(src, xp); if (src.M.overdrive) src.odT = G.time + 3; }
   if (src === G.p) { G.kills++; SFX.play("boom"); shake(.55); hitstop(70); pop(target.x, target.y - 30, `${target.handle} unmade  +${fmt(xp)}`, target.color, 18); }
 }
@@ -433,7 +433,7 @@ function effects(s, x, y, o, dmg) {
   const M = s.m, own = s.owner;
   if (M.frost && o && live(o)) { o.slowT = G.time + 1.6; o.slow = Math.min(.7, .22 * M.frost); }
   if (M.explosive || s.kind === "shell") {
-    let rad = (s.kind === "shell" ? 75 : 42) + 18 * M.explosive;
+    let rad = (s.kind === "shell" ? 75 : 42) + 70 * (1 - Math.pow(.8, M.explosive)); // radius levels off; damage keeps scaling
     if (M.gravity) { rad *= 1.6; discover("vortex", own); }
     blast(x, y, rad, dmg * (s.kind === "shell" ? 1 : .55 * (1 + .2 * Math.max(0, M.explosive - 1))), own, o);
     if (s.child && M.explosive) discover("cluster", own);
@@ -565,7 +565,7 @@ function update(dt) {
         else s.life = 0;
       }
     }
-    if (s.m.gravity && ((G.time * 60) | 0) % 2 === 0) near(s.x, s.y, o => { if (o.team === s.team || !live(o)) return; const dx = s.x - o.x, dy = s.y - o.y, d2 = dx * dx + dy * dy, R = 120 + 25 * s.m.gravity;
+    if (s.m.gravity && ((G.time * 60) | 0) % 2 === 0) near(s.x, s.y, o => { if (o.team === s.team || !live(o)) return; const dx = s.x - o.x, dy = s.y - o.y, d2 = dx * dx + dy * dy, R = 120 + 80 * (1 - Math.pow(.8, s.m.gravity));
       if (d2 > R * R) return; const d = Math.sqrt(d2) || 1, k = (o.kind === "shard" ? 260 : 90) * s.m.gravity * dt * 2; o.vx += dx / d * k; o.vy += dy / d * k; });
     if (s.life <= 0) continue;
     near(s.x, s.y, o => {
@@ -597,6 +597,7 @@ function update(dt) {
     if (s.kind === "trap") s.owner.traps = Math.max(0, (s.owner.traps || 0) - 1);
   }
   G.shots = G.shots.filter(s => s.life > 0);
+  for (const t of all) t.nShots = 0; for (const s of G.shots) s.owner.nShots = (s.owner.nShots || 0) + 1; // per-tank cap keeps the screen readable
   // cap traps per owner (oldest go first)
   for (const t of all) if ((t.traps || 0) > 40) { const old = G.shots.find(s => s.owner === t && s.kind === "trap"); if (old) { old.life = 0; t.traps--; } }
 
@@ -629,6 +630,7 @@ function update(dt) {
   G.pops = G.pops.filter(q => q.life > 0);
   for (const a of G.arcs) a.life -= dt;
   G.arcs = G.arcs.filter(a => a.life > 0);
+  if (G.arcs.length > 120) G.arcs.splice(0, G.arcs.length - 120); // keep effects readable
 }
 function steer(t, tx, ty, dt) { if (t.dashT > 0) return; const k = Math.min(1, dt * 7); t.vx += (tx - t.vx) * k; t.vy += (ty - t.vy) * k; }
 function enemiesOf(o) { return [G.p, ...G.bots].filter(e => e.alive && e.team !== o.team); }
