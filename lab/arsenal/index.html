@@ -128,7 +128,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 <div class="modal on" id="mStart"><div class="panel">
   <div class="mono" style="color:var(--dim)">Lab experiment · free for all</div>
   <h2 style="font-size:clamp(3.5rem,14vw,7rem)">Arsenal</h2>
-  <p>79 tanks, six lines: guns, lasers, shells, drones, rockets, fire. Pick a line at level 5, specialise at 12 and 20. Die and you keep half your level.</p>
+  <p>79 tanks in six lines that share nothing: gunner, sniper, siege, commander, rockets, brawler. Each line has its own weapons and stat caps. Pick a line at level 5, specialise at 12 and 20. Die and you come back as a Cadet at half your level, free to pick any line.</p>
   <div class="mono" id="best" style="color:var(--a);white-space:pre-line"></div>
   <button class="big" id="play">Play</button><br>
   <button class="mono link" id="fresh1" hidden>Start over as Cadet</button>
@@ -212,13 +212,15 @@ function makeTank(team, path, level, x, y, color) {
 }
 function derive(t) {
   const ratio = t.D ? t.hp / t.D.maxHp : 1;
-  t.n = L.node(t.path); t.A = L.ARCH[t.n.arch]; t.D = L.tank(t.n, t.stats, t.level); t.S = L.shot(t.n, t.stats, t.level); t.base = 7 * L.power(t.level) * L.mult("power", t.stats.power);
+  t.n = L.node(t.path);
+  let refund = 0; for (const [k] of L.STATS) { const c = L.cap(t.n, k); if (t.stats[k] > c) { refund += t.stats[k] - c; t.stats[k] = c; } } // a new line can lower a cap: points come back
+  if (refund) { if (t.team) for (let i = 0; i < refund; i++) botStat(t); else t.pts += refund; } t.A = L.ARCH[t.n.arch]; t.D = L.tank(t.n, t.stats, t.level); t.S = L.shot(t.n, t.stats, t.level); t.base = 7 * L.power(t.level) * L.mult("power", t.stats.power);
   t.M = {}; for (const k of [...Object.keys(L.PROP), "spikes", "dash"]) t.M[k] = L.lvl(t.n, k);
   const nb = Math.max(1, t.n.barrels.length); t.cool = Array.from({ length: nb }, (_, i) => t.cool[i] || 0); t.kick = Array.from({ length: nb }, (_, i) => t.kick[i] || 0);
   t.hp = Math.max(1, ratio * t.D.maxHp);
 }
 const pending = () => G && G.p ? Math.max(0, Math.min(L.tierAt(G.p.level), 3) - G.p.path.length) : 0;
-const SAVE = "arsenal-run3"; // one life at a time
+const SAVE = "arsenal-run4"; // one life at a time
 function loadRun() { try { const r = JSON.parse(localStorage.getItem(SAVE)); return r && typeof r.path === "string" && L.NODES.has(r.path) ? r : null; } catch (e) { return null; } }
 function save() { if (G && G.p && G.p.alive && running) localStorage.setItem(SAVE, JSON.stringify({ path: G.p.path, level: G.p.level, xp: G.p.xp, stats: G.p.stats, pts: G.p.pts, from: G.p.from || 0 })); }
 function newGame(run) {
@@ -254,7 +256,7 @@ function spawnShard(anywhere) {
 // ---------- bots: a free-for-all lobby ----------
 const HANDLES = ["nova", "kip", "zed", "mira", "otto", "juno", "rex", "ivy", "bo", "sol", "pix", "lux", "dax", "fen", "yuki", "rho", "tam", "vee", "moth", "quill", "sprout", "gnar", "lemon", "orbit", "tofu", "wisp", "brick", "echo", "pebble", "zap"];
 function handle() { const used = new Set(G.bots.map(b => b.handle)); let h, k = 0; do { h = HANDLES[Math.floor(Math.random() * HANDLES.length)] + (Math.random() < .3 ? Math.floor(rand(2, 99)) : ""); } while (used.has(h) && k++ < 50); return h; }
-function botStat(b) { const open = L.STATS.map(s => s[0]).filter(k => b.stats[k] < L.STAT_MAX); if (open.length) b.stats[open[Math.floor(Math.random() * open.length)]]++; }
+function botStat(b) { const open = L.STATS.map(s => s[0]).filter(k => b.stats[k] < L.cap(b.n, k)); if (open.length) b.stats[open[Math.floor(Math.random() * open.length)]]++; }
 function spawnBot() {
   const p = G.p, level = Math.max(1, Math.min(L.MAX_LEVEL, Math.round(p.level * rand(.45, 1.1) + rand(-1, 3)))); // mostly prey and peers, rarely a bully
   const path = L.randomPath(L.tierAt(level), Math.random);
@@ -284,13 +286,11 @@ function fmt(n) {
 
 // ---------- interactions you can discover ----------
 const INTERACTIONS = {
-  cluster: ["Cluster", "split shots that explode"], shatter: ["Shatter", "a blast hit a frozen target harder"],
   overload: ["Overload", "lightning jumped again off a frozen target"], vortex: ["Vortex", "gravity made an explosion bigger"],
-  conductor: ["Conductor", "lightning relayed through your own drone, trap or orbiter"],
 };
 function foundEver() { try { return new Set(JSON.parse(localStorage.getItem("arsenal-found2") || "[]")); } catch (e) { return new Set(); } }
 function discover(k, owner) {
-  if (owner !== G.p || G.found.has(k)) return; G.found.add(k);
+  if (owner !== G.p || !INTERACTIONS[k] || G.found.has(k)) return; G.found.add(k);
   const ever = foundEver(), fresh = !ever.has(k); ever.add(k); localStorage.setItem("arsenal-found2", JSON.stringify([...ever]));
   const [name, how] = INTERACTIONS[k];
   if (fresh) { showStamp(name, "New interaction · " + how); SFX.play("evolve"); shake(.5); hitstop(80); }
@@ -357,7 +357,7 @@ function spawnShot(t, i, mul = 1, isEcho = false) {
     const a = tp.base + (Math.random() - .5) * S.spread * 2, tx = t.x + Math.cos(a) * aimD, ty = t.y + Math.sin(a) * aimD;
     add(mkShot(t, "shell", tp.x, tp.y, 0, 0, { x0: tp.x, y0: tp.y, tx, ty, dur: Math.max(.35, Math.min(.95, aimD / S.spd)), r: S.r }));
   } else if (k === "drone") {
-    add(mkShot(t, "drone", tp.x, tp.y, Math.cos(tp.base) * S.spd, Math.sin(tp.base) * S.spd, { hits: 3 + t.stats.pierce, life: Infinity }));
+    add(mkShot(t, "drone", tp.x, tp.y, Math.cos(tp.base) * S.spd, Math.sin(tp.base) * S.spd, { hits: 5 + 2 * t.stats.pierce, life: Infinity }));
     t.drones++;
   }
   t.kick[i] = 1;
@@ -420,7 +420,7 @@ function systems(t, dt) {
   const extra = { m: NOM, bounces: 0 };
   if (sys.includes("hive") && ready("hive")) { cd.hive = 1.6;
     if (sysCount(t, "auto") < 3) { const a = t.a + (Math.random() < .5 ? 1 : -1) * Math.PI / 2;
-      G.shots.push(mkShot(t, "drone", t.x + Math.cos(a) * t.D.r, t.y + Math.sin(a) * t.D.r, Math.cos(a) * 200, Math.sin(a) * 200, { ...extra, auto: true, dmg: base * .6, hits: 3, life: Infinity, r: 5, spd: 330 })); } }
+      G.shots.push(mkShot(t, "drone", t.x + Math.cos(a) * t.D.r, t.y + Math.sin(a) * t.D.r, Math.cos(a) * 200, Math.sin(a) * 200, { ...extra, auto: true, dmg: base * .6, hits: 6, life: Infinity, r: 5, spd: 330 })); } }
   if (sys.includes("warden") && ready("warden")) { cd.warden = 1.3;
     if (Math.hypot(t.vx, t.vy) > 60 && sysCount(t, "sysw") < 6) { const a = t.a + Math.PI;
       G.shots.push(mkShot(t, "trap", t.x + Math.cos(a) * t.D.r * 1.4, t.y + Math.sin(a) * t.D.r * 1.4, Math.cos(a) * 220, Math.sin(a) * 220, { ...extra, sysw: true, dmg: base * 1.1, hits: 4, life: 6, r: 7 })); } }
@@ -628,7 +628,8 @@ function update(dt) {
       effects(s, s.x, s.y, o, s.dmg);
       burst(s.x, s.y, own.color, 2, 90, .25, 2);
       if (s.kind === "rocket") s.boomed = true;
-      if (s.kind === "drone" || s.orb) { s.hit.delete(o); s.vx = (s.x - o.x) * 4; s.vy = (s.y - o.y) * 4; s.hits--; }
+      if (s.kind === "drone") { (s.rehit || (s.rehit = [])).push([o, G.time + .3]); s.vx *= .85; s.vy *= .85; s.hits--; }
+      else if (s.orb) { s.hit.delete(o); s.vx = (s.x - o.x) * 4; s.vy = (s.y - o.y) * 4; s.hits--; }
       else if (s.bounces > 0 && (s.kind === "bullet" || s.kind === "pellet")) {
         const nx = s.x - o.x, ny = s.y - o.y, nd = Math.hypot(nx, ny) || 1, dot = (s.vx * nx + s.vy * ny) / nd;
         s.vx -= 2 * dot * nx / nd; s.vy -= 2 * dot * ny / nd; s.bounces--;
@@ -706,13 +707,17 @@ function homing(s, dt) {
 }
 function droneSteer(s, dt) {
   const o = s.owner; let tx, ty;
+  if (s.sw === undefined) { s.sw = rand(0, 6.28); s.sr = rand(28, 95); s.sp = rand(1.6, 3) * (Math.random() < .5 ? 1 : -1); } // each drone has its own spot in the swarm
+  const spin = s.sw + G.time * s.sp, ox = Math.cos(spin) * s.sr, oy = Math.sin(spin) * s.sr;
   const attacking = !s.auto && (o === G.p ? (input.firing || input.auto || input.keys.has(" ")) : o.firing);
-  if (attacking) { tx = o.ax; ty = o.ay; }
+  if (attacking) { tx = o.ax + ox; ty = o.ay + oy; }
   else {
     let best = null, bd = 380 ** 2;
     for (const e of enemiesOf(o)) { const d = dist2(e, o); if (d < bd) { bd = d; best = e; } }
-    if (best) { tx = best.x; ty = best.y; } else { const a = G.time * 1.5 + (s.rot || 0) * .1; tx = o.x + Math.cos(a + s.t) * 110; ty = o.y + Math.sin(a + s.t) * 110; }
+    if (best) { tx = best.x + ox * .7; ty = best.y + oy * .7; } else { tx = o.x + ox * 1.3; ty = o.y + oy * 1.3; }
   }
+  // drones pass through targets; a target can be hit again after a short delay
+  if (s.rehit && s.rehit.length) s.rehit = s.rehit.filter(([e, at]) => at > G.time || (s.hit.delete(e), false));
   const dx = tx - s.x, dy = ty - s.y, d = Math.hypot(dx, dy) || 1, k = Math.min(1, dt * 4);
   s.vx += (dx / d * s.spd - s.vx) * k; s.vy += (dy / d * s.spd - s.vy) * k; s.rot = Math.atan2(s.vy, s.vx);
 }
@@ -907,7 +912,7 @@ const ui = {
     const p = G.p; this._pts = p.pts;
     const el = $("stats"); el.classList.toggle("has", p.pts > 0);
     el.innerHTML = `<div class="head mono"><span>Stats</span><span><b>${p.pts ? p.pts + " pts" : ""}</b><button class="mono" id="buy" title="Points per click (X)">${BUY[buyI] === Infinity ? "×max" : "×" + BUY[buyI]}</button></span></div>` +
-      L.STATS.map(([k, label], i) => `<div class="st" data-k="${k}"><span class="k mono">${i + 1}</span><span>${label}</span><span class="v">${p.stats[k]}/${L.STAT_MAX}</span><button aria-label="Add point to ${label}"${p.stats[k] >= L.STAT_MAX ? " disabled" : ""}>+</button></div>`).join("");
+      L.STATS.map(([k, label], i) => `<div class="st" data-k="${k}"><span class="k mono">${i + 1}</span><span>${label}</span><span class="v">${p.stats[k]}/${L.cap(p.n, k)}</span><button aria-label="Add point to ${label}"${p.stats[k] >= L.cap(p.n, k) ? " disabled" : ""}>+</button></div>`).join("");
     el.querySelectorAll(".st button").forEach((b, i) => b.onclick = () => spend(i));
     $("buy").onclick = cycleBuy;
   },
@@ -937,7 +942,7 @@ const BUY = [1, 5, 10, 100, Infinity]; let buyI = 0;
 function cycleBuy() { buyI = (buyI + 1) % BUY.length; SFX.play("point"); ui.stats(); }
 function spend(i) {
   const p = G.p; if (!p.pts || !p.alive) return;
-  const k = L.STATS[i][0], n = Math.min(p.pts, BUY[buyI], L.STAT_MAX - p.stats[k]); if (n <= 0) return; p.stats[k] += n; p.pts -= n; derive(p); SFX.play("point"); save();
+  const k = L.STATS[i][0], n = Math.min(p.pts, BUY[buyI], L.cap(p.n, k) - p.stats[k]); if (n <= 0) return; p.stats[k] += n; p.pts -= n; derive(p); SFX.play("point"); save();
   ui.stats(); const row = $("stats").querySelector(`[data-k="${k}"]`); if (row) { row.classList.remove("bump"); void row.offsetWidth; row.classList.add("bump"); }
 }
 function openEvo() {
@@ -952,7 +957,8 @@ function openEvo() {
     const chip = L.ARCH[n.arch].kind === "dash" ? `<span class="chip mono">damage by ramming</span>` : `<span class="chip mono ${pct > 0 ? "up" : pct < 0 ? "down" : ""}">${pct >= 0 ? "+" : ""}${pct}% damage</span>`;
     d.innerHTML = `<span class="k mono">${i + 1}</span><canvas width="600" height="280"></canvas><div class="what"></div><div class="desc"></div>${chip}<div class="res mono"></div>`;
     d.querySelector(".what").textContent = n.change.title; d.querySelector(".desc").textContent = n.change.desc;
-    d.querySelector(".res").textContent = L.describe(n) || "";
+    const caps = L.STATS.map(([k, lab]) => [lab, L.cap(n, k)]), hi = caps.filter(c => c[1] >= 9).map(c => c[0]), lo = caps.filter(c => c[1] <= 4).map(c => c[0]);
+    d.querySelector(".res").textContent = (L.describe(n) ? L.describe(n) + " · " : "") + (n.depth === 1 ? (hi.length ? "Max " + hi.join(", ") : "") + (lo.length ? " · weak " + lo.join(", ") : "") : "");
     const pc = d.querySelector("canvas").getContext("2d"); pc.translate(300, 140);
     drawTank(pc, n, 0, 0, 38, -Math.PI / 2, "#69db7c", 0, null, false);
     d.onclick = () => evolve(i); cards.append(d);
@@ -979,9 +985,9 @@ function gameOver() {
   $("dName").textContent = p.n.name;
   $("dSub").textContent = `Level ${p.level} · tier ${p.path.length} · ${G.kills} tanks unmade` + (nb ? " · new best" : "") +
     (G.found.size ? " · interactions: " + [...G.found].map(k => INTERACTIONS[k][0]).join(", ") : "");
-  const keep = Math.max(1, Math.floor(p.level / 2));
-  G.respawn = keep > 1 ? { path: p.path.slice(0, L.tierAt(keep)), level: keep, xp: 0, stats: {}, pts: keep - 1, from: 0 } : null;
-  $("dLoss").textContent = G.respawn ? `You keep half: back in at level ${keep}` + (G.respawn.path ? ` as ${L.node(G.respawn.path).name}` : "") : "";
+  const keep = Math.max(1, Math.floor(p.level / 2)); // a fraction, so a strong tank never respawns strong
+  G.respawn = keep > 1 ? { path: "", level: keep, xp: 0, stats: {}, pts: keep - 1, from: 0 } : null;
+  $("dLoss").textContent = G.respawn ? `You come back as a Cadet at level ${keep}, half your level, with its upgrades and stat points to spend again. Try another line.` : "";
   $("again").textContent = G.respawn ? `Respawn at level ${keep}` : "Play again"; $("fresh2").hidden = !G.respawn;
   showBest(); $("mDead").classList.add("on");
 }

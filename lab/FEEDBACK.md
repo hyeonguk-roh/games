@@ -23,6 +23,9 @@ Owner note on arsenal (same day): fun, but slow start, samey builds, fights felt
 Then: "melee tanks dashing everywhere one shotting tanks and me makes the game rage inducing. remove dashes and
 special perks. this is not the way. just make many more tank branches with many more weapons."
 Rule for all arena games: no dash/ram one-shots, no perk/mod pick systems; variety comes from weapons and branches.
+Later the same day: each class branch must be 100% different (own weapons, playstyle, stat caps; nothing shared
+between lines); drones swarm and pass through targets; homing goes for what the cursor is over; death sends you
+back to the base tank at a fraction of your level ("dont want op tanks respawning as op tanks").
 
 Pattern (inferred by Claude, not the owner's words): fun now also covers physics/peg toys with growing
 boards (plink, pegworks, onepeg) and an arena with bots (arsenal). Meh stays: rhythm/reflex (offbeat, hairpin),

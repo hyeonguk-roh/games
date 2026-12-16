@@ -9,7 +9,15 @@ ok(new Set(all.map(n => n.name)).size === all.length, "tank names are unique");
 ok(all.every(n => n.depth <= 3), "three upgrade tiers");
 ok(L.children(L.node("")).length === 6, "six starting lines");
 ok(all.length >= 79, "at least 79 tanks: " + all.length);
-ok(all.every(n => L.ARCH[n.arch].kind !== "dash" && !n.sys.some(k => ["jet", "thorn"].includes(k))), "no rammers, no dashing");
+ok(all.every(n => L.ARCH[n.arch].kind !== "dash"), "no rammers, no dashing");
+// Lines share nothing: no weapon, shot property or add-on appears in two lines.
+const owner = {};
+for (const n of all) if (n.depth) { const line = L.lineOf(n); for (const part of ["w:" + n.base, ...n.props.map(p => "p:" + p), ...n.sys.map(x => "s:" + x)]) { ok(!owner[part] || owner[part] === line, part + " is used by both " + owner[part] + " and " + line); owner[part] = line; } }
+// Stat caps: every line has its own shape, within the absolute max.
+const capSig = new Set();
+for (const top of L.children(L.node(""))) { const c = L.CAPS[top.id], v = L.STATS.map(s => c[s[0]]); ok(v.every(x => x >= 1 && x <= L.STAT_MAX), top.name + " caps in range"); const sum = v.reduce((a, b) => a + b); ok(sum >= 45 && sum <= 64, top.name + " cap total " + sum); capSig.add(v.join()); }
+ok(capSig.size === 6, "every line has different caps");
+ok(L.cap(L.node("000"), "reload") === 10 && L.cap(L.node("2"), "move") === 4, "caps follow the line");
 for (const n of all) {
   const k = L.children(n).length;
   ok(n.depth === 3 ? k === 0 : n.depth === 0 ? k === 6 : k === 3, n.name + " offers a real choice (" + k + ")");

@@ -3,7 +3,7 @@
 // Six lines, three choices at every step. Tanks differ by weapon, not by perks; no rammers, no dashing.
 (function (root) {
   "use strict";
-  const TAU = Math.PI * 2, PI = Math.PI, MIN_INTERVAL = 1 / 30, STAT_MAX = 8, MAX_LEVEL = 40, TIER_LEVELS = [5, 12, 20];
+  const TAU = Math.PI * 2, PI = Math.PI, MIN_INTERVAL = 1 / 30, STAT_MAX = 10, MAX_LEVEL = 40, TIER_LEVELS = [5, 12, 20];
 
   function hash(s) { let h = 2166136261 >>> 0; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
   function rng(seed) { let a = seed >>> 0; return () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
@@ -34,90 +34,101 @@
 
   // id, name, parent, base weapon, overrides, barrels, systems, shot properties, body, description
   const BODY = { round: [0, 0], diamond: [4, 0], hex: [6, 0], square: [4, PI / 4], oct: [8, PI / 8], tri: [3, 0] };
+  // Every line owns its weapons, shot properties and add-ons outright: nothing is shared between lines.
   const DEFS = [
     ["cadet", "Cadet", null, "gun", {}, one(), [], [], "round", "A single steady gun. Everything starts here."],
-    // tier 1 (level 5): six lines, each with its own body shape
-    ["duet", "Duet", "cadet", "gun", {}, pair(), [], [], "round", "Two guns side by side for twice the stream."],
-    ["lancer", "Lancer", "cadet", "long", {}, one(.7, 1.05), [], [], "diamond", "Long, piercing shots, and you see further."],
-    ["lobber", "Lobber", "cadet", "shell", {}, one(1, .9), [], [], "hex", "Shells arc over everything to where you aim, then explode."],
-    ["hatch", "Hatch", "cadet", "drone", {}, sides(), [], [], "square", "No guns. Drones follow your cursor; hold fire to send them in."],
-    ["rocketeer", "Rocketeer", "cadet", "rocket", {}, one(.9, .95), [], [], "oct", "Rockets that start slow, speed up, and explode."],
-    ["torch", "Torch", "cadet", "flame", {}, one(), [], [], "tri", "A flamethrower. Short range, burns through everything in front."],
+    // tier 1 (level 5): six lines
+    ["duet", "Duet", "cadet", "gun", {}, pair(), [], [], "round", "Gunner line. Fast, steady streams of bullets, shotguns and bouncing shots."],
+    ["lancer", "Lancer", "cadet", "long", {}, one(.7, 1.05), [], [], "diamond", "Sniper line. Long piercing shots, lasers and returning blades. Sees far, moves slowly."],
+    ["lobber", "Lobber", "cadet", "shell", {}, one(1, .9), [], [], "hex", "Siege line. Shells that arc over everything, shrapnel and traps. Very tough, very slow."],
+    ["hatch", "Hatch", "cadet", "drone", {}, sides(), [], [], "square", "Commander line. No guns: a swarm of drones that follows your cursor and passes through targets."],
+    ["rocketeer", "Rocketeer", "cadet", "rocket", {}, one(.9, .95), [], [], "oct", "Rocket line. Rockets start slow, speed up and explode. The hardest single hits."],
+    ["torch", "Torch", "cadet", "flame", {}, one(), [], [], "tri", "Brawler line. Flamethrowers, frost and lightning at close range. Fast and very hard to kill."],
     // tier 2 (level 12)
-    ["quartet", "Quartet", "duet", "gun", {}, back(pair()), [], [], "round", "Two guns forward, two behind. Nothing sneaks up."],
     ["fanfare", "Fanfare", "duet", "gun", { spread: .06 }, fan(3, .42), [], [], "round", "Three guns in a fan that sweep a wide arc."],
-    ["sentinel", "Sentinel", "duet", "gun", {}, pair(), ["sentry"], [], "round", "Twin guns plus a turret that picks its own targets."],
+    ["scattergun", "Scattergun", "duet", "pellet", {}, one(1, .9), [], [], "round", "A shotgun. Devastating up close."],
+    ["gatling", "Gatling", "duet", "spray", {}, pair(.35, .7, .9), [], [], "round", "Twin hoses of bullets. Melts anything close."],
+    ["marksman", "Marksman", "lancer", "long", { dmg: 4.2, rel: 1.6, view: 1.6 }, one(.8, 1.25), [], [], "diamond", "Heavier shots and a wider view."],
     ["railgun", "Railgun", "lancer", "beam", {}, one(.6, 1.15), [], [], "diamond", "A held laser that cuts through a whole line."],
-    ["seeker", "Seeker", "lancer", "long", { dmg: 2.6 }, one(.7, 1.05), [], ["homing"], "diamond", "Long shots that curve onto the nearest target."],
-    ["picket", "Picket", "lancer", "long", {}, one(.7, 1.05), ["warden"], [], "diamond", "Long shots ahead, traps dropped behind as you move."],
+    ["ranger", "Ranger", "lancer", "long", { dmg: 2.6 }, pair(.35, .6, 1), [], ["boomerang"], "diamond", "Twin shots that fly out and come back for a second pass."],
     ["howitzer", "Howitzer", "lobber", "shell", { dmg: 4.4, rel: 1.7, r: 1.8 }, one(1.55, .75), [], [], "hex", "One huge slow shell with a massive blast."],
     ["cluster", "Cluster", "lobber", "shell", {}, fan(2, .5, .8, .85), [], ["split"], "hex", "Shells burst into a ring of shrapnel."],
-    ["frostfall", "Frostfall", "lobber", "shell", {}, pair(.4, .75, .9), [], ["frost"], "hex", "Twin freezing shells that slow everything they hit."],
-    ["carrier", "Carrier", "hatch", "drone", {}, ring(4, .9, .8, PI / 4), [], [], "square", "Four hatches: a bigger swarm on your cursor."],
+    ["trapper", "Trapper", "lobber", "trap", {}, one(1, .95), [], [], "hex", "Lays traps that sit and wait. Own the ground."],
+    ["carrier", "Carrier", "hatch", "drone", {}, ring(4, .9, .8, PI / 4), [], [], "square", "Four hatches: a bigger swarm."],
     ["spinner", "Spinner", "hatch", "orbit", {}, [], [], [], "square", "Bullets circle you as a shield; fire flings them."],
     ["nest", "Nest", "hatch", "drone", {}, one(1.1, .85), ["hive"], [], "square", "Steered drones plus a bay of drones that hunt alone."],
     ["salvo", "Salvo", "rocketeer", "rocket", {}, fan(3, .3, .75, .9), [], [], "oct", "Three rockets at once in a spread."],
-    ["swarmer", "Swarmer", "rocketeer", "rocket", { dmg: 1.6, rel: .7 }, pair(.4, .65, .9), [], ["homing"], "oct", "Twin launchers of small missiles that chase targets."],
+    ["swarmer", "Swarmer", "rocketeer", "rocket", { dmg: 1.6, rel: .7 }, pair(.4, .65, .9), [], ["homing"], "oct", "Twin launchers of small missiles that chase what you point at."],
     ["bazooka", "Bazooka", "rocketeer", "rocket", { dmg: 4.2, rel: 1.6, r: 1.7 }, one(1.4, 1), [], [], "oct", "One huge rocket with a huge blast."],
     ["blaze", "Blaze", "torch", "flame", {}, pair(.42, .7), [], [], "tri", "Twin flamethrowers. A wall of fire."],
     ["cryo", "Cryo", "torch", "flame", { dmg: .17 }, one(1.1, .9), [], ["frost"], "tri", "Freezing spray. Everything it touches slows to a crawl."],
     ["arc", "Arc", "torch", "flame", { dmg: .17 }, one(.75, 1.1), [], ["chain"], "tri", "Plasma that throws lightning to nearby targets."],
     // tier 3 (level 20)
-    ["octet", "Octet", "quartet", "gun", {}, ring(8, .75, .9), [], [], "round", "Eight guns all the way round."],
-    ["cyclone", "Cyclone", "quartet", "gun", {}, ring(4, .85), ["sentry"], [], "round", "Four guns in a cross, and a turret."],
-    ["gatling", "Gatling", "quartet", "spray", {}, pair(.35, .7, .9), [], [], "round", "Twin hoses of bullets. Melts anything close."],
     ["peacock", "Peacock", "fanfare", "gun", { spread: .05 }, fan(5, .3, .72), [], [], "round", "Five guns in a wide fan. A wall of bullets."],
-    ["shatter", "Shatter", "fanfare", "gun", {}, fan(4, .28, .72, .85), [], ["split"], "round", "A four-gun fan whose shots burst on impact."],
-    ["scatter", "Scatter", "fanfare", "pellet", {}, fan(3, .4, .75, .85), [], ["ricochet"], "round", "Three shotguns whose pellets bounce off walls and targets."],
-    ["fortress", "Fortress", "sentinel", "gun", {}, back(one(.9)), ["sentry", "warden"], [], "round", "Turret, guns front and back, traps dropped behind."],
-    ["pinball", "Pinball", "sentinel", "gun", { r: 1.4, dmg: 1.4, rel: .6 }, one(1.1, .85), ["sentry"], ["ricochet"], "round", "Big bouncing shots and a turret."],
-    ["garrison", "Garrison", "sentinel", "gun", {}, pair(), ["sentry", "hive"], [], "round", "Twin guns, a turret and hunting drones: a small army."],
+    ["octet", "Octet", "fanfare", "gun", {}, ring(8, .75, .9), [], [], "round", "Eight guns all the way round."],
+    ["pinball", "Pinball", "fanfare", "gun", { r: 1.4, dmg: 1.4, rel: .6 }, fan(3, .42, .9, .9), [], ["ricochet"], "round", "Three big shots that bounce off walls and targets."],
+    ["scatter", "Scatter", "scattergun", "pellet", {}, fan(3, .4, .75, .85), [], ["ricochet"], "round", "Three shotguns whose pellets bounce."],
+    ["blunderbuss", "Blunderbuss", "scattergun", "pellet", { pellets: 12, rel: 1.3, spread: .55 }, one(1.4, .85), [], [], "round", "One huge barrel, twelve pellets a blast."],
+    ["breacher", "Breacher", "scattergun", "pellet", {}, back(one(1, .9)), [], [], "round", "Shotguns front and back. Nobody gets behind you."],
+    ["minigun", "Minigun", "gatling", "spray", { rel: .07, spread: .2, dmg: .36 }, one(1.2, 1.05), [], [], "round", "One spinning barrel. The tightest, fastest stream there is."],
+    ["cyclone", "Cyclone", "gatling", "spray", {}, ring(4, .7, .85), [], [], "round", "Four hoses in a cross. Spin and shred."],
+    ["garrison", "Garrison", "gatling", "spray", {}, pair(.35, .7, .9), ["sentry"], [], "round", "Twin hoses and a turret that picks its own targets."],
+    ["deadeye", "Deadeye", "marksman", "long", { dmg: 6.5, rel: 2.2, view: 1.85, pierce: 4 }, one(.9, 1.45), [], [], "diamond", "One shot, one kill. The longest view in the game."],
+    ["twinshot", "Twinshot", "marksman", "long", { dmg: 3.6, rel: 1.4, view: 1.6 }, pair(.3, .6, 1.25), [], [], "diamond", "Two heavy rifles side by side."],
+    ["glaive", "Glaive", "marksman", "long", { dmg: 4.4, rel: 1.5, view: 1.5, r: 1.6 }, one(1.1, 1.1), [], ["boomerang"], "diamond", "A heavy blade that flies out and comes back."],
     ["prism", "Prism", "railgun", "beam", { dmg: 1.4 }, fan(3, .35, .5, 1.05), [], [], "diamond", "Three lasers in a spread."],
-    ["tesla", "Tesla", "railgun", "beam", { dmg: 1.4 }, pair(.4, .5, 1.05), [], ["chain"], "diamond", "A laser that arcs lightning to everything nearby."],
-    ["sunder", "Sunder", "railgun", "beam", { dmg: 1.3 }, back(one(.6, 1.1)), [], ["explosive"], "diamond", "Lasers front and back that set off explosions where they hit."],
-    ["phantom", "Phantom", "seeker", "long", { dmg: 2.4 }, fan(2, .5, .65, 1), [], ["homing", "boomerang"], "diamond", "Seeking shots that come back for a second pass."],
-    ["viper", "Viper", "seeker", "long", { dmg: 3.4, rel: 1.6, r: 1.3 }, one(1, 1.2), [], ["homing"], "diamond", "Slow, heavy seeking shots."],
-    ["hornet", "Hornet", "seeker", "long", { dmg: 2.4 }, pair(.35, .6, 1), [], ["homing", "split"], "diamond", "Twin seeking shots that burst into shrapnel."],
-    ["minefield", "Minefield", "picket", "trap", {}, ring(4, .7, .9), [], [], "diamond", "Traps in four directions. Own the ground."],
-    ["bastion", "Bastion", "picket", "trap", {}, pair(.4, .7), ["sentry", "warden"], [], "diamond", "Twin trap launchers, rear traps and a turret."],
-    ["tripwire", "Tripwire", "picket", "trap", {}, pair(.4, .7), ["warden"], ["chain"], "diamond", "Electrified traps. Lightning jumps between them."],
+    ["lighthouse", "Lighthouse", "railgun", "beam", { dmg: 1.6 }, back(one(.6, 1.1)), [], [], "diamond", "Lasers front and back."],
+    ["lance", "Lance", "railgun", "beam", { dmg: 3 }, one(.95, 1.35), [], [], "diamond", "One thick, brutal laser."],
+    ["phantom", "Phantom", "ranger", "long", { dmg: 2.4 }, fan(3, .4, .6, 1), [], ["boomerang"], "diamond", "Three returning shots in a fan."],
+    ["chakram", "Chakram", "ranger", "long", { dmg: 2.2, r: 1.5 }, ring(4, .6, .9), [], ["boomerang"], "diamond", "Returning blades in all four directions."],
+    ["shuttle", "Shuttle", "ranger", "long", { dmg: 2.6 }, back(one(.7, 1)), [], ["boomerang"], "diamond", "Returning shots front and back."],
     ["titan", "Titan", "howitzer", "cannon", {}, one(1.3, 1.05), [], [], "hex", "A cannonball the size of a tank. Plows through anything."],
-    ["quake", "Quake", "howitzer", "shell", { dmg: 4, rel: 1.8, r: 1.8 }, back(one(1.4, .75)), [], ["gravity"], "hex", "Huge shells front and back that drag shapes into the blast."],
+    ["quake", "Quake", "howitzer", "shell", { dmg: 4, rel: 1.8, r: 1.8 }, back(one(1.4, .75)), [], ["gravity"], "hex", "Huge shells front and back that drag targets into the blast."],
     ["barrage", "Barrage", "howitzer", "shell", { dmg: 2, rel: .8 }, fan(3, .25, .7, .8), [], [], "hex", "Three shells at once. Carpet the ground."],
     ["fireworks", "Fireworks", "cluster", "shell", { dmg: 1.8 }, fan(3, .3, .8, .85), [], ["split"], "hex", "Three bursting shells at once."],
-    ["storm", "Storm", "cluster", "shell", {}, fan(2, .5, .8, .85), ["sentry"], ["split", "chain"], "hex", "Bursting shells that throw lightning, and a turret."],
-    ["hailstorm", "Hailstorm", "cluster", "shell", {}, back(one(.9, .85)), [], ["split", "frost"], "hex", "Shells front and back that burst into freezing shrapnel."],
-    ["glacier", "Glacier", "frostfall", "shell", {}, ring(4, .75, .8), [], ["frost"], "hex", "Freezing shells in four directions."],
-    ["blizzard", "Blizzard", "frostfall", "pellet", {}, fan(3, .35, .75, .8), [], ["frost"], "hex", "A point-blank burst of freezing pellets."],
-    ["rime", "Rime", "frostfall", "trap", {}, pair(.4, .7), ["warden"], ["frost"], "hex", "Freezing traps ahead and behind. Anything that crosses them crawls."],
+    ["singularity", "Singularity", "cluster", "shell", { dmg: 3, rel: 1.4, r: 1.6 }, one(1.3, .85), [], ["split", "gravity"], "hex", "A shell that pulls everything in, then bursts."],
+    ["carpet", "Carpet", "cluster", "shell", {}, back(fan(2, .5, .8, .85)), [], ["split"], "hex", "Bursting shells ahead and behind."],
+    ["minefield", "Minefield", "trapper", "trap", {}, ring(4, .7, .9), [], [], "hex", "Traps in four directions."],
+    ["bastion", "Bastion", "trapper", "trap", {}, pair(.4, .7), ["warden"], [], "hex", "Twin trap launchers, and traps dropped behind as you move."],
+    ["tarpit", "Tarpit", "trapper", "trap", {}, pair(.4, .7), [], ["gravity"], "hex", "Traps that pull targets onto themselves."],
     ["mothership", "Mothership", "carrier", "drone", { rel: .9 }, ring(6, .7, .75, PI / 6), [], [], "square", "Six hatches. A cloud of drones."],
-    ["overmind", "Overmind", "carrier", "drone", {}, ring(4, .9, .8, PI / 4), ["sentry"], [], "square", "Four hatches and a turret watching your back."],
-    ["stormcell", "Stormcell", "carrier", "drone", {}, ring(4, .9, .8, PI / 4), ["warden"], ["chain"], "square", "A swarm whose every hit throws lightning, and rear traps."],
-    ["galaxy", "Galaxy", "spinner", "orbit", {}, [], [], ["gravity"], "square", "Orbiting bullets that pull shapes in."],
-    ["shredder", "Shredder", "spinner", "orbit", {}, [], ["sentry"], ["split"], "square", "Orbiting bullets that burst when they hit, and a turret."],
-    ["saturn", "Saturn", "spinner", "orbit", {}, [], ["hive"], ["frost"], "square", "Freezing orbs and a bay of hunting drones."],
-    ["queen", "Queen", "nest", "drone", {}, ring(4, .9, .8, PI / 4), ["hive", "sentry"], [], "square", "Steered drones, hunting drones and a turret."],
-    ["locust", "Locust", "nest", "drone", { rel: .6, dmg: .55, spd: .9 }, back(fan(2, .5, .6, .7)), [], [], "square", "A fast swarm of small, quick drones."],
-    ["brood", "Brood", "nest", "drone", {}, one(1.1, .85), ["hive", "warden"], ["explosive"], "square", "Drones that explode on impact, and rear traps."],
+    ["locust", "Locust", "carrier", "drone", { rel: .6, dmg: .55, spd: .9 }, back(fan(2, .5, .6, .7)), [], [], "square", "A fast swarm of small, quick drones."],
+    ["legion", "Legion", "carrier", "drone", { rel: .8, dmg: .7 }, ring(8, .6, .7, PI / 8), [], [], "square", "Eight hatches. The biggest swarm in the game."],
+    ["saturn", "Saturn", "spinner", "orbit", {}, [], ["hive"], [], "square", "Orbiting bullets plus a bay of hunting drones."],
+    ["orrery", "Orrery", "spinner", "drone", {}, ring(3, .8, .8), [], [], "square", "Three hatches; drones circle you until you send them."],
+    ["sling", "Sling", "spinner", "drone", { spd: 1.1, dmg: 1.2 }, pair(.4, .8, .8), [], [], "square", "Fast, heavy drones from twin hatches."],
+    ["queen", "Queen", "nest", "drone", {}, ring(4, .9, .8, PI / 4), ["hive"], [], "square", "Steered drones from four hatches, plus hunters."],
+    ["brood", "Brood", "nest", "drone", { rel: .7, dmg: .6 }, one(1.3, .85), ["hive"], [], "square", "A flood of small drones, plus hunters."],
+    ["colony", "Colony", "nest", "drone", {}, back(one(1.1, .85)), ["hive"], [], "square", "Hatches front and back, plus hunters."],
     ["battery", "Battery", "salvo", "rocket", { dmg: 1.7 }, fan(5, .22, .65, .9), [], [], "oct", "Five rockets at once. Nothing survives the wave."],
-    ["hydra", "Hydra", "salvo", "rocket", {}, fan(3, .3, .75, .9), [], ["split"], "oct", "Three rockets that burst into shrapnel."],
     ["volley", "Volley", "salvo", "rocket", {}, back(fan(2, .35, .7, .9)), [], [], "oct", "Rockets ahead and behind."],
+    ["starburst", "Starburst", "salvo", "rocket", { dmg: 1.6 }, ring(6, .6, .85), [], ["explosive"], "oct", "Six rockets in every direction, with bigger blasts."],
     ["hunter", "Hunter", "swarmer", "rocket", { dmg: 1.4, rel: .55 }, fan(4, .3, .6, .9), [], ["homing"], "oct", "Four racks of chasing missiles."],
-    ["stinger", "Stinger", "swarmer", "rocket", { dmg: 1.6, rel: .7 }, pair(.4, .65, .9), ["sentry"], ["homing"], "oct", "Chasing missiles and a turret."],
-    ["tracker", "Tracker", "swarmer", "rocket", { dmg: 2.4, rel: 1 }, one(.9, 1.1), [], ["homing", "chain"], "oct", "Long missiles that chase and throw lightning on impact."],
-    ["doomsday", "Doomsday", "bazooka", "rocket", { dmg: 6, rel: 2.3, r: 2.2 }, one(1.7, 1.05), [], ["gravity"], "oct", "A rocket so big it drags shapes in before it blows."],
+    ["tracker", "Tracker", "swarmer", "rocket", { dmg: 2.6, rel: 1 }, one(.9, 1.1), [], ["homing", "explosive"], "oct", "Long missiles that chase and hit with a big blast."],
+    ["wasp", "Wasp", "swarmer", "rocket", { dmg: 1.5, rel: .7 }, back(pair(.4, .6, .9)), [], ["homing"], "oct", "Chasing missiles front and back."],
+    ["doomsday", "Doomsday", "bazooka", "rocket", { dmg: 6, rel: 2.3, r: 2.2 }, one(1.7, 1.05), [], ["explosive"], "oct", "The biggest rocket. The biggest blast."],
     ["thumper", "Thumper", "bazooka", "rocket", { dmg: 3.6, rel: 1.6, r: 1.6 }, back(one(1.3, .95)), [], [], "oct", "Huge rockets front and back."],
-    ["shockwave", "Shockwave", "bazooka", "rocket", { dmg: 3.4, rel: 1.5, r: 1.6 }, pair(.45, 1, .95), [], ["frost"], "oct", "Twin heavy rockets whose blasts freeze."],
+    ["twinbore", "Twinbore", "bazooka", "rocket", { dmg: 3.4, rel: 1.5, r: 1.6 }, pair(.45, 1, .95), [], ["explosive"], "oct", "Twin heavy rockets with bigger blasts."],
     ["inferno", "Inferno", "blaze", "flame", {}, fan(3, .45, .7), [], [], "tri", "Three flamethrowers in a fan."],
     ["dragon", "Dragon", "blaze", "flame", {}, back(pair(.42, .7)), [], [], "tri", "Fire ahead and behind."],
-    ["furnace", "Furnace", "blaze", "flame", {}, pair(.42, .7), ["warden"], ["explosive"], "tri", "Exploding fire, and traps dropped behind."],
+    ["hellmouth", "Hellmouth", "blaze", "flame", { dmg: .32, r: 1.5 }, one(1.5, .8), [], [], "tri", "One enormous nozzle. Huge, hot flames."],
     ["whiteout", "Whiteout", "cryo", "flame", { dmg: .15 }, fan(3, .45, .75, .9), [], ["frost"], "tri", "A freezing fan. Whole crowds stop."],
-    ["icewall", "Icewall", "cryo", "flame", { dmg: .17 }, one(1.1, .9), ["warden"], ["frost"], "tri", "Freezing spray, and traps that hold the ground behind you."],
     ["hoarfrost", "Hoarfrost", "cryo", "flame", { dmg: .15 }, back(one(1, .9)), [], ["frost"], "tri", "Freezing spray front and back."],
+    ["permafrost", "Permafrost", "cryo", "flame", { dmg: .16 }, pair(.4, .8, .9), [], ["frost"], "tri", "Twin freezing jets."],
     ["stormbreath", "Stormbreath", "arc", "flame", { dmg: .15 }, fan(3, .4, .7, 1.05), [], ["chain"], "tri", "Three plasma jets that throw lightning."],
-    ["plasma", "Plasma", "arc", "flame", { dmg: .17 }, pair(.4, .7, 1.05), ["sentry"], ["chain"], "tri", "Twin plasma jets and a turret."],
-    ["ionizer", "Ionizer", "arc", "flame", { dmg: .17 }, one(.75, 1.1), ["hive"], ["chain"], "tri", "Plasma plus drones that carry the lightning further."],
+    ["plasma", "Plasma", "arc", "flame", { dmg: .17 }, pair(.4, .7, 1.05), [], ["chain"], "tri", "Twin plasma jets."],
+    ["thunderfrost", "Thunderfrost", "arc", "flame", { dmg: .17 }, one(.9, 1.1), [], ["chain", "frost"], "tri", "Lightning that freezes. Frozen targets carry it further."],
   ];
+  // Stat caps per line (absolute max STAT_MAX). Each line is built to play differently.
+  const CAPS = {
+    cadet:     { hull: 6, regen: 6, ram: 6, speed: 6, power: 6, pierce: 6, reload: 6, move: 6 },
+    duet:      { hull: 7, regen: 6, ram: 4, speed: 7, power: 7, pierce: 5, reload: 10, move: 8 },
+    lancer:    { hull: 5, regen: 5, ram: 2, speed: 10, power: 10, pierce: 10, reload: 6, move: 6 },
+    lobber:    { hull: 10, regen: 8, ram: 4, speed: 7, power: 9, pierce: 4, reload: 7, move: 4 },
+    hatch:     { hull: 6, regen: 7, ram: 2, speed: 9, power: 8, pierce: 9, reload: 9, move: 6 },
+    rocketeer: { hull: 7, regen: 5, ram: 3, speed: 8, power: 10, pierce: 3, reload: 7, move: 8 },
+    torch:     { hull: 10, regen: 10, ram: 8, speed: 4, power: 7, pierce: 7, reload: 6, move: 10 },
+  };
 
   const PROP = {
     ricochet: "Ricochet", homing: "Homing", split: "Split", explosive: "Explosive", boomerang: "Boomerang", chain: "Chain",
@@ -129,7 +140,7 @@
   const ARCH = {}, BY_ID = {}, KIDS = {};
   for (const [id, name, parent, base, over, barrels, sys, props, body, desc] of DEFS) {
     ARCH[id] = Object.assign({ name }, BASE[base], over);
-    BY_ID[id] = { id, name, parent, arch: id, sys, props, body: BODY[body], bodyKey: body, desc,
+    BY_ID[id] = { id, name, parent, arch: id, base, sys, props, body: BODY[body], bodyKey: body, desc,
       barrels: BASE[base].kind === "orbit" ? [] : barrels.map(([a, off, w, len]) => ({ a, off, w, len })) };
     KIDS[id] = [];
     if (parent) KIDS[parent].push(id);
@@ -145,6 +156,8 @@
   const describe = n => [...n.sys.map(k => SYS[k]), ...n.props.map(k => PROP[k])].join(" · ") || "";
   function randomPath(depth, r) { let n = node(""); while (n.depth < depth && KIDS[n.id].length) n = children(n)[Math.floor(r() * KIDS[n.id].length)]; return n.path; }
   const lvl = (n, k) => k === "spikes" ? +n.sys.includes("thorn") : k === "dash" ? +n.sys.includes("jet") : +n.props.includes(k);
+  const lineOf = n => n.depth ? BY_ID[KIDS.cadet[+n.path[0]]].id : "cadet";
+  const cap = (n, k) => CAPS[lineOf(n)][k];
   const tierAt = level => TIER_LEVELS.filter(l => level >= l).length;
 
   const STATS = [["hull", "Hull"], ["regen", "Regen"], ["ram", "Ram"], ["speed", "Shot speed"], ["power", "Shot power"], ["pierce", "Pierce"], ["reload", "Reload"], ["move", "Move"]];
@@ -181,6 +194,6 @@
   const evolvesAt = level => TIER_LEVELS.includes(level);
 
   const L = { TAU, MIN_INTERVAL, STAT_MAX, MAX_LEVEL, TIER_LEVELS, ARCH, BASE, BY_ID, KIDS, NODES, DEFS, PROP, SYS, STATS,
-    norm, hash, rng, node, children, lineage, describe, randomPath, lvl, tierAt, mult, power, shot, tank, dps, xpToNext, evolvesAt };
+    CAPS, lineOf, cap, norm, hash, rng, node, children, lineage, describe, randomPath, lvl, tierAt, mult, power, shot, tank, dps, xpToNext, evolvesAt };
   if (typeof module !== "undefined" && module.exports) module.exports = L; else root.Arsenal = L;
 })(this);

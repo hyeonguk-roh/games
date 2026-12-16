@@ -134,7 +134,7 @@
  {
   "slug": "arsenal",
   "title": "Arsenal",
-  "pitch": "Arena tank shooter with 79 original tanks in six lines: guns, lasers, shells, drones, rockets and fire. Pick a line at level 5, specialise at 12 and 20. Free-for-all bots; die and you keep half your level.",
+  "pitch": "Arena tank shooter with 79 original tanks in six lines that share nothing: gunner, sniper, siege, drone commander, rockets and flame brawler, each with its own weapons and stat caps. Die and you come back as a Cadet at half your level, free to try another line.",
   "tags": [
    "arena shooter",
    "tank tree"
