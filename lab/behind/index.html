@@ -1,0 +1,620 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Behind</title>
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#000;font:15px Georgia,serif;color:#cfc6b4;user-select:none;cursor:default}
+canvas{display:block}
+#view{width:100vw;height:100vh;image-rendering:pixelated}
+#grain{position:fixed;inset:0;width:100%;height:100%;opacity:.13;mix-blend-mode:screen;pointer-events:none;image-rendering:pixelated}
+#vig{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,transparent 45%,rgb(0 0 0/.85) 100%)}
+#black{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none}
+.hud{position:fixed;pointer-events:none;text-shadow:0 0 6px #000;opacity:.75}
+#lamps{top:16px;left:18px;letter-spacing:.35em;font-size:18px}
+#batt{bottom:18px;left:18px;width:70px;height:10px;border:1px solid #8a8270;padding:1px}
+#batt i{display:block;height:100%;background:#cfc6b4}
+#stam{bottom:22px;left:50%;width:160px;height:3px;margin-left:-80px;background:rgb(255 255 255/.12)}
+#stam i{display:block;height:100%;background:#cfc6b4}
+#ear{top:16px;right:18px;font-size:13px;letter-spacing:.1em;display:none}
+#ear i{display:inline-block;width:40px;height:6px;margin-left:8px;border:1px solid #8a8270;vertical-align:middle;position:relative}
+#ear i b{position:absolute;inset:0;width:0;background:#cfc6b4}
+#ear.heard{color:#c33}#ear.heard i b{background:#c33}
+#hint{bottom:56px;width:100%;text-align:center;font-size:15px;transition:opacity .4s}
+#note{top:30%;width:100%;text-align:center;font:italic 22px Georgia,serif;color:#e4dccb;transition:opacity 1.2s;opacity:0;padding:0 10%;box-sizing:border-box}
+#ring{top:50%;left:50%;width:34px;height:34px;margin:-17px;border-radius:50%;opacity:0}
+.over{position:fixed;inset:0;display:grid;place-items:center;background:rgb(0 0 0/.55);text-align:center}
+.over .box{max-width:460px;padding:24px}
+.over h1{font:400 64px Georgia,serif;letter-spacing:.35em;margin:0 0 18px;color:#e4dccb;text-indent:.35em}
+.over p{line-height:1.6;color:#aaa190;margin:10px 0}
+.over small{color:#6f685b;font-size:12px;line-height:1.5;display:block;margin-top:14px}
+.over button{font:16px Georgia,serif;background:#e4dccb;color:#120f0a;border:0;padding:10px 26px;margin:12px 4px 0;cursor:pointer;letter-spacing:.2em}
+.over button.alt{background:transparent;color:#aaa190;border:1px solid #4a453b;letter-spacing:.05em;font-size:14px}
+.over button.alt.on{color:#e4dccb;border-color:#c33}
+.over a{color:#6f685b}
+.hide{display:none!important}
+body.menu .hud,body.dead .hud{display:none!important}
+</style></head><body class="menu">
+<canvas id="view"></canvas><canvas id="grain" width="200" height="120"></canvas><div id="vig"></div>
+<div class="hud" id="lamps"></div><div class="hud" id="batt"><i></i></div><div class="hud" id="stam"><i></i></div>
+<div class="hud" id="ear">LISTENING<i><b></b></i></div><div class="hud" id="hint"></div><div class="hud" id="note"></div><svg class="hud" id="ring" viewBox="0 0 34 34"><circle cx="17" cy="17" r="15" fill="none" stroke="#e4dccb" stroke-width="2" stroke-dasharray="94.2" stroke-dashoffset="94.2" transform="rotate(-90 17 17)"/></svg>
+<div id="black"></div>
+<div class="over" id="menu"><div class="box">
+  <h1>BEHIND</h1>
+  <p id="intro">The power went out at 3:12. Something came in with the dark. It walks when you walk.</p>
+  <p>Light the five lamps. Then get out the front door.</p>
+  <p><b>WASD</b> walk · <b>Shift</b> run · <b>Mouse</b> look<br><b>F</b> torch · hold <b>E</b> light a lamp · <b>Esc</b> pause</p>
+  <button id="play">ENTER</button><br><button class="alt" id="mic">Let it hear you (microphone): off</button>
+  <small>Wear headphones. It is mostly sound.<br>Contains sudden loud noises and frightening images.<br>With the microphone on, loud sounds in your room give you away. It is only measured for loudness, in this browser, never recorded or sent.</small>
+  <p><a href="../../">leave</a></p>
+</div></div>
+<div class="over hide" id="pause"><div class="box"><h1>·</h1><p>Paused.</p><button id="resume">CONTINUE</button><p><a href="#" id="quit">give up</a></p></div></div>
+<div class="over hide" id="dead"><div class="box"><h1 id="deadh"></h1><p id="deadp"></p><button id="again">AGAIN</button><p><a href="#" id="tomenu">menu</a></p></div></div>
+<div class="over hide" id="won"><div class="box"><h1>OUT</h1><p id="wonp"></p><button id="again2">GO BACK IN</button><p><a href="../../">leave</a></p></div></div>
+<script src="logic.js"></script>
+<script type="module">
+import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js";
+
+const $ = id => document.getElementById(id), EYE = 1.6, HIGH = 2.6, SAVE = "behind";
+const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const store = Object.assign({deaths: 0, wins: 0, best: 0}, JSON.parse(localStorage.getItem(SAVE) || "{}"));
+const save = () => localStorage.setItem(SAVE, JSON.stringify(store));
+const rand = (a, b) => a + Math.random() * (b - a), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const NOTES = [
+  "The power went at 3:12. Light the five lamps. The front door won't open in the dark.",
+  "When you stop, listen. It always takes one more step.",
+  "Point the torch at it and it goes. Not far. And the batteries don't last.",
+  "It has stopped waiting for me to move.",
+  "It never comes into a lit room. I used to think that meant I was safe.",
+  "That's all of them.",
+];
+
+// ================= renderer =================
+const renderer = new THREE.WebGLRenderer({canvas: $("view"), antialias: false, powerPreference: "high-performance"});
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2) * .5);
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0); scene.fog = new THREE.FogExp2(0, .085);
+const camera = new THREE.PerspectiveCamera(72, 1, .05, 60);
+camera.rotation.order = "YXZ"; scene.add(camera);
+const resize = () => { renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); };
+addEventListener("resize", resize); resize();
+scene.add(new THREE.HemisphereLight(0x3a4050, 0x100c08, .05));
+const torch = new THREE.SpotLight(0xfff0d0, 30, 20, .44, .55, 1.5);
+torch.position.set(.18, -.2, 0); torch.castShadow = true; torch.shadow.mapSize.set(512, 512); torch.shadow.camera.near = .2; torch.shadow.bias = -.002;
+const torchAim = new THREE.Object3D(); torchAim.position.set(0, -.05, -1); torch.target = torchAim;
+camera.add(torch, torchAim);
+
+// ================= textures (drawn, no files) =================
+function tex(w, h, draw, rep = 1) {
+  const c = document.createElement("canvas"); c.width = w; c.height = h; draw(c.getContext("2d"), w, h);
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.repeat.set(rep, rep);
+  t.magFilter = THREE.NearestFilter; return t;
+}
+const grime = (g, w, h, n, col) => { for (let i = 0; i < n; i++) { const x = rand(0, w), y = rand(0, h), r = rand(4, 40), gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, col); gr.addColorStop(1, "transparent"); g.fillStyle = gr; g.fillRect(x - r, y - r, r * 2, r * 2); } };
+const wallTex = tex(128, 128, (g, w, h) => {
+  g.fillStyle = "#6b6a52"; g.fillRect(0, 0, w, h);
+  for (let x = 0; x < w; x += 16) { g.fillStyle = "#5d5c46"; g.fillRect(x, 0, 6, h); g.fillStyle = "#77755c"; g.fillRect(x + 9, 0, 1, h); }
+  for (let y = 8; y < h; y += 32) for (let x = 0; x < w; x += 32) { g.fillStyle = "#545341"; g.beginPath(); g.ellipse(x + 11, y + (x / 32 % 2) * 16, 3, 6, 0, 0, 7); g.fill(); }
+  grime(g, w, h, 18, "rgba(40,30,15,.35)");
+  const gr = g.createLinearGradient(0, h * .6, 0, h); gr.addColorStop(0, "transparent"); gr.addColorStop(1, "rgba(30,22,10,.55)"); g.fillStyle = gr; g.fillRect(0, 0, w, h);
+});
+const floorTex = tex(128, 128, (g, w, h) => {
+  for (let y = 0; y < h; y += 16) { g.fillStyle = `hsl(25,${rand(20, 30)}%,${rand(14, 19)}%)`; g.fillRect(0, y, w, 16); g.fillStyle = "#120c07"; g.fillRect(0, y, w, 1); g.fillRect(rand(0, w), y, 1, 16); }
+  grime(g, w, h, 12, "rgba(0,0,0,.35)");
+});
+const ceilTex = tex(64, 64, (g, w, h) => { g.fillStyle = "#8c8678"; g.fillRect(0, 0, w, h); grime(g, w, h, 6, "rgba(90,70,30,.35)"); });
+const faceTex = (() => {   // soft-edged, so it melts into the skull: hollow sockets, a mouth that runs on past the chin
+  const c = document.createElement("canvas"); c.width = 256; c.height = 360; const g = c.getContext("2d");
+  const sk = g.createRadialGradient(128, 160, 20, 128, 175, 150); sk.addColorStop(0, "rgba(206,199,184,1)"); sk.addColorStop(.7, "rgba(150,143,130,1)"); sk.addColorStop(1, "rgba(150,143,130,0)");
+  g.fillStyle = sk; g.fillRect(0, 0, 256, 360);
+  for (const [x, y, rx, ry] of [[88, 140, 24, 34], [168, 134, 27, 38]]) {   // not quite level, not quite the same size
+    const e = g.createRadialGradient(0, 0, 2, 0, 0, rx * 1.9); e.addColorStop(0, "#000"); e.addColorStop(.45, "#000"); e.addColorStop(.7, "rgba(30,20,18,.7)"); e.addColorStop(1, "rgba(60,40,35,0)");
+    g.fillStyle = e; g.save(); g.translate(x, y); g.scale(1, ry / rx); g.beginPath(); g.arc(0, 0, rx * 1.9, 0, 7); g.fill(); g.restore();
+    g.fillStyle = "rgba(220,220,210,.55)"; g.beginPath(); g.arc(x + 3, y + 5, 1.6, 0, 7); g.fill();
+  }
+  const n = g.createLinearGradient(0, 160, 0, 215); n.addColorStop(0, "rgba(60,45,38,0)"); n.addColorStop(1, "rgba(25,15,12,.9)"); g.fillStyle = n;
+  g.beginPath(); g.moveTo(124, 165); g.lineTo(114, 212); g.lineTo(142, 212); g.lineTo(132, 165); g.fill();
+  g.fillStyle = "#000"; g.beginPath(); g.moveTo(116, 238);
+  g.bezierCurveTo(100, 280, 108, 330, 124, 360); g.lineTo(136, 360); g.bezierCurveTo(152, 320, 150, 272, 142, 236); g.bezierCurveTo(134, 230, 124, 230, 116, 238); g.fill();
+  g.strokeStyle = "rgba(170,160,140,.8)"; g.lineWidth = 1.5;
+  for (let i = 0; i < 6; i++) { const x = 118 + i * 4.5; g.beginPath(); g.moveTo(x, 236 + Math.abs(i - 2.5) * 2); g.lineTo(x + .5, 250 + (i % 2) * 6); g.stroke(); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+})();
+const mats = {
+  wall: new THREE.MeshStandardMaterial({map: wallTex, roughness: .95}),
+  floor: new THREE.MeshStandardMaterial({map: floorTex, roughness: .8}),
+  ceil: new THREE.MeshStandardMaterial({map: ceilTex, roughness: 1}),
+  wood: new THREE.MeshStandardMaterial({color: 0x2e2015, roughness: .7}),
+  cloth: new THREE.MeshStandardMaterial({color: 0x4a4038, roughness: 1}),
+  metal: new THREE.MeshStandardMaterial({color: 0x3a3a3a, roughness: .4, metalness: .8}),
+  batt: new THREE.MeshStandardMaterial({color: 0xb8962e, roughness: .3, metalness: .6, emissive: 0x1a1200}),
+  skin: new THREE.MeshStandardMaterial({color: 0x6f695f, roughness: .95}),
+  face: new THREE.MeshStandardMaterial({map: faceTex, transparent: true, depthWrite: false, roughness: .95}),
+};
+// A box whose texture is 2 m to a repeat on every face, so walls of any length look the same.
+function box(w, h, d, mat) {
+  const geo = new THREE.BoxGeometry(w, h, d), uv = geo.attributes.uv, span = [[d, h], [d, h], [w, d], [w, d], [w, h], [w, h]];
+  for (let f = 0; f < 6; f++) for (let i = 0; i < 4; i++) { const k = f * 4 + i; uv.setXY(k, uv.getX(k) * span[f][0] / 2, uv.getY(k) * span[f][1] / 2); }
+  const m = new THREE.Mesh(geo, mat); m.castShadow = m.receiveShadow = true; return m;
+}
+
+// ================= the thing =================
+function makeIt() {
+  const g = new THREE.Group(), body = new THREE.Group();
+  const cap = (r, len, x, y, z, rx = 0, rz = 0, sx = 1, sz = 1) => {
+    const m = new THREE.Mesh(new THREE.CapsuleGeometry(r, len, 4, 10), mats.skin);
+    m.position.set(x, y, z); m.rotation.set(rx, 0, rz); m.scale.set(sx, 1, sz); m.castShadow = true; body.add(m); return m;
+  };
+  cap(.045, 1, -.09, .56, 0); cap(.045, 1, .09, .56, 0);                  // legs, too thin
+  cap(.1, .14, 0, 1.14, 0, 0, 0, 1.2, .7);                                // hips
+  cap(.11, .52, 0, 1.5, .08, -.42, 0, 1.25, .55);                         // torso, hunched over
+  cap(.035, .24, 0, 1.84, .24, -1);                                       // neck, jutting forward
+  const arms = [-1, 1].map(s => cap(.032, 1.25, s * .24, 1.08, .26, -.12, s * .05));   // arms past the knees
+  [-1, 1].forEach(s => { for (let f = -1; f <= 1; f++) cap(.009, .2, s * (.25 + f * .02), .3, .34 + f * .015, -.15, s * .04); });   // fingers
+  const head = new THREE.Group(); head.position.set(0, 1.88, .36);
+  const skull = new THREE.Mesh(new THREE.SphereGeometry(.15, 14, 12), mats.skin); skull.scale.set(.82, 1.3, .95); skull.castShadow = true;
+  const face = new THREE.Mesh(new THREE.PlaneGeometry(.26, .37), mats.face); face.position.set(0, -.03, .16);
+  head.add(skull, face); body.add(head); g.add(body);
+  g.userData = {head, arms, body};
+  return g;
+}
+const itMesh = makeIt(); scene.add(itMesh);
+
+// ================= sound =================
+let ac, out, amb, noiseBuf, brownBuf, whine, mic = null;
+function audio() {
+  if (ac) return ac.resume();
+  ac = new AudioContext();
+  const comp = ac.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 6; comp.connect(ac.destination);
+  out = ac.createGain(); out.connect(comp);
+  amb = ac.createGain(); amb.connect(out);
+  noiseBuf = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate); brownBuf = ac.createBuffer(1, ac.sampleRate * 4, ac.sampleRate);
+  const n = noiseBuf.getChannelData(0), b = brownBuf.getChannelData(0);
+  let last = 0;
+  for (let i = 0; i < n.length; i++) n[i] = Math.random() * 2 - 1;
+  for (let i = 0; i < b.length; i++) { last = (last + .02 * (Math.random() * 2 - 1)) / 1.02; b[i] = last * 3.5; }
+  // The house: a low drone a little out of tune with itself, and room tone.
+  const lp = ac.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 150; lp.connect(amb);
+  const dg = ac.createGain(); dg.gain.value = .05; dg.connect(lp);
+  for (const f of [43, 43.7, 86.9]) { const o = ac.createOscillator(); o.type = "sawtooth"; o.frequency.value = f; o.connect(dg); o.start(); }
+  const room = loop(brownBuf), rf = ac.createBiquadFilter(), rg = ac.createGain();
+  rf.type = "bandpass"; rf.frequency.value = 180; rg.gain.value = .25; room.connect(rf).connect(rg).connect(amb);
+  whine = ac.createOscillator(); whine.frequency.value = 7400; whine.g = ac.createGain(); whine.g.gain.value = 0; whine.connect(whine.g).connect(out); whine.start();
+}
+function loop(buf) { const s = ac.createBufferSource(); s.buffer = buf; s.loop = true; s.start(0, rand(0, buf.duration)); return s; }
+function listen() {
+  if (!ac) return;
+  const L = ac.listener, f = new THREE.Vector3(); camera.getWorldDirection(f);
+  const p = camera.position;
+  if (L.positionX) { L.positionX.value = p.x; L.positionY.value = p.y; L.positionZ.value = p.z; L.forwardX.value = f.x; L.forwardY.value = f.y; L.forwardZ.value = f.z; L.upX.value = 0; L.upY.value = 1; L.upZ.value = 0; }
+  else { L.setPosition(p.x, p.y, p.z); L.setOrientation(f.x, f.y, f.z, 0, 1, 0); }
+}
+// Where a sound comes out: positioned in 3D (and muffled if there's a wall between), or straight to the ears.
+function dest(at, gain) {
+  const g = ac.createGain(); g.gain.value = gain;
+  if (!at) { g.connect(out); return g; }
+  const p = new PannerNode(ac, {panningModel: "HRTF", distanceModel: "inverse", refDistance: 1.4, rolloffFactor: 1.4, positionX: at[0], positionY: at[1], positionZ: at[2]});
+  const f = ac.createBiquadFilter(); f.type = "lowpass"; f.frequency.value = H && clear(H.rects, px, pz, at[0], at[2]) ? 5000 : 650;
+  g.connect(f).connect(p).connect(out); return g;
+}
+function noise(at, gain, dur, type, freq, q = 1, delay = 0, buf = noiseBuf) {
+  if (!ac) return;
+  const t = ac.currentTime + delay, s = ac.createBufferSource(), f = ac.createBiquadFilter(), e = ac.createGain();
+  s.buffer = buf; f.type = type; f.frequency.value = freq; f.Q.value = q;
+  e.gain.setValueAtTime(0, t); e.gain.linearRampToValueAtTime(1, t + .006); e.gain.exponentialRampToValueAtTime(.001, t + dur);
+  s.loop = dur > buf.duration - .2;
+  s.connect(f).connect(e).connect(dest(at, gain)); s.start(t, s.loop ? 0 : rand(0, buf.duration - dur - .1)); s.stop(t + dur + .05);
+}
+function tone(at, gain, dur, f0, f1, type = "sine", delay = 0, attack = .005) {
+  if (!ac) return;
+  const t = ac.currentTime + delay, o = ac.createOscillator(), e = ac.createGain();
+  o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + dur);
+  e.gain.setValueAtTime(0, t); e.gain.linearRampToValueAtTime(1, t + attack); e.gain.exponentialRampToValueAtTime(.001, t + dur);
+  o.connect(e).connect(dest(at, gain)); o.start(t); o.stop(t + dur + .05);
+}
+const S = {
+  step(run) { noise(null, run ? .1 : .06, .09, "lowpass", 900); tone(null, .1, .08, 80, 45); },
+  itStep(x, z, vol = 1, delay = 0, run = false) {
+    const at = [x, .1, z];
+    noise(at, .55 * vol, run ? .12 : .2, "lowpass", 520, 1, delay); tone(at, .9 * vol, .22, 58, 34, "sine", delay);
+    if (Math.random() < .35) tone(at, .06 * vol, .4, 190, 150, "triangle", delay + .03, .05);   // a floorboard gives
+  },
+  breath(x, z, vol = 1, delay = 0) {
+    const at = [x, 1.9, z];
+    noise(at, .9 * vol, 1.1, "bandpass", 750, .8, delay, brownBuf); noise(at, 1.1 * vol, 1.5, "bandpass", 480, .9, delay + 1.2, brownBuf);
+  },
+  rasp(x, z) { noise([x, 1.9, z], .6, .5, "bandpass", 1100, 2, 0, brownBuf); },
+  heart(v) { tone(null, v, .13, 55, 40); tone(null, v * .6, .12, 52, 38, "sine", .17); },
+  creak() { const a = rand(0, 7), at = [px + Math.cos(a) * 12, 1, pz + Math.sin(a) * 12]; tone(at, .08, rand(.5, 1.1), rand(200, 300), rand(140, 190), "sawtooth", 0, .15); },
+  sting() { for (const f of [1460, 1532, 2210]) tone(null, .07, .7, f, f * 1.06, "sawtooth", 0, .01); noise(null, .1, .3, "highpass", 4000); },
+  scream() {
+    if (!ac) return;
+    const t = ac.currentTime, e = ac.createGain(), sh = ac.createWaveShaper(), curve = new Float32Array(256);
+    for (let i = 0; i < 256; i++) { const x = i / 128 - 1; curve[i] = Math.tanh(x * 4); }
+    sh.curve = curve; e.gain.setValueAtTime(0, t); e.gain.linearRampToValueAtTime(.55, t + .04); e.gain.setValueAtTime(.55, t + .7); e.gain.exponentialRampToValueAtTime(.001, t + 1.5);
+    sh.connect(e).connect(out);
+    const vib = ac.createOscillator(), vg = ac.createGain(); vib.frequency.value = 13; vg.gain.value = 40; vib.connect(vg); vib.start(t); vib.stop(t + 1.6);
+    for (const f of [310, 329, 466, 622, 913]) {
+      const o = ac.createOscillator(); o.type = "sawtooth"; o.frequency.setValueAtTime(f, t); o.frequency.linearRampToValueAtTime(f * 1.25, t + .25); o.frequency.exponentialRampToValueAtTime(f * .7, t + 1.5);
+      vg.connect(o.frequency); const og = ac.createGain(); og.gain.value = .25; o.connect(og).connect(sh); o.start(t); o.stop(t + 1.6);
+    }
+    noise(null, .5, 1.2, "highpass", 2500);
+  },
+  far(x, z) {   // a shriek from somewhere else in the house
+    for (const f of [520, 553, 780]) tone([x, 1.8, z], .5, 1.6, f, f * .6, "sawtooth", 0, .08);
+    noise([x, 1.8, z], .5, 1.4, "bandpass", 1600, 1.5, 0, brownBuf);
+  },
+  pop(x, z) { const at = [x, 1.5, z]; noise(at, .5, .06, "highpass", 3000); tone(at, .3, .08, 1200, 300); },
+  click() { noise(null, .12, .03, "highpass", 2500); tone(null, .08, .03, 2200, 1800, "square"); },
+  rattle() { for (let i = 0; i < 5; i++) { noise(null, .25, .07, "bandpass", 900, 3, i * .09); tone(null, .1, .06, 300, 200, "square", i * .09); } },
+  pickup() { tone(null, .15, .08, 900, 1200, "triangle"); },
+  hum(x, z) {
+    if (!ac) return null;
+    const o = ac.createOscillator(), f = ac.createBiquadFilter(); o.type = "sawtooth"; o.frequency.value = 120; f.type = "lowpass"; f.frequency.value = 420;
+    o.connect(f).connect(dest([x, 1.5, z], .05)); o.start(); return o;
+  },
+  wind() { noise(null, .7, 6, "lowpass", 500, .5, 0, brownBuf); noise(null, .3, 4, "bandpass", 1200, .6, .4, brownBuf); },
+};
+
+// ================= the microphone (opt-in) =================
+let micOn = false, micLevel = 0, micFloor = .01, micLoud = 0, micCool = 0;
+$("mic").onclick = async () => {
+  if (micOn) { micOn = false; mic?.stream.getTracks().forEach(t => t.stop()); mic = null; }
+  else try {
+    audio();
+    const stream = await navigator.mediaDevices.getUserMedia({audio: {echoCancellation: false, noiseSuppression: false, autoGainControl: false}});
+    const an = ac.createAnalyser(); an.fftSize = 1024; ac.createMediaStreamSource(stream).connect(an);   // never connected to the speakers
+    mic = {stream, an, buf: new Float32Array(1024)}; micOn = true;
+  } catch { $("mic").textContent = "Microphone not available"; return; }
+  $("mic").textContent = "Let it hear you (microphone): " + (micOn ? "on" : "off"); $("mic").classList.toggle("on", micOn); $("ear").style.display = micOn ? "block" : "none";
+};
+function hearing(dt) {
+  if (!mic) return false;
+  mic.an.getFloatTimeDomainData(mic.buf);
+  let s = 0; for (const v of mic.buf) s += v * v;
+  micLevel = Math.sqrt(s / mic.buf.length);
+  const limit = Math.max(.03, micFloor * 4);
+  if (micLevel < limit) micFloor += (micLevel - micFloor) * Math.min(1, dt * .5);
+  micLoud = micLevel > limit ? micLoud + dt : 0; micCool -= dt;
+  $("ear").querySelector("b").style.width = Math.min(100, micLevel / limit * 100) + "%";
+  if (micLoud > .15 && micCool <= 0) { micCool = 3; $("ear").classList.add("heard"); setTimeout(() => $("ear").classList.remove("heard"), 1500); return true; }
+  return false;
+}
+
+// ================= the house =================
+let H, world, lamps, batteries, lit, trail;
+function build(seed) {
+  if (world) { scene.remove(world); world.traverse(o => o.geometry?.dispose()); lamps?.forEach(l => l.hum?.stop()); }
+  H = house(seed); world = new THREE.Group(); scene.add(world);
+  const size = N * C;
+  const plane = (mat, y, flip) => { const g = new THREE.PlaneGeometry(size, size), uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * size / 2, uv.getY(i) * size / 2); const m = new THREE.Mesh(g, mat); m.rotation.x = flip ? Math.PI / 2 : -Math.PI / 2; m.position.set(size / 2, y, size / 2); m.receiveShadow = true; world.add(m); };
+  plane(mats.floor, 0); plane(mats.ceil, HIGH, true);
+  for (const w of H.rects) {
+    if (w.furniture) continue;
+    const y0 = w.lintel ? 2.15 : 0, m = box(w.x1 - w.x0, HIGH - y0, w.z1 - w.z0, mats.wall);
+    m.position.set((w.x0 + w.x1) / 2, (y0 + HIGH) / 2, (w.z0 + w.z1) / 2); world.add(m);
+  }
+  for (const f of H.furniture) {   // wardrobe, dresser or covered chair
+    const m = box(f.w, f.h, f.d, f.kind === 2 ? mats.cloth : mats.wood); m.position.set(f.x, f.h / 2, f.z); world.add(m);
+  }
+  const [dx, dz] = centre(H.start), door = box(1, 2.1, .06, mats.wood); door.position.set(dx, 1.05, size - .13); world.add(door);
+  const knob = new THREE.Mesh(new THREE.SphereGeometry(.035), mats.metal); knob.position.set(dx + .38, 1, size - .18); world.add(knob);
+  lamps = H.lamps.map(c => {
+    const [cx, cz] = centre(c), x = cx + 1.35, z = cz + 1.35, g = new THREE.Group();
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(.02, .02, 1.5), mats.metal); pole.position.y = .75;
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(.16, .18, .04), mats.metal); base.position.y = .02;
+    const shadeMat = new THREE.MeshStandardMaterial({color: 0x8a7a5a, emissive: 0, side: THREE.DoubleSide, roughness: 1});
+    const shade = new THREE.Mesh(new THREE.CylinderGeometry(.14, .26, .3, 14, 1, true), shadeMat); shade.position.y = 1.55;
+    const light = new THREE.PointLight(0xffb066, 0, 9, 1.6); light.position.y = 1.45;
+    g.add(pole, base, shade, light); g.position.set(x, 0, z); world.add(g);
+    H.rects.push({x0: x - .2, z0: z - .2, x1: x + .2, z1: z + .2, furniture: {h: 1}});
+    return {cell: c, x, z, light, shadeMat, lit: false, hum: null};
+  });
+  batteries = H.batteries.map(c => {
+    const [cx, cz] = centre(c), m = new THREE.Mesh(new THREE.CylinderGeometry(.03, .03, .1, 8), mats.batt);
+    m.rotation.z = Math.PI / 2; m.position.set(cx - 1.1, .03, cz + rand(-1, 1)); world.add(m); return m;
+  });
+  lit = new Set(); trail = [];
+}
+
+// ================= game state =================
+let px, pz, yaw, pitch, mode = "menu", t = 0, stillT = 0, movingT = 0, lightOn = true, battery = 100;
+const stam = {v: STAM, winded: false};
+let it, bob = 0, stepAcc = 0, lighting = 0, blackT = -1, chaseT = -1, deadT = -1, wonT = -1, extraStep = -1, flick = 0, shake = 0;
+let nextBeat = 0, nextCreak = 0, walked = 0, noteT = -1, hidAt = 0, cause = "";
+function start() {
+  document.body.className = "";
+  build(Date.now() % 1e9);
+  [px, pz] = centre(H.start); pz += 1; yaw = 0; pitch = 0;
+  mode = "calm"; t = 0; stillT = 0; movingT = 0; lightOn = true; battery = 100; stam.v = STAM; stam.winded = false;
+  it = {x: -99, z: -99, active: false, travel: 0, seenT: 0, gone: 0, k: 0, twitch: 0};
+  itMesh.visible = false; blackT = chaseT = deadT = wonT = extraStep = -1; walked = 0; lighting = 0; shake = 0;
+  nextCreak = rand(8, 15);
+  for (const g of [amb, out]) if (g) { g.gain.cancelScheduledValues(0); g.gain.value = 1; }
+  $("black").style.opacity = 0; note(0);
+}
+function note(i) { $("note").textContent = NOTES[i]; $("note").style.opacity = 1; noteT = i === 5 ? 3 : 7; }
+
+// Put it somewhere you can't see, `d` rooms away, preferring behind you.
+function relocate(d) {
+  const dist = bfs(H, cellAt(px, pz), lit).dist, fx = -Math.sin(yaw), fz = -Math.cos(yaw);
+  let best = -1, score = -1e9;
+  for (let c = 0; c < N * N; c++) {
+    if (dist[c] < Math.min(d, 2) || lit.has(c)) continue;
+    const [x, z] = centre(c), l = Math.hypot(x - px, z - pz) || 1;
+    const s = -Math.abs(dist[c] - d) * 2 - (fx * (x - px) + fz * (z - pz)) / l + (clear(H.rects, px, pz, x, z) ? -5 : 0) + Math.random() * .5;
+    if (s > score) { score = s; best = c; }
+  }
+  if (best >= 0) [it.x, it.z] = centre(best);
+}
+// Walk it `b` metres: through doorways toward you while it stalks, along your own trail in the chase.
+function advance(b) {
+  for (let i = 0; i < 12 && b > 1e-4; i++) {
+    let wp;
+    if (chaseT >= 0) wp = it.k < trail.length ? trail[it.k] : [px, pz];
+    else wp = waypoint(H, it.x, it.z, px, pz, lit);
+    if (!wp) return;
+    const d = Math.hypot(wp[0] - it.x, wp[1] - it.z);
+    if (d < 1e-3) { if (chaseT >= 0 && it.k < trail.length) { it.k++; continue; } return; }
+    const s = Math.min(b, d); it.x += (wp[0] - it.x) / d * s; it.z += (wp[1] - it.z) / d * s; b -= s; it.travel += s;
+    if (s === d && chaseT >= 0 && it.k < trail.length) it.k++;
+  }
+}
+const itDist = () => Math.hypot(it.x - px, it.z - pz);
+
+// ================= input =================
+const keys = {};
+addEventListener("keydown", e => {
+  keys[e.code] = true;
+  if (e.code === "KeyF" && (mode === "calm" || mode === "stalk" || mode === "chase")) { lightOn = !lightOn; S.click(); }
+});
+addEventListener("keyup", e => keys[e.code] = false);
+addEventListener("blur", () => { for (const k in keys) keys[k] = false; });
+addEventListener("mousemove", e => { if (document.pointerLockElement) { yaw -= e.movementX * .0022; pitch = clamp(pitch - e.movementY * .0022, -1.4, 1.4); } });
+const lock = () => renderer.domElement.requestPointerLock();
+const show = (id, on) => $(id).classList.toggle("hide", !on);
+$("play").onclick = () => { audio(); start(); show("menu", false); lock(); };
+$("again").onclick = $("again2").onclick = () => { audio(); start(); show("dead", false); show("won", false); lock(); };
+$("resume").onclick = lock;
+$("quit").onclick = $("tomenu").onclick = e => { e.preventDefault(); toMenu(); };
+let paused = false, pauseStep = 0;
+document.addEventListener("pointerlockchange", () => {
+  const live = mode === "calm" || mode === "stalk" || mode === "blackout" || mode === "chase";
+  paused = !document.pointerLockElement && live;
+  show("pause", paused);
+  if (paused && store.deaths > 0 && it.active && Math.random() < .5) pauseStep = performance.now() + rand(4000, 9000);   // pausing isn't as safe as it looks
+});
+document.addEventListener("visibilitychange", () => {
+  if (!(mode === "stalk" || mode === "chase")) return;
+  if (document.hidden) { hidAt = performance.now(); document.title = "it's still there"; }
+  else { document.title = "Behind"; if (performance.now() - hidAt > 3000) setTimeout(() => { advance(2); S.itStep(it.x, it.z, 1.2); }, 1200); }
+});
+function toMenu() {
+  document.body.className = "menu";
+  mode = "menu"; show("pause", false); show("dead", false); show("won", false); show("menu", true); paused = false;
+  document.exitPointerLock?.(); menuScene();
+}
+
+// ================= the menu: your front hall. After the first time, it waits in the doorway. =================
+function menuScene() {
+  build(store.deaths * 7 + 3);
+  [px, pz] = centre(H.start); pz += 1.2; yaw = 0; pitch = .02; lightOn = true; battery = 100;
+  const d = H.open[H.start].findIndex((o, i) => o && i !== 1);
+  const [cx, cz] = centre(H.start);
+  itMesh.visible = store.deaths > 0;
+  if (itMesh.visible) {
+    const dir = DIRS[d]; itMesh.position.set(cx + dir[0] * (C / 2 + .9), 0, cz + dir[1] * (C / 2 + .9));
+    yaw = Math.atan2(-(itMesh.position.x - px), -(itMesh.position.z - pz)) + .28;   // not quite looking at it
+  }
+  const lines = ["The power went out at 3:12. Something came in with the dark. It walks when you walk.",
+    "You came back.", "It remembers the way you run.", "It has been standing there since you left."];
+  $("intro").textContent = store.wins ? "You got out. It is still in there, in the dark, waiting for someone to light the lamps." : lines[Math.min(store.deaths, 3)];
+}
+
+// ================= the loop =================
+const fwd = new THREE.Vector3(), toIt = new THREE.Vector3();
+let last = performance.now();
+function frame(now) {
+  requestAnimationFrame(frame);
+  const dt = Math.min(.05, (now - last) / 1000); last = now;
+  if (paused) {
+    if (pauseStep && now > pauseStep) { pauseStep = 0; S.itStep(it.x, it.z, .8); S.breath(it.x, it.z, .7, .6); }
+    return draw(now, 0);
+  }
+  if (mode === "menu") { itMesh.lookAt(px, 0, pz); itMesh.userData.head.rotation.z = .4 + Math.sin(now / 900) * .03; return draw(now, dt); }
+  if (mode === "dead") return dying(dt, now);
+  if (mode === "won") { wonT += dt; $("black").style.opacity = clamp(wonT / 2, 0, 1) * .9; return draw(now, dt); }
+  t += dt;
+  const heard = hearing(dt);
+
+  // --- you ---
+  const fx = -Math.sin(yaw), fz = -Math.cos(yaw), mx = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0), mz = (keys.KeyW ? 1 : 0) - (keys.KeyS ? 1 : 0);
+  const wantMove = (mx || mz) && document.pointerLockElement && lighting === 0;
+  const running = stamina(stam, wantMove && (keys.ShiftLeft || keys.ShiftRight) && mz > 0, dt);
+  let moved = 0;
+  if (wantMove) {
+    const l = Math.hypot(mx, mz), sp = (running ? RUN : WALK) * dt;
+    const ox = px, oz = pz;
+    [px, pz] = collide(H.rects, px + (fx * mz - fz * mx) / l * sp, pz + (fz * mz + fx * mx) / l * sp, .3);
+    moved = Math.hypot(px - ox, pz - oz);
+  }
+  const moving = moved > dt * .5;
+  if (moving) { movingT += dt; stillT = 0; extraStep = -1; }
+  else { if (movingT > .8 && mode === "stalk" && itDist() < 16) extraStep = .45 + rand(0, .25); movingT = 0; stillT += dt; }
+  walked += moved; bob += moved * (running ? 2.6 : 3.4); stepAcc += moved;
+  const stride = running ? 1.05 : .75;
+  let stepped = false;
+  if (stepAcc > stride) { stepAcc -= stride; stepped = true; S.step(running); }
+  if (!trail.length || Math.hypot(trail[trail.length - 1][0] - px, trail[trail.length - 1][1] - pz) > .5) { trail.push([px, pz]); if (trail.length > 3000) { trail.shift(); it.k = Math.max(0, it.k - 1); } }
+
+  // --- torch ---
+  if (lightOn && battery > 0) battery = Math.max(0, battery - dt / 2.6);
+  for (const b of batteries) if (b.visible && Math.hypot(b.position.x - px, b.position.z - pz) < .9) { b.visible = false; battery = Math.min(100, battery + 35); S.pickup(); hint("Batteries.", 2); }
+
+  // --- lamps ---
+  const near = lamps.find(l => !l.lit && Math.hypot(l.x - px, l.z - pz) < 1.7);
+  if (near && keys.KeyE && (mode === "calm" || mode === "stalk")) {
+    if (lighting === 0 && mode === "stalk" && itDist() < 16) extraStep = .5;
+    lighting += dt; near.light.intensity = Math.random() < lighting / 1.6 ? rand(1, 5) : 0;
+    if (Math.random() < .2) noise(null, .05, .03, "highpass", 3000);
+    if (lighting > 1.6) lightLamp(near);
+  } else { if (lighting && near) near.light.intensity = 0; lighting = 0; }
+  $("ring").style.opacity = lighting ? 1 : 0; $("ring").querySelector("circle").style.strokeDashoffset = 94.2 * (1 - lighting / 1.6);
+  for (const l of lamps) if (l.lit) l.light.intensity = 9 * (Math.random() < .003 ? .3 : 1);
+
+  // --- the door ---
+  const [dx] = centre(H.start);
+  if (pz > N * C - .75 && Math.abs(px - dx) < .7) {
+    if (mode === "chase") return win();
+    if (!$("hint").dataset.door) { S.rattle(); hint(`Locked. ${lit.size} of 5 lamps.`, 2.5); $("hint").dataset.door = 1; setTimeout(() => delete $("hint").dataset.door, 2500); }
+  }
+
+  // --- it ---
+  if (mode === "calm" && (walked > 28 || t > 45 || heard)) { mode = "stalk"; it.active = true; relocate(4); S.creak(); }
+  if (mode === "stalk") {
+    const inLight = lit.has(cellAt(px, pz));
+    advance(budget({moved, running, lit: lit.size, dt, chaseT: -1, stillT}) + (heard ? 2.5 : 0));
+    if (extraStep > 0 && (extraStep -= dt) <= 0) { extraStep = -1; advance(.7); it.travel = 0; S.itStep(it.x, it.z, 1.15); }   // one more step
+    const close = clamp(1 - itDist() / 12, 0, 1);
+    if (stepped && it.travel > .25) { it.travel = 0; S.itStep(it.x, it.z, 1, .03 + close * .22); }   // its steps hide in yours, until they don't
+    else if (!moving && it.travel > .8) { it.travel = 0; S.itStep(it.x, it.z, .9); }
+    if (!moving && itDist() < 5 && Math.random() < dt / 3) S.breath(it.x, it.z, .8);
+    if (!inLight && itDist() < .75) return die(moving ? (running ? "It heard you running." : "It was right behind you.") : "You stopped.");
+  }
+  if (mode === "blackout") blackout(dt);
+  if (mode === "chase") {
+    chaseT += dt;
+    advance(budget({moved, running, lit: 0, dt, chaseT, stillT}));
+    if (it.travel > 1.3) { it.travel = 0; S.itStep(it.x, it.z, 1.2, 0, true); if (Math.random() < .4) S.rasp(it.x, it.z); }
+    if (itDist() < .75) return die(pz > N * C - 10 ? "So close." : "It was faster.");
+  }
+  seen(dt);
+
+  // --- the house breathes ---
+  if (it.active && mode !== "blackout") {
+    const close = mode === "chase" ? 1 : clamp(1 - itDist() / 14, 0, 1);
+    if (t > nextBeat && close > .15) { S.heart(.12 + close * .45); nextBeat = t + 60 / (55 + 100 * close); }
+    whine.g.gain.value = close > .55 ? (close - .55) * .035 : 0;
+    if (close > .7 && Math.random() < dt * 4) flick = rand(.04, .12);
+  }
+  if (t > nextCreak) { nextCreak = t + rand(10, 30); if (mode !== "blackout") S.creak(); }
+  if (noteT > 0 && (noteT -= dt) <= 0) $("note").style.opacity = 0;
+  hud(near);
+  draw(now, dt);
+}
+
+function seen(dt) {
+  if (!it.active || it.gone > 0 || !(mode === "stalk" || mode === "chase")) return;
+  if (!torchLit()) { it.seenT = 0; return; }
+  camera.getWorldDirection(fwd); toIt.set(it.x - camera.position.x, 1.45 - camera.position.y, it.z - camera.position.z);
+  const d = toIt.length();
+  if (d < 12 && fwd.dot(toIt) / d > Math.cos(.36) && clear(H.rects, px, pz, it.x, it.z)) {
+    if (it.seenT === 0) S.sting();
+    if ((it.seenT += dt) > .28) {   // you saw it. It goes. Your torch pays for it.
+      it.seenT = 0; flick = .3; it.gone = .3; battery = Math.max(0, battery - (mode === "chase" ? 18 : 12));
+      if (mode === "chase") { it.k = Math.max(0, it.k - 16); [it.x, it.z] = trail[it.k]; }
+      else relocate(Math.min(5, bfs(H, cellAt(px, pz)).dist[cellAt(it.x, it.z)] + 2));
+    }
+  } else it.seenT = 0;
+}
+const torchLit = () => lightOn && battery > 0 && flick <= 0 && !(battery < 12 && Math.random() < .15);
+
+function lightLamp(l) {
+  l.lit = true; lighting = 0; lit.add(l.cell); l.light.intensity = 9; l.shadeMat.emissive.setHex(0x7a5020); l.hum = S.hum(l.x, l.z);
+  tone([l.x, 1.5, l.z], .2, .3, 1800, 1700, "triangle");
+  if (cellAt(it.x, it.z) === l.cell && it.active) relocate(3);
+  if (mode === "calm") { mode = "stalk"; it.active = true; relocate(4); }
+  note(lit.size);
+  if (lit.size === 5) { mode = "blackout"; blackT = 0; }
+}
+
+// That's all of them. Then every light in the house goes, one after another, and something breathes right behind you.
+function blackout(dt) {
+  const b0 = blackT; blackT += dt;
+  const at = s => b0 < s && blackT >= s;
+  if (blackT > 2.2 && blackT < 3) {
+    lamps.forEach((l, i) => { if (l.lit && blackT > 2.2 + i * .14) { l.lit = false; l.light.intensity = 0; l.shadeMat.emissive.setHex(0); l.hum?.stop(); l.hum = null; S.pop(l.x, l.z); } });
+  }
+  if (at(2.9)) { flick = 3; amb.gain.setTargetAtTime(0, ac.currentTime, .05); whine.g.gain.value = 0; }
+  if (at(4.3)) { const a = yaw; S.breath(px + Math.sin(a) * .7, pz + Math.cos(a) * .7, 1.3); }
+  if (at(5.9)) {
+    lit.clear();
+    const L = doorRun(H, cellAt(px, pz)), g = chaseGap(L * 1.3) + 4;
+    let k = trail.length - 1, back = 0;
+    while (k > 0 && back < g) { back += Math.hypot(trail[k][0] - trail[k - 1][0], trail[k][1] - trail[k - 1][1]); k--; }
+    it.k = k; [it.x, it.z] = trail[k]; it.travel = 0;
+    S.far(it.x, it.z); amb.gain.setTargetAtTime(.6, ac.currentTime + 1, .5);
+    mode = "chase"; chaseT = 0; flick = 0; hint("RUN. THE FRONT DOOR.", 4);
+  }
+}
+
+function die(why) {
+  document.body.className = "dead";
+  mode = "dead"; deadT = 0; cause = why; store.deaths++; save();
+  out.gain.cancelScheduledValues(ac.currentTime); out.gain.value = 0; flick = 99; lightOn = true; battery = 100;
+  lamps.forEach(l => { l.hum?.stop(); l.hum = null; });
+}
+function dying(dt, now) {
+  const t0 = deadT; deadT += dt;
+  camera.getWorldDirection(fwd); fwd.y = 0; fwd.normalize();
+  itMesh.visible = true; it.x = px + fwd.x * .85; it.z = pz + fwd.z * .85;
+  if (t0 < .9 && deadT >= .9) { flick = 0; out.gain.value = 1; S.scream(); shake = 1; }
+  if (deadT > .9) { const h = itMesh.userData.head.rotation; h.x = -.25; h.z = .25 + (Math.random() < .3 ? rand(-.15, .15) : 0); }
+  if (t0 < 2.3 && deadT >= 2.3) {
+    flick = 99; $("black").style.opacity = 1; out.gain.setTargetAtTime(0, ac.currentTime, .05);
+    $("deadh").textContent = "·"; $("deadp").innerHTML = `${cause}<br><br>${lit.size} of 5 lamps lit.`;
+    setTimeout(() => { show("dead", true); document.exitPointerLock?.(); out.gain.value = 1; }, 900);
+  }
+  pitch += (0 - pitch) * Math.min(1, dt * 12);
+  draw(now, dt, true);
+}
+function win() {
+  mode = "won"; wonT = 0; store.wins++; save(); S.wind(); amb.gain.setTargetAtTime(0, ac.currentTime, .3);
+  $("wonp").innerHTML = `The door gives. Cold air. Streetlights.<br><br>Behind you, in the dark, something stops at the threshold.<br><br>${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, "0")} inside.`;
+  setTimeout(() => { show("won", true); document.exitPointerLock?.(); }, 2500);
+}
+
+function hint(s, sec) { $("hint").textContent = s; $("hint").style.opacity = 1; clearTimeout(hint.t); hint.t = setTimeout(() => $("hint").style.opacity = 0, sec * 1000); }
+function hud(near) {
+  $("lamps").textContent = lamps.map(l => l.lit && mode !== "chase" ? "●" : "○").join(" ");
+  $("batt").firstChild.style.width = battery + "%";
+  $("stam").style.opacity = stam.v < STAM ? .8 : 0; $("stam").firstChild.style.width = stam.v / STAM * 100 + "%";
+  if (near && !lighting && (mode === "calm" || mode === "stalk") && $("hint").style.opacity !== "1") hint("Hold E to light the lamp", 1.2);
+  if (battery < 15 && battery > 14.9) hint("The torch is dying.", 3);
+}
+
+// ================= drawing =================
+const grain = $("grain").getContext("2d"), gimg = grain.createImageData(200, 120);
+function draw(now, dt, dying) {
+  const playing = mode !== "menu";
+  const b = still ? 0 : Math.sin(bob) * .045;
+  camera.position.set(px, EYE + b - (stam.winded ? .03 : 0), pz);
+  camera.rotation.set(pitch, yaw, still ? 0 : Math.sin(bob / 2) * .006);
+  if (shake > 0 && !still) { shake = Math.max(0, shake - dt * 1.2); camera.position.x += rand(-1, 1) * .04 * shake; camera.position.y += rand(-1, 1) * .04 * shake; camera.rotation.z += rand(-1, 1) * .05 * shake; }
+  // the torch: dim and failing as the battery goes, stuttering when it is close
+  flick -= dt;
+  const on = mode === "menu" ? Math.random() > .02 : lightOn && battery > 0 && flick <= 0;
+  torch.intensity = on ? (mode === "menu" ? 12 : dying ? 6 : 30 * (.35 + .65 * Math.min(1, battery / 40)) * (battery < 12 && Math.random() < .15 ? .1 : 1)) : 0;
+  // it
+  if (playing && it) {
+    it.gone -= dt;
+    itMesh.visible = (it.active && it.gone <= 0) || mode === "dead";
+    itMesh.position.set(it.x, dying ? EYE - 1.88 - .02 : 0, it.z);
+    itMesh.lookAt(px, itMesh.position.y, pz);
+    const u = itMesh.userData;
+    if (!dying && (it.twitch -= dt) < 0) { it.twitch = rand(.8, 3.5); u.head.rotation.z = rand(-.6, .6); u.head.rotation.x = rand(-.2, .3); }
+    if (!dying) u.head.rotation.z *= .97;
+    u.arms.forEach((a, i) => a.rotation.x = -.12 + Math.sin(now / 400 + i * 3) * (mode === "chase" ? .5 : .03));
+  }
+  listen();
+  renderer.render(scene, camera);
+  // film grain
+  const d = gimg.data;
+  for (let i = 0; i < d.length; i += 4) { const v = Math.random() * 255; d[i] = d[i + 1] = d[i + 2] = v; d[i + 3] = 255; }
+  grain.putImageData(gimg, 0, 0);
+}
+
+menuScene();
+requestAnimationFrame(frame);
+</script>
+</body></html>

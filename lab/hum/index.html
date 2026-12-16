@@ -1,0 +1,797 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Hum – a sandbox of endless liminal spaces that don't add up</title>
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#000;font:15px "Courier New",monospace;color:#e8e0c0;user-select:none}
+canvas{display:block}
+#cross{position:fixed;left:50%;top:50%;width:4px;height:4px;margin:-2px;border-radius:50%;background:#fff;opacity:.6;pointer-events:none}
+#where{position:fixed;top:14px;left:16px;text-shadow:0 0 6px #000;line-height:1.4;opacity:.85}
+#where b{font-size:18px;letter-spacing:.14em}#where small{opacity:.6}
+#rec{position:fixed;top:14px;right:18px;font-size:13px;letter-spacing:.1em;opacity:.75;text-shadow:0 0 4px #000}
+#rec i{display:inline-block;width:9px;height:9px;border-radius:50%;background:#e33;margin-right:6px;animation:blink 1.2s steps(2) infinite}
+@keyframes blink{50%{opacity:0}}
+#bar{position:fixed;bottom:14px;left:50%;transform:translateX(-50%);display:flex;gap:5px;padding:5px;background:rgb(0 0 0/.4);border-radius:8px}
+#bar div{width:34px;height:34px;border-radius:5px;border:2px solid transparent;position:relative;cursor:pointer;display:grid;place-items:center;font-size:19px}
+#bar div.on{border-color:#fff}
+#bar small{position:absolute;top:0;left:3px;font-size:10px;color:#fff;text-shadow:0 0 3px #000}
+#info{position:fixed;bottom:62px;width:100%;text-align:center;font-size:13px;text-shadow:0 0 6px #000;transition:opacity .5s}
+#load{position:fixed;bottom:110px;width:100%;text-align:center;font-size:12px;opacity:.6}
+.over{position:fixed;inset:0;display:grid;place-items:center;background:rgb(10 9 4/.8);text-align:center}
+.over .box{max-width:460px;padding:24px}
+.over h1{font-size:54px;letter-spacing:.3em;margin:0 0 12px;color:#d8c77a}
+.over p{line-height:1.55;color:#bdb38c;margin:10px 0}
+.over button{font:700 16px "Courier New",monospace;background:#d8c77a;color:#1d1a0c;border:0;padding:10px 22px;margin:10px 4px 0;cursor:pointer;letter-spacing:.1em}
+.over button.alt{background:#3a3522;color:#d8c77a}
+.over a{color:#8d845e}
+</style></head><body>
+<div id="cross"></div><div id="where"></div><div id="rec"><i></i>REC</div><div id="info"></div><div id="load"></div><div id="bar"></div>
+<div class="over" id="menu"><div class="box">
+  <h1>HUM</h1>
+  <p>You slipped through the floor of somewhere ordinary. The carpet is damp, the lights buzz, and the rooms don't add up: walk around a block, or climb three flights, and you won't come back where you started.</p>
+  <p>Eleven kinds of place, stacked forever up and down. Break anything. What's left hanging falls.</p>
+  <p><b>WASD</b> walk · <b>Shift</b> run · <b>Space</b> jump · <b>Mouse</b> look<br><b>Left click</b> swing / throw / plant · <b>Right click</b> build<br><b>1–0</b> / wheel pick · <b>B</b> brush size · <b>F</b> fullscreen · <b>Esc</b> pause</p>
+  <button id="play">ENTER</button><button class="alt" id="full">FULLSCREEN</button><button class="alt" id="fresh">NEW WORLD</button>
+  <p><a href="../../">leave</a></p>
+</div></div>
+<script src="logic.js"></script>
+<script src="mesher.js"></script>
+<script type="module">
+import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js";
+
+const SAVE = "hum-storeys", EYE = 1.6, REACH = 5 / U, $ = id => document.getElementById(id);
+let ST; try { ST = JSON.parse(localStorage.getItem(SAVE)); } catch {}
+const fresh = !ST;
+ST ||= {W: {seed: Math.random() * 1e9 | 0, vox: {}}, cur: [0, 0, 0], p: [2, F0 * U, 2], yaw: 0, pitch: 0, tool: 0, brush: 2};
+const W = ST.W, cur = ST.cur, p = ST.p;
+let yaw = ST.yaw, pitch = ST.pitch;
+const save = () => { ST.yaw = yaw; ST.pitch = pitch; try { localStorage.setItem(SAVE, JSON.stringify(ST)); } catch {} };
+
+// ================= textures =================
+// Every surface is painted here, pixel by pixel, into one texture array. Scales are metres per repeat and all divide 4 m,
+// so patterns run on unbroken from room to room. The shader gives each 10 cm voxel one colour from it, plus a little of the detail.
+const TS = 128, fl = Math.floor;
+const hx = h => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
+const mul = (c, k) => [c[0] * k, c[1] * k, c[2] * k];
+const mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+function pn(u, v, f, s) {                                   // value noise that tiles across the texture
+  const x = u * f, y = v * f, xi = fl(x), yi = fl(y), fx = x - xi, fy = y - yi, w = n => ((n % f) + f) % f;
+  const h = (a, b) => hash(s, w(a), w(b)), sx = fx * fx * (3 - 2 * fx), sy = fy * fy * (3 - 2 * fy);
+  const a = h(xi, yi), b = h(xi + 1, yi), c = h(xi, yi + 1), d = h(xi + 1, yi + 1);
+  return a + (b - a) * sx + (c - a) * sy + (a - b - c + d) * sx * sy;
+}
+const fbm = (u, v, f, s) => pn(u, v, f, s) * .5 + pn(u, v, f * 2, s + 1) * .3 + pn(u, v, f * 4, s + 2) * .2;
+const edge = (u, v) => Math.min(u, 1 - u, v, 1 - v);
+const T = {};
+const tex = (name, s, f) => T[name] = {s, f};
+const tiles = (u, v, n, grout, base, s) => {
+  const tu = (u * n) % 1, tv = (v * n) % 1;
+  if (tu < .045 || tv < .045) return hx(grout);
+  return mul(hx(base), .96 + .05 * hash(s, fl(u * n), fl(v * n)) + .03 * (1 - tv));
+};
+const grain = (u, v, base, s) => { const g = Math.sin((v * 14 + pn(u, v, 4, s) * 2.5) * Math.PI * 2); return mul(hx(base), .86 + .1 * g + .1 * pn(u, v, 64, s + 3)); };
+// --- Lobby
+tex("concrete", 2, (u, v) => mul(hx("#8a8781"), .82 + .3 * fbm(u, v, 8, 1)));
+tex("carpet", 1, (u, v) => mul(hx("#a8955a"), .8 + .22 * pn(u, v, 64, 2) + .12 * pn(u, v, 128, 3) + .1 * (fbm(u, v, 4, 4) - .5)));
+tex("wet carpet", 1, (u, v) => mul(hx("#7e6e40"), .78 + .22 * pn(u, v, 64, 2) + .12 * pn(u, v, 128, 3)));
+tex("wallpaper", 1, (u, v) => {
+  const su = (u * 4) % 1, lu = su - .54, lv = ((v * 8) % 1) - .5, d = Math.abs(lu) * 2 + Math.abs(lv);
+  let c = su < .07 ? hx("#c4b264") : d > .14 && d < .2 ? hx("#cfbd6f") : hx("#d8c77a");
+  return mul(c, .93 + .1 * fbm(u, v, 4, 5) + .03 * pn(u, v, 64, 6));
+});
+tex("baseboard", .5, (u, v) => mul(hx("#8a7a4e"), .88 + .14 * pn(u, v, 32, 7)));
+tex("trim", .5, (u, v) => grain(u, v, "#b8a57a", 8));
+tex("ceiling", .5, (u, v) => {
+  if (edge(u, v) < .012) return hx("#b9b29c");
+  return mul(pn(u, v, 40, 9) > .76 ? hx("#d2cbb3") : hx("#e6e0c8"), .95 + .07 * pn(u, v, 128, 10));
+});
+tex("stained ceiling", .5, (u, v) => {
+  const b = T.ceiling.f(u, v), d = Math.hypot(u - .45, v - .55);
+  return d < .34 ? mix(b, hx("#b0955e"), .38 * (1 - d / .34) + (Math.abs(d - .31) < .025 ? .3 : 0)) : b;
+});
+tex("vent", .5, (u, v) => { const e = edge(u, v); return e < .012 ? hx("#b9b29c") : e < .1 ? hx("#dcd6c0") : ((v * 14) % 1) < .45 ? hx("#3f3b33") : hx("#d0caB4"); });
+tex("troffer", .5, (u, v) => {
+  const e = Math.min(u, 1 - u);
+  if (e < .06) return hx("#d8d3c2");
+  return mul(hx("#fff6dc"), .9 + .1 * (((u * 24 + v * 24) % 1) < .5 ? 1 : 0));
+});
+tex("dead troffer", .5, (u, v) => mul(T.troffer.f(u, v), .42));
+tex("outlet", .25, (u, v) => mul(hx("#ece8dc"), .93 + .07 * pn(u, v, 16, 12)));
+// --- Habitable Zone
+tex("concrete wall", 2, (u, v) => {
+  let c = mul(hx("#8a8781"), .8 + .3 * fbm(u, v, 6, 11));
+  const tu = (u * 4) % 1, tv = (v * 4) % 1;
+  if (Math.hypot(tu - .5, tv - .5) < .03) c = mul(c, .55);           // form-tie holes every 0.5 m
+  if (pn(u, 0, 32, 13) > .74) c = mul(c, .86);                        // water streaks
+  return c;
+});
+tex("concrete floor", 2, (u, v) => {
+  let c = mul(hx("#6e6c67"), .82 + .3 * fbm(u, v, 6, 14));
+  if (Math.abs(pn(u, v, 5, 15) - .5) < .012) c = hx("#4a4845");     // hairline cracks
+  return c;
+});
+tex("stained concrete", 2, (u, v) => mul(hx("#5c5a55"), .8 + .3 * fbm(u, v, 6, 16)));
+tex("puddle", 1, (u, v) => mul(hx("#2c3236"), .9 + .3 * pn(u, v, 8, 17)));
+tex("pipe", .5, (u, v) => mul(hx("#5f6366"), .85 + .2 * pn(u, v, 4, 18) + (((v * 8) % 1) < .08 ? -.15 : 0)));
+tex("rust", .5, (u, v) => mul(hx("#7a4a2e"), .75 + .4 * fbm(u, v, 8, 19)));
+tex("crate", .5, (u, v) => ((v * 4) % 1) < .06 ? hx("#4a3820") : grain(v, u, "#9c7b4f", 20));
+tex("shelf", .5, (u, v) => mul(hx("#6d7075"), .88 + .14 * pn(u, v, 16, 21)));
+tex("exit sign", .25, (u, v) => edge(u, v) < .1 ? hx("#0f3a1e") : ((u * 6) % 1 < .6 && v > .3 && v < .7) ? hx("#9cffbf") : hx("#2fe07a"));
+tex("strip light", .5, (u, v) => hx("#f4f6f0"));
+tex("hazard", .5, (u, v) => ((u + v) * 4) % 1 < .5 ? hx("#d9b23a") : hx("#222222"));
+// --- Pipe Dreams
+tex("brick", 1, (u, v) => {
+  const row = fl(v * 8), bu = (u * 4 + (row & 1) * .5) % 1, bv = (v * 8) % 1;
+  if (bu < .04 || bv < .08) return hx("#2a2622");
+  const c = hash(22, fl(u * 4 + (row & 1) * .5), row) < .3 ? hx("#6b3f30") : hx("#5b5148");
+  return mul(c, (.75 + .3 * fbm(u, v, 4, 23)) * (.9 + .15 * hash(24, fl(u * 4 + (row & 1) * .5), row)));
+});
+tex("dirty floor", 2, (u, v) => mul(hx("#4a443d"), .75 + .35 * fbm(u, v, 8, 25) + (pn(u, v, 64, 26) > .8 ? -.2 : 0)));
+tex("bulb", .25, () => hx("#ffb45a"));
+tex("white bulb", .25, () => hx("#fff6e0"));
+tex("violet bulb", .25, () => hx("#9a70ff"));
+tex("olive pipe", .5, (u, v) => mul(hx("#7c7a3a"), .8 + .25 * pn(u, v, 4, 27)));
+tex("red pipe", .5, (u, v) => mul(hx("#a33a2a"), .8 + .25 * pn(u, v, 4, 28)));
+tex("debris", .5, (u, v) => mul(hx("#56524c"), .7 + .5 * pn(u, v, 16, 29)));
+// --- Poolrooms
+tex("tile", .667, (u, v) => tiles(u, v, 4, "#d6dbdb", "#f2f4f3", 30));
+tex("accent tile", .667, (u, v) => tiles(u, v, 4, "#d6dbdb", "#2a58a8", 31));
+tex("water", 1, (u, v) => mul(hx("#5ccfd6"), .85 + .25 * pn(u, v, 6, 32)));
+tex("skylight", 1, (u, v) => ((u * 2) % 1 < .03 || (v * 2) % 1 < .03) ? hx("#d8d0bc") : mul(hx("#fff4dc"), .96 + .05 * pn(u, v, 4, 33)));
+// --- Hotel
+tex("damask", .5, (u, v) => {
+  const x = (u * 2) % 1 - .5, y = (v * 2) % 1 - .5, d = Math.abs(x) + Math.abs(y) * .75, ds = Math.hypot(x, y);
+  const gold = (d > .3 && d < .335) || ds < .06 || (Math.abs(Math.abs(x) - .5) < .02 && Math.abs(y) < .1);
+  return mul(gold ? hx("#a8833a") : hx("#6b1e1e"), .9 + .1 * pn(u, v, 64, 34) + .06 * (fbm(u, v, 4, 35) - .5));
+});
+tex("hotel carpet", 1, (u, v) => {
+  const x = (u * 4) % 1 - .5, y = (v * 4) % 1 - .5, d = Math.abs(x) + Math.abs(y);
+  let c = d > .38 && d < .44 ? hx("#c49a3c") : Math.hypot(x, y) < .1 ? hx("#2b1a14") : hx("#7a1622");
+  return mul(c, .82 + .2 * pn(u, v, 128, 36) + .1 * pn(u, v, 64, 37));
+});
+tex("carpet border", .5, (u, v) => mul((u * 2) % 1 < .12 || (v * 2) % 1 < .12 ? hx("#c49a3c") : hx("#2b1a14"), .85 + .2 * pn(u, v, 64, 38)));
+tex("walnut", .5, (u, v) => grain(u, v, "#4a2e1e", 39));
+tex("brass", .25, (u, v) => mul(hx("#b5a16a"), .85 + .2 * pn(u, v * 8, 8, 40)));
+tex("hotel door", 1, (u, v) => {
+  const inP = (a, lo, hi) => a > lo && a < hi, pu = inP(u, .14, .46) || inP(u, .54, .86), pv = inP(v, .08, .46) || inP(v, .54, .92);
+  const nearEdge = pu && pv && (Math.min(Math.abs(u - .14), Math.abs(u - .46), Math.abs(u - .54), Math.abs(u - .86)) < .02 || Math.min(Math.abs(v - .08), Math.abs(v - .46), Math.abs(v - .54), Math.abs(v - .92)) < .02);
+  return mul(grain(u, v, "#5a3624", 41), nearEdge ? .6 : pu && pv ? .92 : 1);
+});
+tex("sconce", .25, (u, v) => mix(hx("#ffd7a0"), hx("#ffb466"), Math.hypot(u - .5, v - .5)));
+tex("hotel ceiling", 1, (u, v) => mul(hx("#e8dcc0"), .9 + .08 * fbm(u, v, 8, 42)));
+tex("chandelier", .25, () => hx("#ffe6b0"));
+// --- Lights Out
+tex("office wall", 2, (u, v) => mul(hx("#e3e1d9"), (.92 + .06 * fbm(u, v, 8, 43)) * ((u * 2) % 1 < .006 ? .85 : 1)));
+const carpetTiles = (u, v, base, s) => mul(hx(base), (.82 + .2 * pn(u, v, 128, s) + .08 * pn(u, v, 32, s + 1)) * (edge((u * 2) % 1, (v * 2) % 1) < .01 ? .8 : (fl(u * 2) + fl(v * 2)) & 1 ? .95 : 1.03));
+tex("blue carpet", 1, (u, v) => carpetTiles(u, v, "#4b5d73", 44));
+tex("grey carpet", 1, (u, v) => carpetTiles(u, v, "#6f6f6b", 46));
+tex("fabric", .25, (u, v) => mul(hx("#8c8f93"), .9 + .06 * (((u * 64 | 0) + (v * 64 | 0)) & 1) + .08 * pn(u, v, 16, 48)));
+tex("desk", 1, (u, v) => mul(hx("#8a7f6c"), .93 + .07 * pn(u, v, 8, 49)));
+tex("crt", .5, (u, v) => mul(hx("#d9d2be"), .9 + .08 * pn(u, v, 16, 50)));
+tex("screen", .25, (u, v) => mul(hx("#7fb2c8"), ((v * 48) % 1) < .5 ? .85 : 1));
+tex("dark screen", .25, (u, v) => mix(hx("#15171b"), hx("#3a4048"), Math.max(0, .5 - Math.hypot(u - .3, v - .7))));
+tex("cooler", .5, (u, v) => mul(hx("#ededed"), .95 + .05 * pn(u, v, 8, 51)));
+tex("bottle", .5, (u, v) => mul(hx("#7fb6e6"), .9 + .15 * pn(u, v, 4, 52)));
+// --- Overgrowth
+tex("moss", 1, (u, v) => { const n = fbm(u, v, 6, 53); return mul(mix(hx("#4f6b2e"), hx("#6e8b3d"), n), .78 + .35 * pn(u, v, 96, 54)); });
+tex("fern", .25, (u, v) => mul(hx("#7fb24a"), Math.abs(((u * 4) % 1) - .5) < .06 ? .65 : .85 + .25 * pn(u, v, 16, 55)));
+tex("vine wallpaper", .5, (u, v) => {
+  const n = pn(u, v, 6, 56), leaf = pn(u, v, 24, 57);
+  return Math.abs(n - .5) < .06 || (Math.abs(n - .5) < .14 && leaf > .7) ? mul(hx("#3d5a2a"), .8 + .4 * leaf) : mix(T.wallpaper.f(u, v), hx("#8a9a5b"), .25 * fbm(u, v, 4, 58));
+});
+tex("vine", .25, (u, v) => mul(hx("#3d5a2a"), .7 + .5 * pn(u, v, 16, 59)));
+tex("birch", .5, (u, v) => pn(u, v * 4, 6, 60) > .72 ? hx("#2a2a26") : mul(hx("#e6e2d8"), .9 + .1 * pn(u, v, 32, 61)));
+tex("leaves", .5, (u, v) => { const n = pn(u, v, 24, 62); return mul(hx("#6f9a45"), n > .7 ? .55 : .8 + .35 * n); });
+tex("rubble", .5, (u, v) => mul(hx("#8e8e86"), .65 + .5 * pn(u, v, 10, 63)));
+tex("sky", 1, () => hx("#fff1c9"));
+
+// --- plenum, stairs, mall, school, garage
+tex("duct", 1, (u, v) => mul(hx("#9ea3a6"), .85 + .12 * pn(u, v, 8, 70) + ((u * 4) % 1 < .05 ? -.15 : 0)));
+tex("hanger", .5, () => hx("#55585a"));
+tex("stair", 1, (u, v) => mul(hx("#8d8a84"), .8 + .3 * fbm(u, v, 6, 71)));
+tex("stair paint", 4, (u, v) => mul(v < .375 ? hx("#4f6b55") : hx("#d6d2bf"), .9 + .1 * fbm(u, v, 16, 72) - (Math.abs(v - .375) < .006 ? .3 : 0)));
+tex("terrazzo", 1, (u, v) => { const n = hash(73, fl(u * 96), fl(v * 96)); return mul(n > .93 ? hx("#5d5a55") : n > .86 ? hx("#b88f6a") : hx("#d9d3c6"), .92 + .08 * pn(u, v, 4, 74)); });
+tex("glass", 1, (u, v) => mul(hx("#9fc0c4"), .9 + .1 * pn(u, v, 4, 75)));
+tex("shutter", .5, (u, v) => mul(hx("#8c8f91"), ((v * 16) % 1) < .2 ? .7 : .95 + .05 * pn(u, v, 8, 76)));
+tex("planter", .5, (u, v) => mul(hx("#a0573a"), .85 + .2 * pn(u, v, 8, 77)));
+tex("palm", .5, (u, v) => mul(hx("#6b5a42"), ((v * 12) % 1) < .2 ? .7 : .95));
+tex("dry fronds", .5, (u, v) => mul(hx("#8f7a45"), .7 + .4 * pn(u, v, 16, 78)));
+tex("shop sign", .5, (u, v) => mix(hx("#ff6f9a"), hx("#ffd0de"), pn(u, v, 6, 79)));
+tex("linoleum", 1, (u, v) => mul((fl(u * 4) + fl(v * 4)) & 1 ? hx("#2f3a52") : hx("#e4e0d4"), .9 + .1 * pn(u, v, 32, 80)));
+tex("locker", .4, (u, v) => u < .05 ? hx("#1e3150") : mul(hx("#3d5f8c"), Math.abs(u - .8) < .04 && Math.abs(v - .5) < .1 ? .6 : .92 + .08 * pn(u, v, 8, 81)));
+tex("chalkboard", 1, (u, v) => mul(hx("#2f4a3a"), .85 + .2 * pn(u, v, 6, 82) + (pn(u, v, 48, 83) > .82 ? .25 : 0)));
+tex("school desk", .5, (u, v) => grain(u, v, "#b08a5a", 84));
+tex("parking line", 1, () => hx("#d8c23a"));
+tex("pillar band", .5, (u, v) => ((u + v) * 4) % 1 < .5 ? hx("#d9b23a") : hx("#232323"));
+tex("car", 1, (u, v) => mul(hx("#6f2a2a"), .85 + .15 * pn(u, v, 4, 85)));
+tex("car glass", .5, (u, v) => mul(hx("#1c2228"), .9 + .2 * pn(u, v, 4, 86)));
+tex("tyre", .5, (u, v) => mul(hx("#1b1b1b"), .9 + .2 * pn(u, v, 16, 87)));
+
+const NAMES = Object.keys(T), LAYER = Object.fromEntries(NAMES.map((n, i) => [n, i]));
+const data = new Uint8Array(TS * TS * 4 * NAMES.length), AVG = {};
+NAMES.forEach((n, l) => {
+  let r = 0, g = 0, b = 0;
+  for (let y = 0; y < TS; y++) for (let x = 0; x < TS; x++) {
+    const c = T[n].f((x + .5) / TS, (y + .5) / TS), i = ((l * TS + y) * TS + x) * 4;
+    data[i] = Math.max(0, Math.min(255, c[0])); data[i + 1] = Math.max(0, Math.min(255, c[1])); data[i + 2] = Math.max(0, Math.min(255, c[2])); data[i + 3] = 255;
+    r += c[0]; g += c[1]; b += c[2];
+  }
+  AVG[n] = `rgb(${r / TS / TS | 0},${g / TS / TS | 0},${b / TS / TS | 0})`;
+});
+const arrayTex = new THREE.DataArrayTexture(data, TS, TS, NAMES.length);
+arrayTex.wrapS = arrayTex.wrapT = THREE.RepeatWrapping;
+arrayTex.minFilter = THREE.LinearMipmapLinearFilter; arrayTex.magFilter = THREE.LinearFilter;
+arrayTex.generateMipmaps = true; arrayTex.anisotropy = 8; arrayTex.needsUpdate = true;
+const BL = BLOCKS.map(b => b && {layer: LAYER[b.tex], scale: T[b.tex].s});
+
+
+// ================= renderer and shader =================
+// Resolution adapts: it drops when frames run long and climbs back when there's room (see frame()).
+const renderer = new THREE.WebGLRenderer({antialias: true, powerPreference: "high-performance"});
+let pixelRatio = Math.min(devicePixelRatio, 1.5);
+renderer.setPixelRatio(pixelRatio);
+document.body.prepend(renderer.domElement);
+const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(72, 1, .03, 80);
+camera.rotation.order = "YXZ";
+const SCALES = NAMES.map(n => T[n].s);
+const UNI = {tex: {value: arrayTex}, scales: {value: SCALES}, fogColor: {value: new THREE.Color("#b3a465")}, fogFar: {value: 42}, lantern: {value: 0}, flash: {value: 0},
+  time: {value: 0}, flick: {value: 1}, res: {value: new THREE.Vector2(1, 1)}};
+// Vertices are compact: position in whole voxels, normal as bytes, light halved into a byte. flags: 1 glow, 2 flicker, +4 caustics.
+const VS = `
+uniform float scales[${NAMES.length}];
+in vec3 nrm; in vec3 lit; in float layer; in float flags;
+out vec3 vLit; out vec3 vN; out vec3 vL; out vec3 vPos; out float vLayer; out float vScale; out float vFlags; out float vDepth;
+void main() {
+  vec3 p = position * ${U};
+  vec4 wp = modelMatrix * vec4(p, 1.0), mv = viewMatrix * wp;
+  gl_Position = projectionMatrix * mv;
+  vLit = lit * 2.0; vN = nrm; vL = p; vPos = wp.xyz; vLayer = layer; vScale = scales[int(layer)]; vFlags = flags; vDepth = -mv.z;
+}`;
+const FS = `
+precision highp float; precision highp sampler2DArray;
+uniform sampler2DArray tex; uniform vec3 fogColor; uniform float fogFar, lantern, flash, time, flick, alpha; uniform vec2 res;
+in vec3 vLit; in vec3 vN; in vec3 vL; in vec3 vPos; in float vLayer; in float vScale; in float vFlags; in float vDepth;
+out vec4 outColor;
+float h(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float h3(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
+void main() {
+  vec3 n = normalize(vN), a = abs(n), q = vL / ${U};
+  vec3 vc = floor(q - n * .5);                                         // the voxel this face belongs to
+  vec2 t = a.y > .5 ? q.xz : a.x > .5 ? q.zy : q.xy, tc = (a.y > .5 ? vc.xz : a.x > .5 ? vc.zy : vc.xy) + .5;
+  float s = ${U} / vScale;
+  vec3 cv = textureLod(tex, vec3(tc * s, vLayer), max(0., log2(${TS}. * s) - .5)).rgb;   // one colour per voxel
+  vec3 c = cv;
+  float fw = max(fwidth(t.x), fwidth(t.y));
+  if (fw < .5) {                                                        // near: painted detail across it, and seams between voxels
+    c = mix(cv, texture(tex, vec3(t * s, vLayer)).rgb, .35);
+    vec2 e = min(fract(t), 1. - fract(t));
+    c *= 1. - .2 * (1. - smoothstep(0., .07 + fw, min(e.x, e.y))) * (1. - smoothstep(.2, .5, fw));
+  }
+  c *= .94 + .12 * h3(vc);
+  float f = floor(vFlags + .5), caus = step(3.5, f), em = mod(f, 4.0);
+  vec3 col;
+  if (em > .5) col = c * (em > 1.5 ? flick : 1.0) * 1.15;
+  else {
+    vec3 L = vLit + lantern * (1.0 - smoothstep(.5, 7.0, vDepth)) + flash * vec3(1., .8, .55);
+    if (caus > .5) {
+      float k = sin(vPos.x * 3.1 + time * 1.3) * sin(vPos.z * 2.7 - time * 1.1) + sin((vPos.x + vPos.z) * 2.3 + time * .9) + sin(vPos.y * 4.0 - time);
+      L += .07 * max(0.0, k);
+    }
+    col = c * L;
+  }
+  col = mix(col, fogColor, smoothstep(fogFar * .08, fogFar, vDepth));
+  vec2 sq = gl_FragCoord.xy / res;
+  col *= 1.0 - .32 * pow(length(sq - .5) * 1.3, 2.4);
+  col += (h(gl_FragCoord.xy + fract(time * 7.0) * 97.0) - .5) * .04;
+  outColor = vec4(col, alpha);
+}`;
+const mat = alpha => new THREE.ShaderMaterial({glslVersion: THREE.GLSL3, vertexShader: VS, fragmentShader: FS,
+  uniforms: {...UNI, alpha: {value: alpha}}, transparent: alpha < 1, depthWrite: alpha >= 1});
+const solidMat = mat(1), clearMat = mat(.5);
+const resize = () => { renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.getDrawingBufferSize(UNI.res.value); };
+addEventListener("resize", resize); resize();
+setBL(BL);
+const CELL_SPHERE = new THREE.Sphere(new THREE.Vector3(C / 2, SH * U / 2, C / 2), Math.hypot(C, SH * U, C) / 2);
+// Packed buffers from the mesher (often straight from a worker, no copy) into a geometry.
+function geometry(o, sphere = CELL_SPHERE) {
+  if (!o) return null;
+  const G = new THREE.BufferGeometry();
+  G.setAttribute("position", new THREE.BufferAttribute(o.pos, 3)); G.setAttribute("nrm", new THREE.BufferAttribute(o.nrm, 3));
+  G.setAttribute("lit", new THREE.BufferAttribute(o.lit, 3, true)); G.setAttribute("layer", new THREE.BufferAttribute(o.layer, 1));
+  G.setAttribute("flags", new THREE.BufferAttribute(o.flags, 1)); G.setIndex(new THREE.BufferAttribute(o.ind, 1));
+  G.boundingSphere = sphere;
+  return G;
+}
+
+// ================= the view: a mesh pair per slot; geometry per cell, built by workers =================
+// Cells are meshed in worker threads, nearest first, so the game never stalls on building. A cell more than NEAR slots away
+// is meshed without shadows (it sits in the haze) and upgraded when you come close. Rooms past the fog aren't drawn.
+const GEOS = new Map(), slotMesh = new Map(), dirty = new Set(), ver = new Map(), inflight = new Map(), NEAR = 3;
+let slots, pending = [], warm = [];
+const key = s => s.x + "," + s.s + "," + s.z;
+const need = s => Math.max(Math.abs(s.ox), Math.abs(s.oz)) <= NEAR && Math.abs(s.oy) <= 1 ? 1 : 0;
+const stale = s => { const g = GEOS.get(key(s)); return !g || dirty.has(key(s)) || g.q < need(s); };
+const dist2 = s => s.ox ** 2 + s.oz ** 2 + 4 * s.oy ** 2;
+const queue = () => pending = [...slots.values()].filter(stale).sort((a, b) => dist2(a) - dist2(b));
+const markDirty = k => { dirty.add(k); ver.set(k, (ver.get(k) || 0) + 1); };
+let workers = [];
+try {
+  const n = Math.max(1, Math.min(6, (navigator.hardwareConcurrency || 4) - 1));
+  workers = Array.from({length: n}, () => { const w = new Worker("mesher.js"); w.busy = 0; w.onmessage = e => meshed(w, e.data); w.onerror = () => { workers = []; }; w.postMessage({t: "init", seed: W.seed, vox: W.vox, BL}); return w; });
+} catch { workers = []; }                                      // no workers (opened as a file?): mesh here instead
+function editW(x, s, z, box) { edit(W, x, s, z, box); for (const w of workers) w.postMessage({t: "edit", x, s, z, box}); }
+function relayout() {
+  slots = layout(W, cur[0], cur[1], cur[2]);
+  for (const [k, s] of slots) {
+    let m = slotMesh.get(k);
+    if (!m) { m = {a: new THREE.Mesh(undefined, solidMat), w: new THREE.Mesh(undefined, clearMat)}; m.w.renderOrder = 1; scene.add(m.a, m.w); slotMesh.set(k, m); }
+    m.a.position.set(s.ox * C, s.oy * SH * U, s.oz * C); m.w.position.copy(m.a.position); m.cell = key(s); m.slot = s;
+    attach(m);
+  }
+  for (const [k, m] of slotMesh) if (!slots.has(k)) { scene.remove(m.a, m.w); slotMesh.delete(k); }
+  queue();
+  warm = [...slots.values()].filter(s => dist2(s) <= 12).sort((a, b) => dist2(a) - dist2(b));   // rooms you could walk into soon
+  if (GEOS.size > slots.size * 1.4 + 200) { const live = new Set([...slots.values()].map(key)); for (const [k, g] of GEOS) if (!live.has(k)) { g.g[0]?.dispose(); g.g[1]?.dispose(); GEOS.delete(k); } }
+  const b = BIOMES[biome(W.seed, ...cur)];
+  $("where").innerHTML = `<b>${b.name.toUpperCase()}</b><br><small>storey ${cur[1]} · sector ${fl(cur[0] / CH)} · ${fl(cur[2] / CH)}</small>`;
+}
+let fogCut = 60;                                               // metres; slots beyond it stay hidden
+function attach(m) {
+  const g = GEOS.get(m.cell)?.g, s = m.slot, far = Math.max(0, Math.hypot(s.ox * C + C / 2 - p[0], s.oz * C + C / 2 - p[2]) - C) > fogCut;
+  m.a.visible = !!g?.[0] && !far; m.w.visible = !!g?.[1] && !far;
+  if (g?.[0]) m.a.geometry = g[0];
+  if (g?.[1]) m.w.geometry = g[1];
+}
+function store(k, out, q, v) {
+  const old = GEOS.get(k);
+  GEOS.set(k, {g: out.map(o => geometry(o)), q});
+  if (ver.get(k) === v) dirty.delete(k);
+  for (const m of slotMesh.values()) if (m.cell === k) attach(m);
+  if (old) { old.g[0]?.dispose(); old.g[1]?.dispose(); }
+}
+function meshed(w, {k, v, out}) {
+  w.busy--;
+  const r = inflight.get(k);
+  if (!r || r.v !== v) return;                                 // out of date: a newer request is on its way
+  inflight.delete(k); store(k, out, r.q, r.v);
+}
+function pump(budget) {                                        // keep every worker fed (two jobs each), or mesh here within budget
+  const t = performance.now();
+  while (pending.length) {
+    const s = pending[0], k = key(s);
+    if (!stale(s) || inflight.has(k)) { pending.shift(); continue; }
+    if (fl(Math.sqrt(dist2(s))) * C - C > fogCut + C && GEOS.has(k)) { pending.shift(); continue; }   // past the fog: not now
+    const q = need(s), v = ver.get(k) || 0;
+    if (workers.length) {
+      const w = workers.reduce((a, b) => a.busy <= b.busy ? a : b);
+      if (w.busy >= 2) break;
+      w.busy++; inflight.set(k, {q, v}); w.postMessage({t: "mesh", x: s.x, s: s.s, z: s.z, q, k, v});
+    } else {
+      if (performance.now() - t > budget) break;
+      store(k, meshCell(W, s.x, s.s, s.z, q), q, v);
+    }
+    pending.shift();
+  }
+  // The game itself (walking, aiming, breaking) reads nearby rooms here on the main thread; lay those out ahead of time in spare
+  // moments, so stepping into a new sector doesn't stall while its plan is drawn up.
+  while (warm.length && performance.now() - t < budget) { const s = warm.shift(); cell(W, s.x, s.s, s.z); }
+  $("load").textContent = pending.length > 40 ? `the rooms are still arriving · ${pending.length}` : "";
+}
+// Edited cells go to the front of the queue; their 26 neighbours (shared faces, shadows, light through new holes) follow.
+function refresh(list) {
+  const first = [];
+  for (const s of list) {
+    markDirty(key(s)); first.push(s);
+    for (const c of nbhd(W, s.x, s.s, s.z)) { const k = c.x + "," + c.s + "," + c.z; if (k !== key(s)) markDirty(k); }
+  }
+  queue();
+  pending = [...first, ...pending.filter(s => !first.includes(s))];
+  for (const s of first) inflight.delete(key(s));              // a rebuild already on its way is out of date: ask again
+}
+
+// ================= space, in view voxels =================
+const SOLID = [0, SH, B.concrete];
+const slotAt = (vx, sy, vz) => slots.get(fl(vx / CW) + "," + sy + "," + fl(vz / CW));
+const local = (vx, vz) => (vx - fl(vx / CW) * CW) + (vz - fl(vz / CW) * CW) * CW;
+function colAt(vx, sy, vz) { const s = slotAt(vx, sy, vz); return s ? cell(W, s.x, s.s, s.z).cols[local(vx, vz)] : SOLID; }
+function vget(x, y, z) { const sy = fl(y / SH), s = slotAt(x, sy, z); return s ? idAt(cell(W, s.x, s.s, s.z).cols[local(x, z)], y - sy * SH) : -1; }
+const solidV = (x, y, z) => { const id = vget(x, y, z); return id < 0 || (id > 0 && BLOCKS[id].solid); };
+const solidAt = (x, y, z) => solidV(fl(x / U), fl(y / U), fl(z / U));
+// Write single voxels [x, y, z, id]; runs up each column become one edit.
+function setVoxels(list) {
+  const by = new Map(), touched = new Map();
+  for (const [x, y, z, id] of list) {
+    const sy = fl(y / SH), s = slotAt(x, sy, z); if (!s) continue;
+    const k = key(s) + "|" + local(x, z);
+    let e = by.get(k); if (!e) by.set(k, e = {s, lx: x - fl(x / CW) * CW, lz: z - fl(z / CW) * CW, ys: []});
+    e.ys.push([y - sy * SH, id]);
+  }
+  for (const {s, lx, lz, ys} of by.values()) {
+    ys.sort((a, b) => a[0] - b[0]);
+    for (let i = 0; i < ys.length;) {
+      let j = i; while (j + 1 < ys.length && ys[j + 1][0] === ys[j][0] + 1 && ys[j + 1][1] === ys[i][1]) j++;
+      editW(s.x, s.s, s.z, [lx, lz, lx + 1, lz + 1, ys[i][0], ys[j][0] + 1, ys[i][1]]); i = j + 1;
+    }
+    touched.set(key(s), s);
+  }
+  refresh(touched.values());
+}
+
+// ================= particles: chips that bounce, dust that hangs =================
+const COL = BLOCKS.map(b => b ? AVG[b.tex].match(/\d+/g).map(v => v / 255) : [0, 0, 0]);
+const bright = () => Math.min(1, BIOMES[biome(W.seed, ...cur)].amb * 1.6 + .3);
+function cloud(n, size, opacity, grav, drag) {
+  const pos = new Float32Array(n * 3).fill(-1e5), col = new Float32Array(n * 3), vel = new Float32Array(n * 3), life = new Float32Array(n), G = new THREE.BufferGeometry();
+  G.setAttribute("position", new THREE.BufferAttribute(pos, 3)); G.setAttribute("color", new THREE.BufferAttribute(col, 3));
+  const pts = new THREE.Points(G, new THREE.PointsMaterial({size, vertexColors: true, transparent: opacity < 1, opacity, depthWrite: opacity >= 1}));
+  pts.frustumCulled = false; scene.add(pts);
+  let next = 0;
+  return {
+    spawn(p, v, c, t) { const i = next; next = (next + 1) % n; pos.set(p, i * 3); vel.set(v, i * 3); col.set(c, i * 3); life[i] = t; },
+    step(dt) {
+      for (let i = 0; i < n; i++) {
+        if (life[i] <= 0) continue;
+        const j = i * 3;
+        if ((life[i] -= dt) <= 0) { pos[j + 1] = -1e5; continue; }
+        vel[j + 1] -= grav * dt; for (let a = 0; a < 3; a++) vel[j + a] *= 1 - drag * dt;
+        const nx = pos[j] + vel[j] * dt, ny = pos[j + 1] + vel[j + 1] * dt, nz = pos[j + 2] + vel[j + 2] * dt;
+        if (grav > 1 && solidAt(nx, ny, nz)) { vel[j] *= .4; vel[j + 2] *= .4; vel[j + 1] *= -.25; continue; }
+        pos[j] = nx; pos[j + 1] = ny; pos[j + 2] = nz;
+      }
+      G.attributes.position.needsUpdate = true; G.attributes.color.needsUpdate = true;
+    },
+    shift(d) { for (let i = 0; i < n; i++) if (life[i] > 0) for (let a = 0; a < 3; a++) pos[i * 3 + a] -= d[a]; },
+  };
+}
+const chips = cloud(5000, .045, 1, 9.8, .2), dust = cloud(1500, .7, .2, -.04, 1.5);
+const R3 = s => [(Math.random() - .5) * s, (Math.random() - .5) * s, (Math.random() - .5) * s];
+const chip = ([x, y, z, id], from, power, br) => {
+  const p = [(x + .5) * U, (y + .5) * U, (z + .5) * U], d = [p[0] - from[0], p[1] - from[1], p[2] - from[2]], l = Math.hypot(...d) || 1, k = power * (1 + Math.random() * 3) / l;
+  chips.spawn(p, [d[0] * k + R3(1)[0], d[1] * k + Math.random() * 2, d[2] * k + R3(1)[2]], COL[id].map(c => c * br), 2 + Math.random() * 3);
+};
+
+// ================= loose pieces fall as rigid bodies, then freeze back into the world =================
+const bodies = [], tmp = new THREE.Vector3(), rr = new THREE.Vector3(), nn = new THREE.Vector3(), tq = new THREE.Quaternion();
+function faceCorners(x, y, z, d) {
+  const [dx, dy, dz] = D6[d], a = dx ? 0 : dy ? 1 : 2, b = (a + 1) % 3, e = (a + 2) % 3, s = dx + dy + dz > 0 ? 1 : 0;
+  return [[0, 0], [1, 0], [1, 1], [0, 1]].map(([u, v]) => { const r = [x, y, z]; r[a] += s; r[b] += u; r[e] += v; return r; });
+}
+// L: voxels [x, y, z, id] on the body's own lattice; c: its centre of mass on that lattice; pos: where c is, in metres.
+function makeBody(L, c, pos, q, v, w, gen) {
+  const set = new Map(L.map(e => [e[0] + "," + e[1] + "," + e[2], e[3]])), ci = c.map(fl), o = buffers(), br = bright(), pts = [];
+  const lit = (q, X, Y, Z, n) => { const k = br * (n[1] > 0 ? 1 : n[1] < 0 ? .7 : .85); return [k, k * .97, k * .92]; };
+  let k2 = 0;
+  for (const [x, y, z, id] of L) {
+    let surface = false;
+    for (let d = 0; d < 6; d++) {
+      if (set.has((x + D6[d][0]) + "," + (y + D6[d][1]) + "," + (z + D6[d][2]))) continue;
+      surface = true; quad(o, faceCorners(x - ci[0], y - ci[1], z - ci[2], d), D6[d], id, lit);
+    }
+    const r = new THREE.Vector3((x + .5 - c[0]) * U, (y + .5 - c[1]) * U, (z + .5 - c[2]) * U);
+    k2 += r.lengthSq();
+    if (surface) pts.push(r);
+  }
+  const group = new THREE.Group(), mesh = new THREE.Mesh(geometry(pack(o), new THREE.Sphere(new THREE.Vector3(), Math.sqrt(k2 / L.length) * 2 + .3)), solidMat);
+  mesh.position.set((ci[0] - c[0]) * U, (ci[1] - c[1]) * U, (ci[2] - c[2]) * U);
+  group.add(mesh); group.position.copy(pos); group.quaternion.copy(q); scene.add(group);
+  pts.sort(() => Math.random() - .5).length = Math.min(pts.length, 220);   // contact points: a sample of the surface
+  bodies.push({L, set, c, group, mesh, pos: group.position, q: group.quaternion, v, w, m: L.length, I: L.length * (k2 / L.length + .01), pts, rest: 0, age: 0, gen});
+}
+function dropBody(b) { scene.remove(b.group); b.mesh.geometry.dispose(); bodies.splice(bodies.indexOf(b), 1); }
+function release(piece) {                                     // a piece of the world cut loose
+  const L = piece.map(([x, y, z]) => [x, y, z, vget(x, y, z)]);
+  setVoxels(L.map(([x, y, z]) => [x, y, z, 0]));
+  if (L.length < 4) { L.forEach(e => chip(e, [(e[0] + .5) * U, (e[1] + 1) * U, (e[2] + .5) * U], .3, bright())); return; }
+  const c = [0, 1, 2].map(a => L.reduce((s, e) => s + e[a] + .5, 0) / L.length);
+  makeBody(L, c, new THREE.Vector3(c[0] * U, c[1] * U, c[2] * U), new THREE.Quaternion(), new THREE.Vector3(...R3(.3)), new THREE.Vector3(...R3(.5)), 0);
+}
+// Whatever no longer hangs from anything falls. What falls can leave weak things (glass, fixtures, ceiling) hanging from
+// nothing, so look again around each piece that went, a few rounds deep.
+function collapse(seeds) {
+  for (let round = 0; round < 4 && seeds.length; round++) {
+    const next = [];
+    for (const piece of loose(vget, seeds)) {
+      release(piece);
+      for (const [x, y, z] of piece) for (const [dx, dy, dz] of D6) next.push([x + dx, y + dy, z + dz]);
+    }
+    seeds = next;
+  }
+}
+function shatter(b) {                                         // a hard landing breaks it into 2–4 chunks around random seeds
+  dropBody(b);
+  const seeds = Array.from({length: 2 + (Math.random() * 3 | 0)}, () => b.L[Math.random() * b.L.length | 0]), parts = seeds.map(() => []);
+  for (const e of b.L) { let best = 0, bd = Infinity; seeds.forEach((s, i) => { const d = (e[0] - s[0]) ** 2 + (e[1] - s[1]) ** 2 + (e[2] - s[2]) ** 2; if (d < bd) { bd = d; best = i; } }); parts[best].push(e); }
+  const br = bright();
+  for (const P of parts) {
+    const c = [0, 1, 2].map(a => P.reduce((s, e) => s + e[a] + .5, 0) / P.length);
+    const off = new THREE.Vector3((c[0] - b.c[0]) * U, (c[1] - b.c[1]) * U, (c[2] - b.c[2]) * U).applyQuaternion(b.q), pos = b.pos.clone().add(off);
+    if (P.length < 6) { for (const e of P) chips.spawn([pos.x, pos.y, pos.z], R3(3), COL[e[3]].map(v => v * br), 3); continue; }
+    makeBody(P, c, pos, b.q.clone(), b.v.clone().add(b.w.clone().cross(off)).add(new THREE.Vector3(...R3(2))), b.w.clone().add(new THREE.Vector3(...R3(3))), b.gen + 1);
+  }
+  for (let i = 0; i < 40; i++) dust.spawn([b.pos.x + R3(1)[0], b.pos.y, b.pos.z + R3(1)[2]], R3(.6), [.55, .53, .5].map(v => v * br), 3 + Math.random() * 3);
+  thud(1);
+}
+function freeze(b) {                                          // settle back into the grid, as world voxels you can break again
+  b.group.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(b.group), inv = b.q.clone().invert(), list = [];
+  for (let x = fl(box.min.x / U); x <= fl(box.max.x / U); x++) for (let y = fl(box.min.y / U); y <= fl(box.max.y / U); y++) for (let z = fl(box.min.z / U); z <= fl(box.max.z / U); z++) {
+    tmp.set((x + .5) * U, (y + .5) * U, (z + .5) * U).sub(b.pos).applyQuaternion(inv).divideScalar(U);
+    const id = b.set.get(fl(tmp.x + b.c[0]) + "," + fl(tmp.y + b.c[1]) + "," + fl(tmp.z + b.c[2]));
+    if (id && vget(x, y, z) === 0) list.push([x, y, z, id]);
+  }
+  dropBody(b);
+  setVoxels(list);
+  collapse(list.filter((_, i) => i % 40 === 0));            // landed on something that has since gone? keep falling
+}
+function stepBodies(dt) {
+  for (const b of [...bodies]) {
+    b.age += dt; b.v.y -= 9.8 * dt;
+    b.pos.addScaledVector(b.v, dt);
+    const wl = b.w.length();
+    if (wl > 1e-6) { tq.setFromAxisAngle(tmp.copy(b.w).divideScalar(wl), wl * dt); b.q.premultiply(tq); }
+    const hits = [];
+    for (const p of b.pts) {
+      rr.copy(p).applyQuaternion(b.q); tmp.copy(rr).add(b.pos);
+      const x = fl(tmp.x / U), y = fl(tmp.y / U), z = fl(tmp.z / U);
+      if (!solidV(x, y, z)) continue;
+      nn.set(0, 0, 0);
+      for (const [dx, dy, dz] of D6) if (!solidV(x + dx, y + dy, z + dz)) nn.set(nn.x + dx, nn.y + dy, nn.z + dz);
+      if (nn.lengthSq() < .5) nn.set(0, 1, 0);
+      nn.normalize();
+      const vp = b.w.clone().cross(rr).add(b.v), vn = vp.dot(nn);
+      if (vn < 0) hits.push([rr.clone(), nn.clone(), vn]);
+    }
+    let hardest = 0;
+    for (const h of hits) hardest = Math.max(hardest, -h[2]);
+    for (let it = 0; it < 4; it++) for (const [r, n, v0] of hits) {      // sequential impulses: each contact sees the others' effect
+      const vp = b.w.clone().cross(r).add(b.v), vn = vp.dot(n);
+      if (vn >= 0) continue;
+      const rn = r.clone().cross(n), j = -(it === 0 && v0 < -1.5 ? 1.25 : 1) * vn / (1 / b.m + rn.lengthSq() / b.I);
+      b.v.addScaledVector(n, j / b.m); b.w.addScaledVector(rn, j / b.I);
+      const vt = vp.addScaledVector(n, -vn), tl = vt.length();
+      if (tl > 1e-4) {
+        vt.divideScalar(tl);
+        const rt = r.clone().cross(vt), jt = Math.min(.6 * j, tl / (1 / b.m + rt.lengthSq() / b.I));
+        b.v.addScaledVector(vt, -jt / b.m); b.w.addScaledVector(rt, -jt / b.I);
+      }
+    }
+    for (const [, n] of hits) b.pos.addScaledVector(n, .15 * U / hits.length);
+    if (hits.length) { b.w.multiplyScalar(Math.max(0, 1 - 5 * dt)); b.v.x *= 1 - 3 * dt; b.v.z *= 1 - 3 * dt; }
+    if (hardest > 7 && b.m > 40 && b.gen < 2) { shatter(b); continue; }
+    if (hardest > 2.5) thud(Math.min(1, b.m / 1500));
+    b.rest = b.v.length() < .6 && b.w.length() < 1.2 ? b.rest + dt : 0;
+    if (Math.abs(b.pos.x) > R * C + 6 || Math.abs(b.pos.z) > R * C + 6 || Math.abs(b.pos.y) > (RV + 1) * SH * U) dropBody(b);
+    else if (b.rest > .35 || b.age > 12) freeze(b);
+  }
+}
+
+// ================= breaking things =================
+// Knock out everything within r voxels of (cx,cy,cz) no harder than strength; ragged at the edge. Then whatever no longer
+// touches a slab falls. Returns how many voxels went.
+let shake = 0;
+function blast(cx, cy, cz, r, strength, power) {
+  const gone = [], cut = new Set(), br = bright(), R2 = Math.ceil(r);
+  for (let x = fl(cx) - R2; x <= fl(cx) + R2; x++) for (let y = fl(cy) - R2; y <= fl(cy) + R2; y++) for (let z = fl(cz) - R2; z <= fl(cz) + R2; z++) {
+    if (Math.hypot(x + .5 - cx, y + .5 - cy, z + .5 - cz) > r * (.7 + .3 * Math.random())) continue;
+    const id = vget(x, y, z);
+    if (id <= 0 || BLOCKS[id].hard > strength) continue;
+    gone.push([x, y, z, id]); cut.add(x + "," + y + "," + z);
+  }
+  if (!gone.length) return 0;
+  setVoxels(gone.map(([x, y, z]) => [x, y, z, 0]));
+  const from = [cx * U, cy * U, cz * U];
+  for (let i = 0; i < Math.min(gone.length, 500); i++) chip(gone[Math.random() * gone.length | 0], from, power * 1.5, br);
+  for (let i = 0; i < Math.min(80, 3 + gone.length / 25); i++) dust.spawn(from.map((v, a) => v + R3(r * U * 1.6)[a]), R3(.8), [.6, .58, .54].map(v => v * br), 2 + Math.random() * 4);
+  const seeds = [];
+  for (const [x, y, z] of gone) for (const [dx, dy, dz] of D6) if (!cut.has((x + dx) + "," + (y + dy) + "," + (z + dz))) seeds.push([x + dx, y + dy, z + dz]);
+  collapse(seeds);
+  for (const b of bodies) { tmp.copy(b.pos).sub(new THREE.Vector3(...from)); const d = tmp.length(); if (d < r * U * 3) b.v.addScaledVector(tmp.normalize(), power * 5 / (1 + d)); }
+  return gone.length;
+}
+function explode(at, kind) {
+  const [r, strength, power] = kind === 1 ? [8, 2, 1] : [16, 3, 1.8];
+  blast(at.x / U, at.y / U, at.z / U, r, strength, power);
+  tmp.set(p[0], p[1] + 1, p[2]).sub(at); const d = tmp.length();
+  if (d < r * U * 3) { v[0] += tmp.x / d * power * 8 / (1 + d); v[1] += 3 * power / (1 + d); v[2] += tmp.z / d * power * 8 / (1 + d); }
+  UNI.flash.value = power * 1.2 / (1 + d * .3); shake = power * .3 / (1 + d * .2);
+  boom(power);
+}
+const bombs = [], bombGeo = [null, new THREE.BoxGeometry(.06, .06, .22), new THREE.BoxGeometry(.2, .12, .14)];
+function arm(kind) {
+  const m = new THREE.Mesh(bombGeo[kind], new THREE.MeshBasicMaterial({color: kind === 1 ? 0x77746c : 0xb8321f})), b = {m, kind, t: kind === 1 ? 2.2 : 3.5, v: new THREE.Vector3()};
+  if (kind === 1) { m.position.copy(camera.position).addScaledVector(dir, .4); b.v.copy(dir).multiplyScalar(9).add(new THREE.Vector3(v[0], v[1] + 1.5, v[2])); }
+  else if (aim?.prev) m.position.set((aim.prev[0] + .5) * U, (aim.prev[1] + .5) * U, (aim.prev[2] + .5) * U);
+  else m.position.set(p[0], p[1] + .1, p[2]);
+  m.rotation.y = yaw; scene.add(m); bombs.push(b); click();
+}
+function stepBombs(dt) {
+  for (const b of [...bombs]) {
+    b.t -= dt;
+    b.m.material.color.setHex((b.t * (b.t < 1 ? 8 : 3)) % 1 < .5 ? 0xff3020 : b.kind === 1 ? 0x77746c : 0xb8321f);
+    if (b.kind === 1) {
+      b.v.y -= 9.8 * dt;
+      for (const a of ["x", "y", "z"]) {
+        const old = b.m.position[a]; b.m.position[a] += b.v[a] * dt;
+        if (solidAt(b.m.position.x, b.m.position.y, b.m.position.z)) { b.m.position[a] = old; b.v[a] *= -.35; b.v.multiplyScalar(.85); }
+      }
+    }
+    if (b.t <= 0) { scene.remove(b.m); bombs.splice(bombs.indexOf(b), 1); explode(b.m.position, b.kind); }
+  }
+}
+function shiftAll(d) {                                        // the view re-centred: move everything that lives in view space with it
+  for (const b of bodies) b.pos.sub(new THREE.Vector3(...d));
+  for (const b of bombs) b.m.position.sub(new THREE.Vector3(...d));
+  chips.shift(d); dust.shift(d);
+}
+
+// ================= sound =================
+let ac, master, humGain, humOsc = [];
+function audio() {
+  if (ac) return ac.resume();
+  ac = new AudioContext(); master = ac.createGain(); master.gain.value = .9; master.connect(ac.destination);
+  const lp = ac.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 520; lp.connect(master);
+  humGain = ac.createGain(); humGain.gain.value = .04; humGain.connect(lp);
+  for (const [m, type] of [[1, "sawtooth"], [.5, "sine"], [2.005, "square"]]) {
+    const o = ac.createOscillator(); o.type = type; o.frequency.value = 120 * m; o.connect(humGain); o.start(); humOsc.push([o, m]);
+  }
+}
+function burst(dur, freq, vol) {
+  if (!ac) return;
+  const b = ac.createBuffer(1, ac.sampleRate * dur, ac.sampleRate), d = b.getChannelData(0);
+  for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  const s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(), t = ac.currentTime;
+  s.buffer = b; f.type = "lowpass"; f.frequency.value = freq;
+  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.001, t + dur);
+  s.connect(f); f.connect(g); g.connect(master); s.start();
+}
+const boom = k => { burst(1.4 * k, 180, 1); burst(.3, 2600, .6 * k); setTimeout(() => burst(1.2, 700, .25 * k), 120); };
+let thudT = 0;
+const thud = k => { if (performance.now() > thudT) { thudT = performance.now() + 60; burst(.18, 260, .15 + .45 * k); } };
+const click = () => burst(.04, 3000, .2);
+
+// ================= tools and building =================
+const ITEMS = [{n: "hammer", icon: "🔨"}, {n: "pipe bomb", icon: "🧨"}, {n: "demolition charge", icon: "💣"}, ...TOOLS.map(id => ({n: BLOCKS[id].n, id}))];
+const bar = $("bar");
+ITEMS.forEach((it, i) => {
+  const el = document.createElement("div");
+  if (it.id) el.style.background = AVG[BLOCKS[it.id].tex]; else el.textContent = it.icon;
+  el.insertAdjacentHTML("beforeend", i < 10 ? `<small>${(i + 1) % 10}</small>` : ""); el.onclick = () => pick(i); bar.append(el);
+});
+let infoT;
+function info(t) { $("info").textContent = t; $("info").style.opacity = 1; clearTimeout(infoT); infoT = setTimeout(() => $("info").style.opacity = 0, 1600); }
+function pick(i) {
+  ST.tool = i; [...bar.children].forEach((el, j) => el.classList.toggle("on", j === i));
+  const it = ITEMS[i];
+  info(it.id ? `${it.n} · brush ${ST.brush * 10} cm` : it.n + ["  · breaks drywall, wood, ceiling", "  · throw it; breaks brick, tile, block", "  · plant it; breaks anything"][i]);
+}
+pick(Math.min(ST.tool, ITEMS.length - 1));
+const outline = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(1, 1, 1)), new THREE.LineBasicMaterial({color: 0xffffff, transparent: true, opacity: .5}));
+scene.add(outline);
+let aim = null, swingT = 0;
+const snap = (v, n) => fl(v / n) * n;
+function use(button) {
+  const it = ITEMS[ST.tool];
+  if (button === 2) return it.id && place(it.id);
+  if (button !== 0) return;
+  if (ST.tool === 1) return arm(1);
+  if (ST.tool === 2) return arm(2);
+  if (!aim || aim.t * U > 2.8 || performance.now() < swingT) return;            // swing
+  swingT = performance.now() + 280;
+  const [x, y, z] = aim.hit, n = blast(x + .5, y + .5, z + .5, 2.6, 1, .35);
+  if (n) burst(.12, 700, .45); else { burst(.05, 4200, .25); for (let i = 0; i < 6; i++) chips.spawn([(aim.prev?.[0] ?? x) * U + .05, (aim.prev?.[1] ?? y) * U + .05, (aim.prev?.[2] ?? z) * U + .05], R3(2), [1, .85, .5], .3); }
+}
+function place(id) {
+  if (!aim?.prev) return;
+  const n = ST.brush, [bx, by, bz] = aim.prev.map(v => snap(v, n));
+  if (BLOCKS[id].solid) {                                       // don't bury yourself
+    const lo = [bx * U, by * U, bz * U], hi = [(bx + n) * U, (by + n) * U, (bz + n) * U];
+    if (hi[0] > p[0] - HW && lo[0] < p[0] + HW && hi[1] > p[1] && lo[1] < p[1] + PH && hi[2] > p[2] - HW && lo[2] < p[2] + HW) return;
+  }
+  const sy = fl(by / SH), s = slotAt(bx, sy, bz); if (!s) return;
+  const lx = bx - fl(bx / CW) * CW, lz = bz - fl(bz / CW) * CW, ly = by - sy * SH;
+  editW(s.x, s.s, s.z, [lx, lz, lx + n, lz + n, ly, ly + n, id]);
+  burst(.12, 400, .35); refresh([s]);
+  collapse([[bx, by, bz]]);                                    // nothing to hang from? it falls
+  save();
+}
+
+// ================= input =================
+const keys = {};
+let playing = false;
+const fullscreen = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen().then(() => renderer.domElement.requestPointerLock()).catch(() => {});
+addEventListener("keydown", e => {
+  keys[e.code] = true;
+  if (/^Digit\d$/.test(e.code)) pick((+e.code[5] + 9) % 10);
+  if (e.code === "KeyB") { ST.brush = ST.brush >= 8 ? 1 : ST.brush * 2; pick(ST.tool); }
+  if (e.code === "KeyF") fullscreen();
+});
+addEventListener("keyup", e => keys[e.code] = false);
+addEventListener("blur", () => { for (const k in keys) keys[k] = false; });
+addEventListener("mousemove", e => { if (playing) { yaw -= e.movementX * .0022; pitch = Math.max(-1.5, Math.min(1.5, pitch - e.movementY * .0022)); } });
+addEventListener("mousedown", e => playing && use(e.button));
+addEventListener("contextmenu", e => e.preventDefault());
+addEventListener("wheel", e => playing && pick((ST.tool + Math.sign(e.deltaY) + ITEMS.length) % ITEMS.length));
+$("play").onclick = () => { audio(); renderer.domElement.requestPointerLock(); };
+$("full").onclick = () => { audio(); fullscreen(); };
+$("fresh").onclick = () => { if (confirm("Start a new world? Everything you built and broke here will be gone.")) { localStorage.removeItem(SAVE); onbeforeunload = null; location.reload(); } };
+document.addEventListener("pointerlockchange", () => {
+  playing = document.pointerLockElement === renderer.domElement;
+  $("menu").style.display = playing ? "none" : ""; $("play").textContent = "RESUME"; save();
+});
+
+// ================= loop =================
+const v = [0, 0, 0], dir = new THREE.Vector3(), fogTarget = new THREE.Color();
+let slow = 0, visT = 0, last = performance.now(), ground = false, stepT = 0, bob = 0, saveAt = 0, flickT = 0;
+const STOREY = SH * U;
+function frame(now) {
+  const dt = Math.min(.05, (now - last) / 1000); last = now;
+  pump(pending.length > 100 ? 10 : 5);
+  const ready = !pending.some(s => Math.abs(s.ox) <= 1 && Math.abs(s.oz) <= 1 && !GEOS.has(key(s)));   // don't move into space that isn't built
+  if (playing && ready) {
+    const f = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0), r = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0);
+    const wet = vget(fl(p[0] / U), fl(p[1] / U), fl(p[2] / U)) === B.water;
+    const run = keys.ShiftLeft || keys.ShiftRight, sp = (run ? 4.4 : 2.4) * (wet ? .6 : 1), len = Math.hypot(f, r) || 1, k = ground ? 1 : .15;
+    v[0] += ((-Math.sin(yaw) * f + Math.cos(yaw) * r) / len * sp - v[0]) * Math.min(1, k * 14 * dt) ;
+    v[2] += ((-Math.cos(yaw) * f - Math.sin(yaw) * r) / len * sp - v[2]) * Math.min(1, k * 14 * dt);
+    v[1] = Math.max(-30, v[1] - 20 * dt);
+    if (ground && keys.Space) v[1] = 5;
+    const fall = v[1];
+    ground = move(colAt, p, v, dt, ground);
+    if (ground && fall < -11) { thud(.8); shake = Math.min(.4, -fall * .02); }
+    if ((f || r) && ground) {
+      bob += dt * (run ? 12 : 7.5);
+      if ((stepT -= dt) <= 0) { stepT = run ? .34 : .56; burst(.09, wet ? 1300 : 240, wet ? .14 : .18); }
+    }
+    // Stepped into the next cell, up or down a storey? It becomes the centre and the view is laid out again from there.
+    for (let d; (d = p[0] >= C ? 0 : p[0] < 0 ? 2 : p[2] >= C ? 1 : p[2] < 0 ? 3 : p[1] >= STOREY ? 4 : p[1] < 0 ? 5 : -1) >= 0;) {
+      [cur[0], cur[1], cur[2]] = link(W.seed, cur[0], cur[1], cur[2], d);
+      const off = [D6[d][0] * C, D6[d][1] * STOREY, D6[d][2] * C];
+      p[0] -= off[0]; p[1] -= off[1]; p[2] -= off[2];
+      shiftAll(off); relayout();
+    }
+    if (now > saveAt) { saveAt = now + 4000; save(); }
+  }
+  stepBodies(dt / 2); stepBodies(dt / 2); stepBombs(dt); chips.step(dt); dust.step(dt);
+
+  // the place's mood follows you
+  const b = BIOMES[biome(W.seed, ...cur)], k = Math.min(1, dt * 1.2);
+  fogTarget.set(b.fog); UNI.fogColor.value.lerp(fogTarget, k); scene.background = UNI.fogColor.value;
+  UNI.fogFar.value += (b.far - UNI.fogFar.value) * k;
+  fogCut = UNI.fogFar.value + 4; camera.far = fogCut + C * 2; camera.updateProjectionMatrix();
+  if ((visT -= dt) <= 0) { visT = .25; for (const m of slotMesh.values()) attach(m); }
+  // adaptive resolution: frames over ~22 ms for a while drop it, comfortably fast frames win it back
+  slow += (dt > .022 ? 1 : dt < .014 ? -1 : 0) * dt;
+  if (slow > .5 || slow < -2) {
+    const next = Math.max(.5, Math.min(Math.min(devicePixelRatio, 1.5), pixelRatio + (slow > 0 ? -.15 : .1)));
+    slow = 0; if (next !== pixelRatio) { pixelRatio = next; renderer.setPixelRatio(pixelRatio); resize(); }
+  }
+  UNI.lantern.value += (b.lantern - UNI.lantern.value) * k;
+  UNI.flash.value *= Math.exp(-dt * 9);
+  UNI.time.value = now / 1000;
+  if ((flickT -= dt) <= 0) { UNI.flick.value = Math.random() < .3 ? .15 + Math.random() * .3 : 1; flickT = .03 + Math.random() * (UNI.flick.value < 1 ? .08 : .9); }
+  if (ac) { humGain.gain.setTargetAtTime(b.hum ? .04 : 0, ac.currentTime, .8); if (b.hum) for (const [o, m] of humOsc) o.frequency.setTargetAtTime(b.hum * m, ac.currentTime, .6); }
+
+  shake *= Math.exp(-dt * 6);
+  camera.position.set(p[0] + R3(shake)[0], p[1] + EYE + Math.sin(bob) * .025 + R3(shake)[1], p[2] + R3(shake)[2]);
+  camera.rotation.set(pitch, yaw, 0);
+  camera.getWorldDirection(dir);
+  aim = playing ? raycast(vget, [camera.position.x / U, camera.position.y / U, camera.position.z / U], [dir.x, dir.y, dir.z], REACH) : null;
+  const it = ITEMS[ST.tool];
+  outline.visible = !!aim && (!!it.id || ST.tool === 0);
+  if (outline.visible) {
+    const n = it.id ? ST.brush : 1, c = (it.id ? aim.prev || aim.hit : aim.hit).map(q => snap(q, n));
+    outline.scale.setScalar(n * U + .004); outline.position.set((c[0] + n / 2) * U, (c[1] + n / 2) * U, (c[2] + n / 2) * U);
+  }
+  renderer.render(scene, camera);
+  requestAnimationFrame(frame);
+}
+onbeforeunload = save;
+relayout();
+if (fresh) {                                                   // start somewhere you can stand
+  for (let r = 0, done = false; r < 20 && !done; r++) for (let a = -r; a <= r && !done; a++) for (const [dx, dz] of [[a, -r], [a, r], [-r, a], [r, a]]) {
+    const vx = 20 + dx, vz = 20 + dz, x = (vx + .5) * U, z = (vz + .5) * U;
+    if (solidV(vx, F0 - 1, vz) && !blocked(colAt, x, F0 * U, z)) { p[0] = x; p[1] = F0 * U; p[2] = z; done = true; break; }
+  }
+}
+requestAnimationFrame(frame);
+</script>
+</body></html>

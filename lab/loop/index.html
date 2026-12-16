@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Loop – every compulsion mechanic, nothing else</title>
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#111;color:#ddd;font:14px ui-monospace,Menlo,monospace;user-select:none;overflow:hidden}
+#game{height:100%;display:grid;grid-template-columns:1fr 380px 1fr;gap:20px;padding:20px;align-items:start}
+.col{display:flex;flex-direction:column;gap:14px}
+.panel{background:#1a1a1a;border:1px solid #2a2a2a;border-radius:8px;padding:12px}
+.panel h3{margin:0 0 8px;font-size:11px;letter-spacing:.15em;color:#777;font-weight:400}
+#credits{font-size:40px;font-weight:700;text-align:center;transition:color .2s}
+#credits.up{color:#6f6}
+#betline{text-align:center;color:#777;margin-top:-4px}
+.bar{height:12px;background:#222;border-radius:6px;overflow:hidden;position:relative}
+.bar i{display:block;height:100%;background:#6af;transition:width .3s}
+#lvl{display:flex;justify-content:space-between;margin-bottom:5px}
+#reels{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;background:#000;padding:10px;border-radius:10px;position:relative}
+#reels::after{content:"";position:absolute;left:4px;right:4px;top:50%;height:2px;margin-top:-1px;background:#f446;pointer-events:none}
+.reel{display:grid;grid-template-rows:repeat(3,64px);background:#161616;border-radius:6px;overflow:hidden}
+.reel div{display:grid;place-items:center;font-size:40px;opacity:.35;transition:transform .15s}
+.reel div:nth-child(2){opacity:1}
+.reel.spin div{filter:blur(2px);transform:translateY(6px)}
+.reel div.glow{opacity:1;text-shadow:0 0 18px currentColor;animation:pulse .4s 3}
+@keyframes pulse{50%{transform:scale(1.25)}}
+.s0{color:#e55}.s1{color:#5c5}.s2{color:#59f}.s3{color:#c6f}.s4{color:#fc3}
+#skill{height:26px;background:#222;border-radius:13px;position:relative;overflow:hidden}
+#zone{position:absolute;top:0;bottom:0;background:#2d6a3a;left:50%}
+#perf{position:absolute;top:0;bottom:0;background:#4c4;left:50%}
+#marker{position:absolute;top:-2px;bottom:-2px;width:4px;margin-left:-2px;background:#fff;box-shadow:0 0 8px #fff}
+#pull{width:100%;padding:18px;font:700 22px ui-monospace,Menlo,monospace;letter-spacing:.2em;background:#d33;color:#fff;border:0;border-radius:10px;cursor:pointer;box-shadow:0 5px 0 #811;transition:transform .05s}
+#pull:active,#pull.down{transform:translateY(4px);box-shadow:0 1px 0 #811}
+#pull:disabled{background:#444;box-shadow:0 5px 0 #222;cursor:default}
+#combo{text-align:center;font-size:18px;height:24px}
+#combo.hot{color:#fa3}
+#pop{position:fixed;left:50%;top:38%;transform:translate(-50%,-50%);font-size:46px;font-weight:700;pointer-events:none;opacity:0;text-shadow:0 0 20px #000}
+#pop.show{animation:pop .9s ease-out}
+@keyframes pop{0%{opacity:0;transform:translate(-50%,-30%) scale(.6)}15%{opacity:1;transform:translate(-50%,-50%) scale(1.15)}70%{opacity:1}100%{opacity:0;transform:translate(-50%,-90%) scale(1)}}
+#flash{position:fixed;inset:0;pointer-events:none;background:#fff;opacity:0}
+#flash.go{animation:flash .5s}
+@keyframes flash{0%{opacity:.7}100%{opacity:0}}
+.shake{animation:shake .4s}
+@keyframes shake{20%{transform:translate(-8px,4px) rotate(-1deg)}40%{transform:translate(7px,-5px) rotate(1deg)}60%{transform:translate(-5px,3px)}80%{transform:translate(3px,-2px)}}
+#shards{display:flex;gap:8px;justify-content:center;font-size:28px}
+#shards span{opacity:.15}#shards span.got{opacity:1}
+.row{display:flex;justify-content:space-between;margin:3px 0}
+.you{color:#fa3}
+#ticker{color:#888;font-size:12px;min-height:32px;margin-top:6px}
+#xray{font-size:12px;line-height:1.5}
+#xray div{border-left:3px solid #fa3;padding-left:8px;margin-bottom:6px;animation:in .3s}
+#xray b{color:#fa3}
+@keyframes in{from{opacity:0;transform:translateX(-10px)}}
+#xray.off{display:none}
+#help{color:#666;font-size:12px;line-height:1.6}
+#draft{position:fixed;inset:0;background:#000c;display:none;place-items:center}
+#draft.on{display:grid}
+#draft .cards{display:flex;gap:14px}
+#draft button{width:170px;padding:20px 12px;background:#1d1d1d;color:#ddd;border:2px solid #444;border-radius:10px;font:14px ui-monospace,Menlo,monospace;cursor:pointer}
+#draft button:hover{border-color:#fc3}
+#draft button b{display:block;font-size:17px;margin-bottom:8px;color:#fc3}
+#draft h2{text-align:center;letter-spacing:.2em}
+#event{color:#fa3}
+</style></head><body>
+<div id="game">
+  <div class="col">
+    <div class="panel"><h3>DAILY</h3><div id="daily"></div></div>
+    <div class="panel"><h3>SET · COLLECT ALL FIVE</h3><div id="shards"></div><div id="shardhint" style="text-align:center;color:#777;margin-top:6px;font-size:12px"></div></div>
+    <div class="panel"><h3>SQUAD EVENT · <span id="event"></span></h3>
+      <div class="bar"><i id="squadbar" style="background:#fa3"></i></div>
+      <div id="squad" style="margin-top:8px"></div><div id="ticker"></div></div>
+    <div class="panel" id="help">SPACE or click: pull. Stop the marker in the green.<br>X: toggle x-ray · M: mute · R: reset save</div>
+  </div>
+  <div class="col">
+    <div><div id="credits">0</div><div id="betline"></div></div>
+    <div><div id="lvl"><span id="lvlname"></span><span id="xptxt"></span></div><div class="bar"><i id="xpbar"></i></div></div>
+    <div id="reels"></div>
+    <div id="skill"><div id="zone"></div><div id="perf"></div><div id="marker"></div></div>
+    <div id="combo"></div>
+    <button id="pull">PULL</button>
+    <div id="stats" style="text-align:center;color:#555;font-size:12px"></div>
+  </div>
+  <div class="col"><div class="panel"><h3>X-RAY · WHICH MECHANIC JUST FIRED</h3><div id="xray"></div></div></div>
+</div>
+<div id="pop"></div><div id="flash"></div>
+<div id="draft"><div><h2>LEVEL UP · PICK ONE</h2><div class="cards"></div></div></div>
+<script src="logic.js"></script>
+<script>
+const SYM = ["●", "▲", "■", "◆", "★"], $ = id => document.getElementById(id);
+const KEY = "loop-save", today = () => new Date().toDateString();
+
+// ---------- sound ----------
+let ac = null, muted = false;
+function tone(f0, f1, dur, type = "triangle", vol = .2, delay = 0) {
+  if (muted) return; ac ??= new AudioContext(); if (ac.state === "suspended") ac.resume();
+  const t = ac.currentTime + delay, o = ac.createOscillator(), g = ac.createGain();
+  o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + dur);
+  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.001, t + dur); o.connect(g).connect(ac.destination); o.start(t); o.stop(t + dur + .05);
+}
+const sfx = {
+  tick: () => tone(1400, 1400, .015, "square", .03),
+  stop: () => tone(180, 90, .08, "square", .12),
+  coin: () => { tone(988, 988, .05, "square", .08); tone(1319, 1319, .12, "square", .08, .05); },
+  win: n => { for (let i = 0; i < n; i++) tone(523 * Math.pow(1.1225, i * 2), 523 * Math.pow(1.1225, i * 2), .15, "square", .08, i * .07); },
+  aww: () => tone(400, 200, .35, "sawtooth", .08),
+  rise: i => tone(300 + i * 60, 300 + i * 60, .06, "sine", .15),
+  lost: () => { tone(500, 120, .5, "sawtooth", .12); },
+  boom: () => { tone(80, 40, .6, "sine", .5); for (let i = 0; i < 8; i++) tone(784 * (1 + i * .25), 784 * (1 + i * .25), .2, "square", .06, i * .06); },
+};
+
+// ---------- state ----------
+const fresh = () => ({credits: 200, level: 1, xp: 0, perks: {}, shards: [0, 0, 0, 0, 0], combo: 0, best: 0, zone: .3, pulls: 0, ms: 0, day: "", streak: 0});
+let S = Object.assign(fresh(), JSON.parse(localStorage.getItem(KEY) || "{}"));
+if (!S.xp && S.level === 1) S.xp = Math.round(M.xpNeed(1) * M.ENDOW);
+const save = () => localStorage.setItem(KEY, JSON.stringify(S));
+
+// ---------- x-ray ----------
+let xrayOn = true;
+function xray(n, name, why) {
+  const d = document.createElement("div"); d.innerHTML = `<b>${n}. ${name}</b><br>${why}`;
+  $("xray").prepend(d); while ($("xray").children.length > 7) $("xray").lastChild.remove();
+}
+
+// ---------- daily (loss aversion, long loop) ----------
+(function daily() {
+  const t = today(), y = new Date(Date.now() - 864e5).toDateString();
+  if (S.day !== t) {
+    const lost = S.day && S.day !== y && S.streak > 1;
+    S.streak = S.day === y ? S.streak + 1 : 1; S.day = t;
+    const bonus = 50 * S.streak; S.credits += bonus;
+    setTimeout(() => {
+      if (lost) xray(8, "Loss aversion", "Your daily streak reset. Losing it stings more than the bonus pleased you.");
+      xray(7, "Daily loop", `Day ${S.streak} bonus: +${bonus}. Tomorrow's is bigger, so missing a day costs you.`);
+    }, 300);
+    save();
+  }
+})();
+
+// ---------- squad (social obligation, simulated) ----------
+const BOTS = ["player 2", "player 3", "player 4"];
+let squad, eventEnd;
+function newEvent() {
+  eventEnd = Math.ceil(Date.now() / 180000) * 180000;
+  squad = {goal: 120 * M.bet(S.level), you: 0, bots: [0, 0, 0]};
+}
+newEvent();
+function endEvent() {
+  const total = squad.you + squad.bots.reduce((a, b) => a + b);
+  if (total >= squad.goal) { const r = 20 * M.bet(S.level); S.credits += r; xray(9, "Social obligation", `Squad goal met: +${r}. Next round they'll expect you again.`); }
+  else {
+    const rank = squad.bots.filter(b => b > squad.you).length;
+    xray(9, "Social obligation", `Squad fell short.${rank === 3 ? " You contributed the least." : ""} (They're bots, and it still nags.)`);
+  }
+  newEvent(); render();
+}
+setInterval(() => {
+  const i = Math.floor(Math.random() * 3), amt = Math.round(Math.random() * M.bet(S.level) * 2.4);
+  squad.bots[i] += amt;
+  if (amt > M.bet(S.level) * 2.2) $("ticker").textContent = `${BOTS[i]} just hit ★★★!`;
+  else if (Math.random() < .25) $("ticker").textContent = `${BOTS[i]} pulled for +${amt}`;
+  render();
+}, 3000);
+
+// ---------- marker (flow) ----------
+let pos = 0, dir = 1, last = performance.now();
+function frame(t) {
+  const dt = Math.min(.05, (t - last) / 1000); last = t;
+  if (!spinning) {
+    const speed = (.8 + .06 * S.level) * Math.pow(.9, S.perks.slow || 0);
+    pos += dir * speed * dt; if (pos > 1) { pos = 2 - pos; dir = -1; } if (pos < 0) { pos = -pos; dir = 1; }
+    S.ms += dt * 1000;
+  }
+  $("marker").style.left = pos * 100 + "%";
+  if (Date.now() >= eventEnd) endEvent();
+  $("event").textContent = `ends in ${fmt(eventEnd - Date.now())}`;
+  refillTick();
+  requestAnimationFrame(frame);
+}
+const fmt = ms => { const s = Math.max(0, Math.ceil(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
+
+// ---------- broke: wait timer ----------
+let refillAt = 0;
+function refillTick() {
+  if (spinning || drafting) return;
+  const b = M.bet(S.level);
+  if (S.credits >= b) { refillAt = 0; $("pull").disabled = false; $("pull").textContent = "PULL"; return; }
+  if (!refillAt) { refillAt = Date.now() + 20000; xray(8, "Sunk cost", `Out of credits after ${S.pulls} pulls and ${Math.round(S.ms / 60000)} min. Leaving now feels like wasting all that.`); }
+  $("pull").disabled = true; $("pull").textContent = `REFILL IN ${fmt(refillAt - Date.now())}`;
+  if (Date.now() >= refillAt) { S.credits += b * 5; refillAt = 0; xray(5, "Come back", "Free credits after a wait. The timer gives you a reason to stay or return."); render(); }
+}
+
+// ---------- reels ----------
+const reelEls = [0, 1, 2].map(() => { const r = document.createElement("div"); r.className = "reel"; r.innerHTML = "<div></div><div></div><div></div>"; $("reels").append(r); return r; });
+function drawReel(i, col) { [...reelEls[i].children].forEach((d, k) => { d.textContent = SYM[col[k]]; d.className = "s" + col[k]; }); }
+reelEls.forEach((_, i) => drawReel(i, [0, 1, 2].map(() => Math.floor(Math.random() * 5))));
+
+// ---------- pull ----------
+let spinning = false, drafting = false, lastGrade = "";
+function pull() {
+  const b = M.bet(S.level);
+  if (spinning || drafting || S.credits < b) return;
+  spinning = true; $("pull").disabled = true;
+  S.credits -= b; S.pulls++;
+  const sk = M.skill(pos, S.zone);
+  if (sk.grade === "miss") {
+    if (S.combo >= 3 && S.perks.shield) { S.perks.shield--; xray(8, "Loss aversion", `Shield saved your ×${S.combo} combo.`); }
+    else { if (S.combo >= 5) { sfx.lost(); xray(8, "Loss aversion", `Combo ×${S.combo} lost. Building it felt fine; losing it hurts more.`); } S.combo = 0; }
+  } else { S.combo++; S.best = Math.max(S.best, S.combo); }
+  S.zone = M.nextZone(S.zone, sk.grade, S.perks);
+  if (sk.grade !== "miss" && S.combo % 6 === 0) xray(6, "Flow", `Target shrank to ${Math.round(S.zone * 100)}% because you keep hitting it. Miss, and it widens. You stay at the edge of your skill.`);
+  const out = M.roll(Math.random, S.perks);
+  render();
+
+  // stop times: reel 3 hangs when the first two match (anticipation)
+  const tease = out.line[0] === out.line[1], stops = [380, 620, tease ? 1700 : 860];
+  reelEls.forEach(r => r.classList.add("spin"));
+  const t0 = performance.now(); let ticks = 0;
+  const spin = setInterval(() => {
+    const el = performance.now() - t0;
+    reelEls.forEach((r, i) => { if (el < stops[i]) drawReel(i, [0, 1, 2].map(() => Math.floor(Math.random() * 5))); });
+    if (tease && el > stops[1] && el < stops[2] && ++ticks % 2 === 0) sfx.rise(ticks / 2); else sfx.tick();
+  }, 55);
+  stops.forEach((s, i) => setTimeout(() => { reelEls[i].classList.remove("spin"); drawReel(i, out.reels[i]); sfx.stop(); }, s));
+  if (tease) setTimeout(() => xray(1, "Anticipation", "Two matched, so the last reel slowed down and the pitch climbed. The wait is the reward signal."), stops[1] + 50);
+  setTimeout(() => { clearInterval(spin); resolve(out, sk, b); }, stops[2] + 60);
+}
+
+function resolve(out, sk, b) {
+  const pay = M.payout(b, out, sk, S.combo, S.perks), ratio = pay / b;
+  S.credits += pay; squad.you += pay;
+  const xpGain = (1 + (pay > 0) + (out.kind === "jackpot" ? 15 : out.kind === "triple" ? 4 : 0)) * 2; // event: ×2 XP
+  S.xp += xpGain;
+
+  if (out.kind === "jackpot") {
+    glow([0, 1, 2], 1); flash(); shake(); sfx.boom(); popup(`★★★ +${pay}`, "#fc3");
+    xray(2, "Prediction error", `Jackpot: ${ratio.toFixed(0)}× your bet. Dopamine spikes because you couldn't predict it, not because it's big.`);
+  } else if (out.kind === "triple") {
+    glow([0, 1, 2], 1); shake(); sfx.win(5); popup(`+${pay}`, "#6f6");
+    xray(1, "Variable reward", `Triple. You can't predict which pull pays, so every pull might.`);
+  } else if (pay > 0 && pay < b) {
+    glow([0, 1], 1); sfx.coin(); popup(`WIN ${pay}`, "#6f6");
+    xray(4, "Loss disguised as win", `"WIN ${pay}" with lights and a jingle, but you bet ${b}. Net: −${b - pay}.`);
+  } else if (pay > 0) {
+    glow([0, 1], 1); sfx.win(3); popup(`+${pay}`, "#6f6");
+  } else sfx.stop();
+
+  if (out.near) {
+    setTimeout(() => { glowStars(); if (!pay || pay < b) sfx.aww(); }, 150);
+    xray(3, "Near miss", out.kind === "pair" ? "★ ★ and the third ★ one row off. Your brain logs it as almost winning, not losing." : "★ on the line, two more ★ one row off. It was never close: the outcome was decided before the reels spun.");
+  }
+  lastGrade = sk.grade;
+
+  // set collection (unfinished tasks)
+  if (out.kind === "triple" || out.kind === "jackpot") {
+    const had = S.shards.filter(Boolean).length;
+    S.shards[out.sym] = 1;
+    const now = S.shards.filter(Boolean).length;
+    if (now === 5) { const r = 40 * b; S.credits += r; S.shards = [0, 0, 0, 0, 0]; popup(`SET COMPLETE +${r}`, "#fc3"); flash(); xray(5, "Unfinished set", "Set complete, bonus paid, and it reset to empty. A new unfinished task, right away."); }
+    else if (now > had) xray(5, "Unfinished set", `${now}/5 collected. ${now === 4 ? "One left, and it's the rarest. Hard to walk away from 4/5." : ""}`);
+  }
+
+  // level up (nested loop + endowed progress)
+  if (S.xp >= M.xpNeed(S.level)) { S.level++; S.xp = Math.round(M.xpNeed(S.level) * M.ENDOW); openDraft(); }
+
+  spinning = false; save(); render();
+}
+
+function glow(cols) { cols.forEach(c => reelEls[c].children[1].classList.add("glow")); setTimeout(() => document.querySelectorAll(".glow").forEach(e => e.classList.remove("glow")), 1300); }
+function glowStars() { reelEls.forEach(r => [...r.children].forEach((d, k) => { if (k !== 1 && d.textContent === "★") d.classList.add("glow"); })); setTimeout(() => document.querySelectorAll(".glow").forEach(e => e.classList.remove("glow")), 1300); }
+function popup(txt, color) { const p = $("pop"); p.textContent = txt; p.style.color = color; p.classList.remove("show"); void p.offsetWidth; p.classList.add("show"); $("credits").classList.add("up"); setTimeout(() => $("credits").classList.remove("up"), 400); }
+function flash() { const f = $("flash"); f.classList.remove("go"); void f.offsetWidth; f.classList.add("go"); }
+function shake() { const g = $("game"); g.classList.remove("shake"); void g.offsetWidth; g.classList.add("shake"); }
+
+// ---------- draft (autonomy + surprise) ----------
+function openDraft() {
+  drafting = true; const box = document.querySelector("#draft .cards"); box.innerHTML = "";
+  M.draft(Math.random).forEach(p => {
+    const btn = document.createElement("button"); btn.innerHTML = `<b>${p.name}</b>${p.desc}`;
+    btn.onclick = () => { S.perks[p.id] = (S.perks[p.id] || 0) + 1; drafting = false; $("draft").classList.remove("on"); save(); render(); };
+    box.append(btn);
+  });
+  sfx.win(4); $("draft").classList.add("on");
+  xray(7, "Nested loops", `Level ${S.level}. The next bar already starts ${M.ENDOW * 100}% full, so the next goal feels close right away.`);
+}
+
+// ---------- render ----------
+function render() {
+  const b = M.bet(S.level), need = M.xpNeed(S.level);
+  $("credits").textContent = S.credits.toLocaleString();
+  $("betline").textContent = `bet ${b} per pull`;
+  $("lvlname").textContent = `LEVEL ${S.level}`;
+  $("xptxt").textContent = `${S.xp}/${need} XP · ×2 event`;
+  $("xpbar").style.width = Math.min(100, S.xp / need * 100) + "%";
+  $("zone").style.width = S.zone * 100 + "%"; $("zone").style.marginLeft = -S.zone * 50 + "%";
+  $("perf").style.width = S.zone * 30 + "%"; $("perf").style.marginLeft = -S.zone * 15 + "%";
+  const cm = M.comboMult(S.combo, S.perks);
+  if (!spinning) { $("combo").textContent = (lastGrade === "perfect" ? "PERFECT ×2 · " : "") + (S.combo ? `COMBO ×${S.combo} · payouts ×${cm.toFixed(2)}` : ""); $("combo").className = S.combo >= 5 ? "hot" : ""; }
+  $("shards").innerHTML = SYM.map((s, i) => `<span class="s${i} ${S.shards[i] ? "got" : ""}">${s}</span>`).join("");
+  const n = S.shards.filter(Boolean).length;
+  $("shardhint").textContent = n ? `${n}/5 · bonus ${40 * b} when complete` : `triples give a piece · bonus ${40 * b}`;
+  $("daily").innerHTML = `<div class="row"><span>streak</span><span>day ${S.streak}</span></div><div class="row"><span>tomorrow</span><span>+${50 * (S.streak + 1)}</span></div><div style="color:#777;font-size:12px;margin-top:4px">miss a day and it resets to day 1</div>`;
+  const total = squad.you + squad.bots.reduce((a, c) => a + c);
+  $("squadbar").style.width = Math.min(100, total / squad.goal * 100) + "%";
+  const rows = [["you", squad.you, true], ...BOTS.map((nm, i) => [nm, squad.bots[i]])].sort((a, c) => c[1] - a[1]);
+  $("squad").innerHTML = `<div class="row" style="color:#777"><span>goal</span><span>${total.toLocaleString()} / ${squad.goal.toLocaleString()}</span></div>` +
+    rows.map(([nm, v, me]) => `<div class="row ${me ? "you" : ""}"><span>${nm}</span><span>${v.toLocaleString()}</span></div>`).join("");
+  $("stats").textContent = `${S.pulls} pulls · ${Math.round(S.ms / 60000)} min · best combo ×${S.best}`;
+}
+
+// ---------- input ----------
+$("pull").onclick = pull;
+addEventListener("keydown", e => {
+  if (e.code === "Space") { e.preventDefault(); if (!e.repeat) { $("pull").classList.add("down"); pull(); } }
+  if (e.key === "x") { xrayOn = !xrayOn; $("xray").classList.toggle("off", !xrayOn); }
+  if (e.key === "m") muted = !muted;
+  if (e.key === "r" && confirm("Reset all progress?")) { localStorage.removeItem(KEY); location.reload(); }
+});
+addEventListener("keyup", e => { if (e.code === "Space") $("pull").classList.remove("down"); });
+addEventListener("beforeunload", e => { if (S.combo >= 5) e.preventDefault(); }); // 8: losing the combo on exit
+
+render(); requestAnimationFrame(frame);
+</script>
+</body></html>
