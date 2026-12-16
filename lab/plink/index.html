@@ -129,8 +129,8 @@ function onEvents(evs) {
       blip(P.pitchFreq(e.step) * (e.gold ? 2 : 1), .1, e.bumper || e.gold ? .18 : .12, e.bumper ? 'square' : 'triangle');
       burst(e.x, e.y, e.bumper || e.gold ? 7 : 2, e.bumper || e.gold ? 130 : 50, e.bumper || e.gold ? '#ffd166' : '#4cc9f0', .3);
     } else if (e.t === 'split') {
-      burst(e.x, e.y, 10, 140, '#e8f9ff', .35); blip(880 + 220 * e.nth, .08, .1, 'sine');
-      floats.push({x: Math.max(40, Math.min(W - 40, e.x)), y: e.y - 10, txt: 'split ' + e.nth + '/' + e.of, size: 13, life: .7, max: .7, col: '#e8f9ff'});
+      burst(e.x, e.y, 10, 140, '#e8f9ff', .35); blip(660 + 220 * e.into, .08, .1, 'sine');
+      if (g.balls.length < 12) floats.push({x: Math.max(40, Math.min(W - 40, e.x)), y: e.y - 10, txt: 'split x' + e.into, size: 13, life: .7, max: .7, col: '#e8f9ff'});
     } else if (e.t === 'wall') {
       // soft, no sound: walls are not a scoring event
     } else if (e.t === 'bank') {
@@ -272,7 +272,7 @@ function draw(now) {
   for (const b of g.balls) {
     c.beginPath(); c.arc(b.x, b.y, P.BALL_R, 0, 6.283); c.fillStyle = b.finale ? '#ffd166' : '#e8f9ff'; c.fill();
     const fx = ballFx.get(b.id);
-    if (fx) { const pop = Math.max(0, 1 - (now - fx.t) / 160); c.font = '700 ' + (11 + pop * 4 + (fx.finale ? 4 : 0)) + 'px Rubik,sans-serif'; c.textAlign = 'center'; c.textBaseline = 'alphabetic'; c.fillStyle = fx.finale ? '#ffd166' : '#4cc9f0'; c.fillText('x' + fmt(fx.mult), Math.max(18, Math.min(W - 18, b.x)), b.y - 11); }
+    if (fx && (g.balls.length <= 25 || fx.finale)) { const pop = Math.max(0, 1 - (now - fx.t) / 160); c.font = '700 ' + (11 + pop * 4 + (fx.finale ? 4 : 0)) + 'px Rubik,sans-serif'; c.textAlign = 'center'; c.textBaseline = 'alphabetic'; c.fillStyle = fx.finale ? '#ffd166' : '#4cc9f0'; c.fillText('x' + fmt(fx.mult), Math.max(18, Math.min(W - 18, b.x)), b.y - 11); }
   }
   // particles + floating payout (drawn last, never over HUD numbers)
   for (const p of parts) { c.globalAlpha = Math.max(0, p.life / p.max); c.fillStyle = p.col; c.beginPath(); c.arc(p.x, p.y, p.r, 0, 6.283); c.fill(); }

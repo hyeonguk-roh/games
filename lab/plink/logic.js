@@ -17,7 +17,7 @@
     extra:    {id: 'extra',    name: '+2 balls a round',   desc: 'Every round gives you two more balls.', stack: true},
     gold:     {id: 'gold',     name: 'Gold pegs',          desc: 'Three pegs turn gold. Each gold peg a ball hits multiplies it by 1.5.', stack: true},
     slots:    {id: 'slots',    name: 'Richer slots',       desc: 'Every slot pays 40% more.', stack: true},
-    split:    {id: 'split',    name: 'Splitter',           desc: 'Balls split in two on their 3rd peg (and again every 3 more, per stack).', stack: true},
+    split:    {id: 'split',    name: 'Splitter',           desc: 'Every ball splits on every 3rd peg it hits, new balls too. Each stack adds a ball per split.', stack: true},
     finale:   {id: 'finale',   name: 'Grand finale',       desc: 'The last ball of each round pays x3.', stack: true},
     bumpers:  {id: 'bumpers',  name: 'Bumper row',         desc: 'A row of bouncy bumpers above the slots. They kick hard.', stack: false},
     wide:     {id: 'wide',     name: 'Wider centre slot',  desc: 'The x10 centre slot grows by half.', stack: false},
@@ -109,7 +109,7 @@
 
   function newBall(s, x, y, vx, vy, from) {
     return {id: s.nextId++, x, y, vx, vy, hits: from ? from.hits : 0, gold: from ? from.gold : 0, finale: from ? from.finale : false,
-      splits: from ? from.splits : 0, age: 0, stall: 0, lastPeg: from ? from.lastPeg : -1, lastT: from ? from.lastT : -1};
+      since: 0, age: 0, stall: 0, lastPeg: from ? from.lastPeg : -1, lastT: from ? from.lastT : -1};
   }
   // Returns the new ball, or null when the cap / phase / supply says no. Extra attempts are simply ignored.
   function drop(s, x) {
@@ -151,10 +151,15 @@
           if (-vn > 25 && (b.lastPeg !== i || s.time - b.lastT > 0.15)) {
             b.hits++; b.lastPeg = i; b.lastT = s.time; if (p.g) b.gold++;
             ev.push({t: 'peg', ball: b.id, peg: i, x: p.x, y: p.y, bumper: p.b, gold: p.g, hits: b.hits, step: stepOf(b.hits), mult: multOf(s, b.hits, b.gold) * (b.finale ? finaleMult(s.perks.finale) : 1), finale: b.finale});
-            if (s.perks.split > b.splits && b.hits === 3 * (b.splits + 1) && s.balls.length + born.length < MAX_BALLS) {
-              b.splits++;
-              const c = newBall(s, b.x, b.y, -b.vx || 40, b.vy, b); born.push(c);
-              ev.push({t: 'split', ball: b.id, child: c.id, x: b.x, y: b.y, nth: b.splits, of: s.perks.split});
+            // Splitter: every ball (new ones too) splits on every 3rd peg it hits since it was born or last split.
+            if (s.perks.split && ++b.since >= 3) {
+              b.since = 0; let made = 0;
+              const n = s.perks.split, sp = Math.max(60, Math.hypot(b.vx, b.vy));
+              for (let j = 0; j < n && s.balls.length + born.length < MAX_BALLS; j++) {
+                const a = Math.atan2(b.vy, b.vx) + (j % 2 ? 1 : -1) * (0.5 + 0.35 * Math.floor(j / 2));
+                { const c = newBall(s, b.x, b.y, Math.cos(a) * sp, Math.sin(a) * sp, b); c.hits = 0; c.gold = 0; born.push(c); } made++; // new balls start at x1
+              }
+              if (made) ev.push({t: 'split', ball: b.id, x: b.x, y: b.y, into: made + 1});
             }
           }
         }
@@ -192,7 +197,6 @@
     return {t: 'round', round: s.round, score: s.score, roundScore: s.roundScore, goal, offer: s.offer, saved};
   }
   const finaleMult = n => Math.pow(3, n);
-  const splitPegs = n => Array.from({length: n}, (_, i) => 3 * (i + 1));
   // The exact effect of perk `id` at stack level n (n = 0 means not owned).
   function perkValue(s, id, n) {
     switch (id) {
@@ -200,7 +204,7 @@
       case 'extra': return (BALLS_PER_ROUND + 2 * n + metaLevel(s.meta, 'balls')) + ' balls a round';
       case 'gold': return Math.min(GRID_PEGS, 3 * n) + ' gold pegs (x1.5 each)';
       case 'slots': return 'centre slot x' + Math.round(SLOT_VALUES[3] * Math.pow(1.4, n));
-      case 'split': return n ? 'splits on peg ' + splitPegs(n).join(', ') : 'no splits';
+      case 'split': return n ? 'every 3rd peg: 1 ball → ' + (n + 1) : 'no splits';
       case 'finale': return n ? 'last ball x' + finaleMult(n) : 'off';
       default: return n ? 'on' : 'off';
     }
