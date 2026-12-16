@@ -644,6 +644,21 @@ function update(dt) {
     if (s.life <= 0 || s.kind === "trap" || s.kind === "drone" || s.kind === "shell" || s.orb) continue;
     for (const tp of traps) if (tp.team !== s.team && tp.life > 0 && (tp.x - s.x) ** 2 + (tp.y - s.y) ** 2 < (tp.r + s.r) ** 2) { s.life = 0; tp.hits--; if (tp.hits <= 0) tp.life = 0; break; }
   }
+  // bullets block bullets: enemy shots that touch each lose a hit; big piercing shots push through, rockets go off
+  { const solid = s => s.life > 0 && !s.orb && (s.kind === "bullet" || s.kind === "pellet" || s.kind === "rocket");
+    const C = 48, sg = new Map(), key = (x, y) => Math.floor(x / C) * 8192 + Math.floor(y / C);
+    for (const s of G.shots) if (solid(s)) { const k = key(s.x, s.y); let c = sg.get(k); if (!c) sg.set(k, c = []); c.push(s); }
+    const hitShot = (s, x, y) => { s.hits--; if (s.hits > 0) return; s.life = 0; if (s.kind === "rocket" && !s.boomed) { s.boomed = true; effects(s, x, y, null, s.dmg); } };
+    for (const a of G.shots) {
+      if (!solid(a)) continue; const cx = Math.floor(a.x / C), cy = Math.floor(a.y / C);
+      for (let i = -1; i <= 1 && a.life > 0; i++) for (let j = -1; j <= 1 && a.life > 0; j++) { const c = sg.get((cx + i) * 8192 + cy + j); if (c) for (const o of c) {
+        if (o === a || o.team === a.team || o.life <= 0 || a.life <= 0 || a.hit.has(o)) continue;
+        if ((o.x - a.x) ** 2 + (o.y - a.y) ** 2 > (a.r + o.r) ** 2) continue;
+        a.hit.add(o); o.hit.add(a); const x = (a.x + o.x) / 2, y = (a.y + o.y) / 2;
+        hitShot(a, x, y); hitShot(o, x, y);
+        if (a.owner === G.p || o.owner === G.p) burst(x, y, "#c8ccd8", 3, 90, .2, 2.5);
+      } }
+    } }
   for (const s of G.shots) if (s.life <= 0) {
     if (s.kind === "drone" && !s.auto) s.owner.drones = Math.max(0, s.owner.drones - 1);
     if (s.orb && !s.halo) s.owner.orbs = Math.max(0, s.owner.orbs - 1);
