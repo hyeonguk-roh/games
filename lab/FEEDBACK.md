@@ -3,7 +3,32 @@
 The lab agency reads this before every run. One line per game: `slug: fun|meh — optional note`.
 (Rate on the lab page, press "Copy my ratings", paste into a Claude session to have it recorded here.)
 
-## 2026-12-16 (owner ratings)
+## 2026-12-16 (owner ratings, second batch; supersedes the first)
+- fibber: fun
+- plink: fun
+- arsenal: fun
+- pegworks: fun
+- onepeg: fun
+- reagent: fun
+- behind: fun
+- hum: fun
+- tinkerwild: fun
+- slab: meh
+- hairpin: meh
+- seam: meh
+- offbeat: meh
+- loop: meh
+
+Owner note on arsenal (same day): fun, but slow start, samey builds, fights felt bad, weak shooting, too few tanks.
+Then: "melee tanks dashing everywhere one shotting tanks and me makes the game rage inducing. remove dashes and
+special perks. this is not the way. just make many more tank branches with many more weapons."
+Rule for all arena games: no dash/ram one-shots, no perk/mod pick systems; variety comes from weapons and branches.
+
+Pattern (inferred by Claude, not the owner's words): fun now also covers physics/peg toys with growing
+boards (plink, pegworks, onepeg) and an arena with bots (arsenal). Meh stays: rhythm/reflex (offbeat, hairpin),
+block puzzles (slab), mend/one-action loops (seam), bare compulsion (loop).
+
+## 2026-12-16 (owner ratings, first batch)
 - fibber: fun
 - behind: fun
 - hum: fun

@@ -113,7 +113,6 @@ button{font:inherit;color:inherit;cursor:pointer}
 <div class="ui" id="who"><h1 id="wName">Gunner</h1><div class="mono" id="wSub"></div></div>
 <div class="ui" id="xp"><i></i></div>
 <div class="ui" id="stats"></div>
-<button class="ui" id="dash">Dash <span class="mono">Shift</span></button>
 <button class="ui" id="evo">Evolve <span class="mono">E</span></button>
 <div id="tree"></div>
 <div id="stamp"><h2 id="sName"></h2><div class="mono" id="sSub"></div></div>
@@ -128,11 +127,11 @@ button{font:inherit;color:inherit;cursor:pointer}
 <div class="modal on" id="mStart"><div class="panel">
   <div class="mono" style="color:var(--dim)">Lab experiment · free for all</div>
   <h2 style="font-size:clamp(3.5rem,14vw,7rem)">Arsenal</h2>
-  <p>48 tanks on a fixed tree. Pick a line at level 10, specialise at 20 and 30. Level cap 40, then it's skill.</p>
+  <p>79 tanks, six lines: guns, lasers, shells, drones, rockets, fire. Pick a line at level 5, specialise at 12 and 20. Die and you keep half your level.</p>
   <div class="mono" id="best" style="color:var(--a);white-space:pre-line"></div>
   <button class="big" id="play">Play</button><br>
   <button class="mono link" id="fresh1" hidden>Start over as Cadet</button>
-  <div class="ctl mono">WASD move · mouse aim · hold click to fire · F auto-fire · Shift dash<br>1–8 spend points · E evolve · T tree · M sound · K shake · X points per click<br>Phone: left thumb moves, right thumb aims and fires</div>
+  <div class="ctl mono">WASD move · mouse aim · hold click to fire · F auto-fire<br>1–8 spend points · E evolve · T tree · M sound · K shake · X points per click<br>Phone: left thumb moves, right thumb aims and fires</div>
 </div></div>
 
 <div class="modal" id="mDead"><div class="panel">
@@ -141,6 +140,7 @@ button{font:inherit;color:inherit;cursor:pointer}
   <p id="dSub"></p>
   <p class="mono" id="dLoss" style="color:var(--a)"></p>
   <button class="big" id="again">Respawn</button><br>
+  <button class="mono link" id="fresh2" hidden>Start over as Cadet</button>
 </div></div>
 
 <script src="logic.js"></script>
@@ -176,8 +176,9 @@ const SFX = (() => {
   }
   const gate = (k, ms) => { const n = performance.now(); if (n - (last[k] || 0) < ms) return false; last[k] = n; return true; };
   const lib = {
-    shoot: p => gate("shoot", 55) && tone(260 * p * (0.95 + Math.random() * .1), 150 * p, .05, "triangle", .05),
-    hit: () => gate("hit", 35) && tone(1100 + Math.random() * 200, 700, .03, "square", .025),
+    shoot: p => gate("shoot", 55) && (tone(260 * p * (0.95 + Math.random() * .1), 110 * p, .07, "triangle", .08), noise(.035, .035, 2200)),
+    hit: () => gate("hit", 35) && (tone(1100 + Math.random() * 200, 600, .04, "square", .04), noise(.03, .03, 3000)),
+    streak: n => [0, 4, 7, 12].slice(0, Math.min(4, n)).forEach((st, i) => tone(392 * Math.pow(2, (st + n) / 12), 392 * Math.pow(2, (st + n) / 12), .16, "square", .07, i * .07)),
     pop: s => { tone(760 - 420 * s, 140, .1 + .15 * s, "sine", .16 + .1 * s); noise(.05 + .1 * s, .05 + .08 * s, 900 - 500 * s); },
     blast: () => gate("blast", 60) && (tone(160, 50, .25, "sine", .22), noise(.2, .12, 300)),
     zap: () => gate("zap", 70) && tone(1800, 600, .07, "sawtooth", .04),
@@ -216,7 +217,7 @@ function derive(t) {
   t.hp = Math.max(1, ratio * t.D.maxHp);
 }
 const pending = () => G && G.p ? Math.max(0, Math.min(L.tierAt(G.p.level), 3) - G.p.path.length) : 0;
-const SAVE = "arsenal-run"; // one life at a time
+const SAVE = "arsenal-run3"; // one life at a time
 function loadRun() { try { const r = JSON.parse(localStorage.getItem(SAVE)); return r && typeof r.path === "string" && L.NODES.has(r.path) ? r : null; } catch (e) { return null; } }
 function save() { if (G && G.p && G.p.alive && running) localStorage.setItem(SAVE, JSON.stringify({ path: G.p.path, level: G.p.level, xp: G.p.xp, stats: G.p.stats, pts: G.p.pts, from: G.p.from || 0 })); }
 function newGame(run) {
@@ -254,7 +255,7 @@ const HANDLES = ["nova", "kip", "zed", "mira", "otto", "juno", "rex", "ivy", "bo
 function handle() { const used = new Set(G.bots.map(b => b.handle)); let h, k = 0; do { h = HANDLES[Math.floor(Math.random() * HANDLES.length)] + (Math.random() < .3 ? Math.floor(rand(2, 99)) : ""); } while (used.has(h) && k++ < 50); return h; }
 function botStat(b) { const open = L.STATS.map(s => s[0]).filter(k => b.stats[k] < L.STAT_MAX); if (open.length) b.stats[open[Math.floor(Math.random() * open.length)]]++; }
 function spawnBot() {
-  const p = G.p, level = 1 + Math.floor(Math.pow(Math.random(), 1.6) * Math.min(L.MAX_LEVEL - 1, Math.max(15, p.level + 12)));
+  const p = G.p, level = Math.max(1, Math.min(L.MAX_LEVEL, Math.round(p.level * rand(.45, 1.1) + rand(-1, 3)))); // mostly prey and peers, rarely a bully
   const path = L.randomPath(L.tierAt(level), Math.random);
   let x, y; do { x = rand(200, WORLD - 200); y = rand(200, WORLD - 200); } while (dist2({ x, y }, p) < 900 ** 2);
   const b = makeTank(1 + Math.floor(Math.random() * 1e9), path, level, x, y, PALETTE[Math.floor(Math.random() * PALETTE.length)]);
@@ -310,7 +311,6 @@ function fire(t, dt, firing) {
   const k = t.A.kind, S = t.S, od = odMult(t);
   t.beams.length = 0; t.dashCd -= dt; t.flingCd -= dt;
   for (let i = 0; i < t.kick.length; i++) t.kick[i] = Math.max(0, t.kick[i] - dt * 6);
-  if (k === "dash") { if (firing && t.dashCd <= 0) dash(t, Math.max(t === G.p ? .8 : 3, S.interval)); /* bots dash rarely */ return; }
   if (k === "orbit") {
     t.cool[0] -= dt * od;
     const cap = 5 + Math.floor(t.stats.reload / 3);
@@ -334,18 +334,18 @@ function fire(t, dt, firing) {
   });
 }
 function mkShot(t, kind, x, y, vx, vy, extra) {
-  return Object.assign({ x, y, vx, vy, r: t.S.r, dmg: t.S.dmg, hits: t.S.hits, team: t.team, owner: t, kind, t: 0, life: t.S.life, spd: t.S.spd,
+  return Object.assign({ lifeMax: t.S.life, x, y, vx, vy, r: t.S.r, dmg: t.S.dmg, hits: t.S.hits, team: t.team, owner: t, kind, t: 0, life: t.S.life, spd: t.S.spd,
     rot: Math.atan2(vy, vx), hit: new Set(), bounces: t.M.ricochet * 3, m: t.M, child: false }, extra);
 }
 function spawnShot(t, i, mul = 1, isEcho = false) {
   if (G.shots.length >= MAX_SHOTS || (t.nShots || 0) > 260 || !t.alive) return;
   const k = t.A.kind, b = t.n.barrels[i], tp = tipOf(t, b), S = t.S;
   const add = s => { s.dmg *= mul; if (t.M.boomerang && (s.kind === "bullet" || s.kind === "pellet")) { s.life *= 2.2; s.boom = true; s.life0 = s.life; } G.shots.push(s); };
-  if (k === "bullet" || k === "pellet") {
+  if (k === "bullet" || k === "pellet" || k === "rocket" || k === "flame") {
     const n = S.pellets;
     for (let j = 0; j < n; j++) {
       const a = tp.base + (Math.random() - .5) * S.spread * 2, sp = S.spd * (k === "pellet" ? rand(.8, 1.15) : 1);
-      add(mkShot(t, k, tp.x, tp.y, Math.cos(a) * sp + t.vx * .3, Math.sin(a) * sp + t.vy * .3));
+      add(mkShot(t, k, tp.x, tp.y, Math.cos(a) * sp + t.vx * .3, Math.sin(a) * sp + t.vy * .3, k === "flame" ? { r0: S.r } : null));
     }
   } else if (k === "trap") {
     const a = tp.base + (Math.random() - .5) * S.spread * 2;
@@ -360,8 +360,9 @@ function spawnShot(t, i, mul = 1, isEcho = false) {
     t.drones++;
   }
   t.kick[i] = 1;
+  if (t === G.p && !isEcho && k !== "flame") burst(tp.x, tp.y, "#ffffff", 2, 160, .1, 3.5); // muzzle flash
   const rk = S.recoil; t.vx -= Math.cos(tp.base) * rk; t.vy -= Math.sin(tp.base) * rk;
-  if (t === G.p && !isEcho) SFX.play("shoot", k === "shell" ? .6 : k === "pellet" ? .8 : 1);
+  if (t === G.p && !isEcho) SFX.play("shoot", k === "shell" || k === "rocket" ? .6 : k === "pellet" ? .8 : k === "flame" ? .45 : 1);
   if (t.M.echo && !isEcho && k !== "drone") { const reps = Math.min(4, t.M.echo), m2 = .6 * (1 + .15 * Math.max(0, t.M.echo - 4)); for (let j = 1; j <= reps; j++) G.later.push({ at: G.time + .11 * j, t, i, mul: m2 }); }
 }
 function spawnOrb(t) {
@@ -437,7 +438,8 @@ function damage(target, dmg, src) {
   target.hp -= dmg; target.flash = 1;
   if (isTank(src) && src !== target) { target.lastBy = src; target.lastByT = G.time; if (isTank(target)) { target.revenge = src; target.revengeT = G.time; } }
   if (target === G.p) { shake(Math.min(.35, dmg / target.D.maxHp * 1.5)); SFX.play("hurt"); target.lastHit = G.time; }
-  else if (src === G.p) SFX.play("hit");
+  else if (src === G.p) { SFX.play("hit");
+    if (isTank(target)) { target.acc = (target.acc || 0) + dmg; if (G.time - (target.accT || 0) > .2) { target.accT = G.time; pop(target.x + rand(-14, 14), target.y - target.D.r - 8, fmt(target.acc), "#ffffff", 13 + Math.min(10, Math.log2(1 + target.acc / 10) * 2)); target.acc = 0; } } }
   if (isTank(target)) target.lastHit = G.time;
   if (isTank(src) && src.M && src.M.leech && src.alive && src !== target) { if (G.time - (src.leechW || 0) > 1) { src.leechW = G.time; src.leechS = 0; } const h = Math.min(src.D.maxHp * .08 * src.M.leech - src.leechS, dmg * .1); if (h > 0) { src.leechS += h; src.hp = Math.min(src.D.maxHp, src.hp + h); } } // at most 10% hp per second
   if (target.hp <= 0) kill(target, src);
@@ -464,15 +466,22 @@ function kill(target, src) {
   if (target === G.p) { G.killer = src; SFX.play("die"); shake(1); hitstop(160); setTimeout(gameOver, 900); return; }
   const xp = Math.round(L.xpToNext(Math.min(target.level, src ? src.level : target.level)) * 1.3); // at most ~1 of your levels per kill
   if (src) { gainXp(src, xp); if (src.M.overdrive) src.odT = G.time + 3; }
-  if (src === G.p) { G.kills++; SFX.play("boom"); shake(.55); hitstop(70); pop(target.x, target.y - 30, `${target.handle} unmade  +${fmt(xp)}`, target.color, 18); }
+  if (src === G.p) {
+    G.kills++; SFX.play("boom"); shake(.55); hitstop(110);
+    G.arcs.push({ ring: true, x: target.x, y: target.y, r: target.D.r * 4, life: .35, max: .35, c: "#ffffff" });
+    G.streak = G.time - (G.streakT || -99) < 10 ? G.streak + 1 : 1; G.streakT = G.time;
+    pop(target.x, target.y - 30, `${target.handle} unmade  +${fmt(xp)}`, target.color, 20);
+    if (G.streak > 1) { SFX.play("streak", G.streak);
+      if (G.streak >= 3) showStamp(["Triple", "Rampage", "Unstoppable"][Math.min(2, G.streak - 3)], `${G.streak} tanks in a row`); else pop(G.p.x, G.p.y - G.p.D.r - 50, "Double!", "#ffd43b", 26); }
+  }
 }
 function effects(s, x, y, o, dmg) {
   const M = s.m, own = s.owner;
   if (M.frost && o && live(o)) { const tk = isTank(o); o.slowT = G.time + (tk ? .8 : 1.6); o.slow = (tk ? .3 : .55) * M.frost; }
-  if (M.explosive || s.kind === "shell") {
-    let rad = (s.kind === "shell" ? 75 : 42) + 70 * (1 - Math.pow(.8, M.explosive)); // radius levels off; damage keeps scaling
+  if (M.explosive || s.kind === "shell" || s.kind === "rocket") {
+    let rad = (s.kind === "shell" ? 75 : s.kind === "rocket" ? 40 + s.r * 2.5 : 42) + 70 * (1 - Math.pow(.8, M.explosive)); // radius levels off; damage keeps scaling
     if (M.gravity) { rad *= 1.6; discover("vortex", own); }
-    blast(x, y, rad, dmg * (s.kind === "shell" ? 1 : .55 * (1 + .2 * Math.max(0, M.explosive - 1))), own, o);
+    blast(x, y, rad, dmg * (s.kind === "shell" || s.kind === "rocket" ? 1 : .55 * (1 + .2 * Math.max(0, M.explosive - 1))), own, o);
     if (s.child && M.explosive) discover("cluster", own);
   }
   if (M.chain) chain(x, y, o, dmg * .5, M.chain, own);
@@ -550,7 +559,6 @@ function update(dt) {
     steer(p, ix * p.D.move, iy * p.D.move, dt);
     const w = screenToWorld(input.mx, input.my); p.ax = w.x; p.ay = w.y;
     if (input.aimTouch || !input.stick || input.firing) p.a = Math.atan2(w.y - p.y, w.x - p.x);
-    if (k.has("shift") && p.M.dash && p.dashCd <= 0) dash(p, 2.6 / (1 + soft(p.M.dash)));
     fire(p, dt, input.firing || input.auto || k.has(" "));
   }
 
@@ -584,6 +592,7 @@ function update(dt) {
   for (const s of G.shots) {
     s.t += dt; s.life -= dt;
     const own = s.owner;
+    if (s.kind === "rocket" && s.life <= 0 && !s.boomed) { s.boomed = true; effects(s, s.x, s.y, null, s.dmg); continue; } // rockets blow up at the end of their flight
     if (!own.alive && (s.kind === "drone" || s.orb)) s.life = 0;
     if (s.life <= 0) continue;
     if (s.orb) { s.oa += 2.4 * dt; const R = own.D.r * (s.halo ? 1.8 : 2.3); s.x += (own.x + Math.cos(s.oa) * R - s.x) * Math.min(1, dt * 12); s.y += (own.y + Math.sin(s.oa) * R - s.y) * Math.min(1, dt * 12); }
@@ -592,9 +601,11 @@ function update(dt) {
       if (q >= 1) { s.life = 0; s.vx = s.tx - s.x0; s.vy = s.ty - s.y0; effects(s, s.x, s.y, null, s.dmg); }
       continue;
     } else {
+      if (s.kind === "rocket") { const v = Math.hypot(s.vx, s.vy); if (v < s.spd * 3.4) { const f = 1 + dt * 2.6; s.vx *= f; s.vy *= f; } if (Math.random() < dt * 30) burst(s.x, s.y, "#8a90a8", 1, 40, .3, 3); }
+      if (s.kind === "flame") { s.r = s.r0 * (1 + s.t * 5); const f = Math.exp(-2.2 * dt); s.vx *= f; s.vy *= f; }
       if (s.kind === "trap") { const f = Math.exp(-3 * dt); s.vx *= f; s.vy *= f; s.rot += dt * 2; }
       if (s.kind === "drone") droneSteer(s, dt);
-      if (s.m.homing && (s.kind === "bullet" || s.kind === "pellet")) homing(s, dt);
+      if (s.m.homing && (s.kind === "bullet" || s.kind === "pellet" || s.kind === "rocket")) homing(s, dt);
       if (s.boom && s.t > s.life0 * .42) { const dx = own.x - s.x, dy = own.y - s.y, d = Math.hypot(dx, dy) || 1; s.vx += (dx / d * s.spd * 1.2 - s.vx) * Math.min(1, dt * 5); s.vy += (dy / d * s.spd * 1.2 - s.vy) * Math.min(1, dt * 5);
         if (!s.back) { s.back = true; s.hit.clear(); } if (d < own.D.r) s.life = 0; }
       s.x += s.vx * dt; s.y += s.vy * dt;
@@ -615,6 +626,7 @@ function update(dt) {
       if (o.kind === "shard") { o.vx += s.vx * .02; o.vy += s.vy * .02; }
       effects(s, s.x, s.y, o, s.dmg);
       burst(s.x, s.y, own.color, 2, 90, .25, 2);
+      if (s.kind === "rocket") s.boomed = true;
       if (s.kind === "drone" || s.orb) { s.hit.delete(o); s.vx = (s.x - o.x) * 4; s.vy = (s.y - o.y) * 4; s.hits--; }
       else if (s.bounces > 0 && (s.kind === "bullet" || s.kind === "pellet")) {
         const nx = s.x - o.x, ny = s.y - o.y, nd = Math.hypot(nx, ny) || 1, dot = (s.vx * nx + s.vy * ny) / nd;
@@ -696,7 +708,7 @@ function droneSteer(s, dt) {
   const dx = tx - s.x, dy = ty - s.y, d = Math.hypot(dx, dy) || 1, k = Math.min(1, dt * 4);
   s.vx += (dx / d * s.spd - s.vx) * k; s.vy += (dy / d * s.spd - s.vy) * k; s.rot = Math.atan2(s.vy, s.vx);
 }
-const RANGE = { beam: [420, 700], pellet: [200, 330], dash: [0, 320], drone: [480, 700], shell: [450, 760], orbit: [240, 420], trap: [400, 700] };
+const RANGE = { beam: [420, 700], pellet: [200, 330], flame: [150, 240], rocket: [420, 720], drone: [480, 700], shell: [450, 760], orbit: [240, 420], trap: [400, 700] };
 function botThink(b, dt) {
   const p = G.p;
   b.think -= dt;
@@ -726,7 +738,6 @@ function botThink(b, dt) {
       b.ax = t.x + t.vx * lead; b.ay = t.y + t.vy * lead; b.a = Math.atan2(b.ay - b.y, b.ax - b.x);
       const want = low ? 1100 : want0, f = d > want + 60 ? 1 : d < want - 60 ? -1 : 0;
       mx = nx * f - ny * b.strafe * .8; my = ny * f + nx * b.strafe * .8; b.firing = d < reach && !(low && b.A.kind === "dash");
-      if (b.M.dash && b.dashCd <= 0 && low && d < 400) { b.ax = b.x - dx; b.ay = b.y - dy; dash(b, 6); } // bots only dash to escape
     } else {
       b.ax = t.x; b.ay = t.y; b.a = Math.atan2(dy, dx);
       const want = b.A.kind === "dash" ? 0 : Math.min(300, want0);
@@ -835,6 +846,9 @@ function render() {
     if (s.kind === "drone") { c.save(); c.translate(s.x, s.y); c.rotate(s.rot); c.beginPath(); c.moveTo(s.r * 1.6, 0); c.lineTo(-s.r, -s.r * 1.1); c.lineTo(-s.r, s.r * 1.1); c.closePath(); c.fillStyle = col; c.fill(); c.stroke(); c.restore(); }
     else if (s.kind === "trap") { poly(c, s.x, s.y, s.r * 1.4, 3, s.rot); c.fillStyle = col; c.globalAlpha = .9; c.fill(); c.globalAlpha = 1; c.stroke(); }
     else if (s.kind === "shell") { c.beginPath(); c.ellipse(s.tx, s.ty, s.r * 1.6, s.r, 0, 0, L.TAU); c.fillStyle = "#00000055"; c.fill(); c.beginPath(); c.arc(s.x, s.y - s.h * 60, s.r * (1 + s.h * .5), 0, L.TAU); c.fillStyle = col; c.fill(); c.stroke(); }
+    else if (s.kind === "flame") { const q = Math.max(0, s.life / s.lifeMax); c.globalAlpha = .25 + .55 * q; c.beginPath(); c.arc(s.x, s.y, s.r, 0, L.TAU); c.fillStyle = q > .6 ? "#ffe066" : q > .3 ? "#ff922b" : col; c.fill(); c.globalAlpha = 1; }
+    else if (s.kind === "rocket") { c.save(); c.translate(s.x, s.y); c.rotate(Math.atan2(s.vy, s.vx)); c.beginPath(); c.moveTo(s.r * 2, 0); c.lineTo(-s.r * 1.3, -s.r * .8); c.lineTo(-s.r * 1.3, s.r * .8); c.closePath(); c.fillStyle = col; c.fill(); c.stroke();
+      c.beginPath(); c.arc(-s.r * 1.6, 0, s.r * (.4 + Math.random() * .3), 0, L.TAU); c.fillStyle = "#ffd43b"; c.fill(); c.restore(); }
     else { c.beginPath(); c.arc(s.x, s.y, s.r, 0, L.TAU); c.fillStyle = col; c.fill(); c.stroke(); }
   }
   for (const a of G.arcs) {
@@ -879,7 +893,6 @@ const ui = {
     const pn = pending();
     $("evo").classList.toggle("on", pn > 0);
     $("evo").firstChild.textContent = pn > 1 ? `Evolve ×${pn} ` : "Evolve ";
-    $("dash").classList.toggle("on", p.M.dash > 0);
     if (this._pts !== p.pts) this.stats();
   },
   stats() {
@@ -958,12 +971,15 @@ function gameOver() {
   $("dName").textContent = p.n.name;
   $("dSub").textContent = `Level ${p.level} · tier ${p.path.length} · ${G.kills} tanks unmade` + (nb ? " · new best" : "") +
     (G.found.size ? " · interactions: " + [...G.found].map(k => INTERACTIONS[k][0]).join(", ") : "");
-  $("dLoss").textContent = "";
-  $("again").textContent = "Play again";
+  const keep = Math.max(1, Math.floor(p.level / 2));
+  G.respawn = keep > 1 ? { path: p.path.slice(0, L.tierAt(keep)), level: keep, xp: 0, stats: {}, pts: keep - 1, from: 0 } : null;
+  $("dLoss").textContent = G.respawn ? `You keep half: back in at level ${keep}` + (G.respawn.path ? ` as ${L.node(G.respawn.path).name}` : "") : "";
+  $("again").textContent = G.respawn ? `Respawn at level ${keep}` : "Play again"; $("fresh2").hidden = !G.respawn;
   showBest(); $("mDead").classList.add("on");
 }
 function start(arg) {
-  if (typeof arg === "string") { localStorage.removeItem(SAVE); newGame({ path: arg, level: 1, from: arg.length }); }
+  if (arg && typeof arg === "object") { localStorage.removeItem(SAVE); newGame(arg); }
+  else if (typeof arg === "string") { localStorage.removeItem(SAVE); newGame({ path: arg, level: 1, from: arg.length }); }
   else { if (arg === true) localStorage.removeItem(SAVE); newGame(arg === true ? null : loadRun()); }
   running = true; paused = false;
   for (const id of ["mStart", "mDead", "mEvo"]) $(id).classList.remove("on");
@@ -978,7 +994,7 @@ function showContinue() { const r = loadRun(); $("play").textContent = r ? `Cont
 // ---------- input ----------
 addEventListener("keydown", e => {
   const k = e.key.toLowerCase();
-  if ($("mEvo").classList.contains("on")) { if (k >= "1" && k <= "5") { e.preventDefault(); evolve(+k - 1); } return; }
+  if ($("mEvo").classList.contains("on")) { if (k >= "1" && k <= "6") { e.preventDefault(); evolve(+k - 1); } return; }
   if (!running) { if (k === "enter") { e.preventDefault(); start(); } return; }
   if (e.target.closest && e.target.closest("button") && (k === "enter" || k === " ")) return;
   if (k >= "1" && k <= "8") { spend(+k - 1); return; }
@@ -1018,9 +1034,8 @@ function toggleTree() { const t = $("tree"); t.classList.toggle("on"); $("bTree"
 function toggleShake() { shakeOn = !shakeOn; localStorage.setItem("arsenal-shake", shakeOn ? "1" : "0"); $("bShake").setAttribute("aria-pressed", shakeOn); if (!shakeOn && G) G.trauma = 0; }
 function toggleMute() { const m = SFX.toggle(); $("bMute").setAttribute("aria-pressed", !m); }
 $("bAuto").onclick = toggleAuto; $("bTree").onclick = toggleTree; $("bMute").onclick = toggleMute; $("bShake").onclick = toggleShake; $("bShake").setAttribute("aria-pressed", shakeOn); $("bMute").setAttribute("aria-pressed", !SFX.muted);
-$("evo").onclick = openEvo; $("play").onclick = () => start(); $("again").onclick = () => start(true);
+$("evo").onclick = openEvo; $("play").onclick = () => start(); $("again").onclick = () => start(G.respawn || true); $("fresh2").onclick = () => start(true);
 $("fresh1").onclick = () => start(true);
-$("dash").onclick = () => { const p = G.p; if (p.M.dash && p.dashCd <= 0) dash(p, 2.6 / (1 + soft(p.M.dash))); };
 setInterval(save, 4000); addEventListener("pagehide", save);
 
 // ---------- loop ----------

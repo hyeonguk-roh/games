@@ -7,10 +7,12 @@ const all = [...L.NODES.values()];
 ok(all.length === L.DEFS.length, "every tank is reachable from the Cadet (" + all.length + "/" + L.DEFS.length + ")");
 ok(new Set(all.map(n => n.name)).size === all.length, "tank names are unique");
 ok(all.every(n => n.depth <= 3), "three upgrade tiers");
-ok(L.children(L.node("")).length === 5, "five starting lines");
+ok(L.children(L.node("")).length === 6, "six starting lines");
+ok(all.length >= 79, "at least 79 tanks: " + all.length);
+ok(all.every(n => L.ARCH[n.arch].kind !== "dash" && !n.sys.some(k => ["jet", "thorn"].includes(k))), "no rammers, no dashing");
 for (const n of all) {
   const k = L.children(n).length;
-  ok(n.depth === 3 ? k === 0 : n.depth === 0 ? k === 5 : k >= 2 && k <= 3, n.name + " offers a real choice (" + k + ")");
+  ok(n.depth === 3 ? k === 0 : n.depth === 0 ? k === 6 : k === 3, n.name + " offers a real choice (" + k + ")");
   const sym = n.barrels.every(e => n.barrels.some(f => Math.abs(L.norm(f.a + e.a)) < 1e-6 && Math.abs(f.off + e.off) < 1e-6));
   ok(sym, n.name + " is symmetric");
   ok(L.ARCH[n.arch] && L.ARCH[n.arch].kind, n.name + " has a weapon");
@@ -25,7 +27,7 @@ for (const n of all) {
 }
 // Each line keeps one body shape, so you can tell lines apart at a glance.
 for (const top of L.children(L.node(""))) for (const n of all) if (n.path.startsWith(top.path)) ok(n.bodyKey === top.bodyKey, n.name + " keeps the " + top.name + " body");
-ok(new Set(L.children(L.node("")).map(n => n.bodyKey)).size === 5, "five lines, five body shapes");
+ok(new Set(L.children(L.node("")).map(n => n.bodyKey)).size === 6, "six lines, six body shapes");
 
 // What you see: weapon kind, body, barrels, add-ons and property marks. No two tanks may look the same.
 const look = n => [L.ARCH[n.arch].kind, n.bodyKey, n.barrels.map(b => [b.a.toFixed(2), b.off, b.w, b.len].join()).join(";"), n.sys.slice().sort().join(), n.props.slice().sort().join()].join("|");
@@ -33,7 +35,7 @@ const looks = new Map(); for (const n of all) { const k = look(n); ok(!looks.has
 // Siblings must differ in shape, not just in marks.
 const shape = n => [L.ARCH[n.arch].kind, n.barrels.map(b => [b.a.toFixed(2), b.off, b.w, b.len].join()).join(";"), n.sys.slice().sort().join()].join("|");
 for (const n of all) { const k = L.children(n); ok(new Set(k.map(shape)).size === k.length, n.name + "'s upgrades have different shapes"); }
-ok(L.tierAt(9) === 0 && L.tierAt(10) === 1 && L.tierAt(29) === 2 && L.tierAt(40) === 3, "tiers at 10, 20, 30");
+ok(L.tierAt(4) === 0 && L.tierAt(5) === 1 && L.tierAt(19) === 2 && L.tierAt(40) === 3, "tiers at 5, 12, 20");
 for (let i = 0; i < 200; i++) { const r = L.rng(i), d = Math.floor(r() * 4), p = L.randomPath(d, r); ok(L.node(p).depth === d, "random path is valid"); }
 const c = L.node("");
 ok(L.tank(c, {}, 40).maxHp === L.tank(c, {}, 400).maxHp, "power stops at the level cap");
