@@ -17,6 +17,7 @@ body{overscroll-behavior:none;-webkit-user-select:none;user-select:none}
 #board{display:block;margin:0 auto;width:min(100%,calc((100svh - 13rem) * .625));aspect-ratio:400/640;border-radius:14px;background:#0a0d14;touch-action:none;cursor:crosshair}
 .ups{display:grid;grid-template-columns:1fr 1fr;gap:.5rem;margin:.6rem auto 0;width:min(100%,calc((100svh - 13rem) * .625))}
 .ups button{font:600 .95rem Rubik,sans-serif;color:#0f1219;background:var(--a);border:0;border-radius:12px;padding:.55rem .4rem;cursor:pointer;touch-action:manipulation}
+.ups button *{pointer-events:none}
 .ups button small{display:block;font-weight:500;font-size:.75rem;opacity:.75}
 .ups button:disabled{background:#283044;color:var(--dim);cursor:default}
 .help{color:var(--dim);font-size:.8rem;margin:.5rem 0 0}
@@ -55,10 +56,12 @@ let ac; function tone(f, dur, type = 'sine', vol = .2) {
 function setAim(e) { const r = cv.getBoundingClientRect(); aim = Math.max(BR + 2, Math.min(W - BR - 2, (e.clientX - r.left) / r.width * W)); }
 cv.addEventListener('pointermove', setAim);
 cv.addEventListener('pointerdown', e => { setAim(e); if (balls.length >= nBalls || total < 1) return; total -= 1; shown = total; save(); balls.push({x: aim, y: DROP_Y, vx: (Math.random() - .5) * 60, vy: 0, hits: 0, last: null, lastT: 0}); SFX.play('click'); });
+// only touch the DOM on change: replacing the label mid-press swallows the click
+const setHTML = (el, h) => { if (el.dataset.h !== h) { el.dataset.h = h; el.innerHTML = h; } };
 function paintUps() {
   const bc = ballCost(), pc = pegCost();
-  $('bBall').innerHTML = nBalls >= MAX_BALLS ? '+1 ball<small>max</small>' : `+1 ball<small>${bc.toLocaleString()} &middot; have ${nBalls}</small>`;
-  $('bPeg').innerHTML = pegs.length >= MAX_PEGS ? '+1 peg<small>max</small>' : `+1 peg<small>${pc.toLocaleString()} &middot; have ${pegs.length}</small>`;
+  setHTML($('bBall'), nBalls >= MAX_BALLS ? '+1 ball<small>max</small>' : `+1 ball<small>${bc.toLocaleString()} &middot; have ${nBalls}</small>`);
+  setHTML($('bPeg'), pegs.length >= MAX_PEGS ? '+1 peg<small>max</small>' : `+1 peg<small>${pc.toLocaleString()} &middot; have ${pegs.length}</small>`);
   $('bBall').disabled = nBalls >= MAX_BALLS || total < bc; $('bPeg').disabled = pegs.length >= MAX_PEGS || total < pc;
 }
 $('bBall').onclick = () => { const k = ballCost(); if (nBalls >= MAX_BALLS || total < k) return; total -= k; shown = total; nBalls++; SFX.play('buy'); save(); paintUps(); };
