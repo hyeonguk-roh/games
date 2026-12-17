@@ -40,7 +40,7 @@ function measure(sx, g, sz, k) {
   const N = CW * CH, x0 = sx * N, z0 = sz * N, y = (g * GS + k) * SH + F0, free = new Uint8Array(N * N);
   for (let z = 0; z < N; z++) for (let x = 0; x < N; x++) {
     let ok = solid(x0 + x, y - 1, z0 + z);
-    for (let h = 0; h < 17 && ok; h += 2) ok = !solid(x0 + x, y + h, z0 + z);
+    for (let h = 0; h < 17 && ok; h += 2) ok = !solid(x0 + x, y + h, z0 + z) || at(x0 + x, y + h, z0 + z) === B["hotel door"];   // doors open
     free[x + z * N] = ok;
   }
   let open = 0; for (const f of free) open += f;
@@ -124,5 +124,13 @@ assert.strictEqual(idAt(cell(W, 0, 0, 0).cols[4 + 4 * CW], 11), B.brick);
 {
   const hit = raycast((x, y, z) => x === 4 && y === 7 && z === 4, [4.5, 10.5, 4.5], [0, -1, 0], 10);
   assert.deepStrictEqual(hit.hit, [4, 7, 4]); assert.deepStrictEqual(hit.prev, [4, 8, 4]);
+}
+// hunting: the flow field goes around a wall; rays hit boxes
+{
+  const n = 5, free = Uint8Array.from("11111" + "11011" + "11011" + "11011" + "11111", Number), d = M.flow(free, n, 2);
+  assert.strictEqual(d[2 + 4 * n], 6, "around the wall, not through it");
+  assert.strictEqual(d[2 + 2 * n], -1);
+  assert.strictEqual(M.rayBox([0, 0, 0], [1, 0, 0], [2, -1, -1], [3, 1, 1]), 2);
+  assert.strictEqual(M.rayBox([0, 0, 0], [-1, 0, 0], [2, -1, -1], [3, 1, 1]), -1);
 }
 console.log("hum ok");

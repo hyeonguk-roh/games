@@ -31,13 +31,15 @@ const WARM = [1, .96, .86], SODIUM = [1, .7, .35], SUN = [1, .97, .9];
  ["duct"], ["hanger"], ["stair"], ["stair paint"], ["terrazzo"], ["glass", {clear: true}], ["shutter"], ["planter"], ["palm"], ["dry fronds", {solid: false}],
  ["shop sign", {glow: 1, emit: [1, .45, .6, .5]}], ["linoleum"], ["locker"], ["chalkboard"], ["school desk"],
  ["parking line"], ["pillar band"], ["car"], ["car glass"], ["tyre"], ["sodium lamp", {tex: "bulb", glow: 1, emit: [...SODIUM, 1]}],
+ ["red light", {glow: 1, emit: [1, .12, .1, .7]}], ["cyan light", {glow: 1, emit: [.15, .85, 1, .7]}], ["magenta light", {glow: 1, emit: [1, .2, .8, .7]}], ["green light", {glow: 1, emit: [.3, 1, .4, .7]}],
+ ["ichor"], ["green ichor"], ["violet ichor"], ["bark"], ["sheets"],
 ].forEach(([n, o]) => def(n, o));
 // How hard things are to break: 0 anything does it, 1 a hammer (drywall, wood), 2 a pipe bomb (block, brick, tile, metal), 3 a demolition charge (slabs).
-for (const [h, ns] of [[0, "ceiling,stained ceiling,vent,troffer,flicker troffer,dead troffer,outlet,fern,vine,leaves,dry fronds,moss,bottle,screen,dark screen,glass,car glass,skylight,sky,fabric,sconce,chandelier,bulb,white bulb,violet bulb,exit sign,strip light,shop sign,sodium lamp,hanger"],
-  [2, "brick,tile,accent tile,concrete wall,stair paint,pipe,olive pipe,red pipe,rust,shelf,terrazzo,stair,duct,pillar band,car,birch,locker,planter,brass"],
+for (const [h, ns] of [[0, "sheets,red light,cyan light,magenta light,green light,ceiling,stained ceiling,vent,troffer,flicker troffer,dead troffer,outlet,fern,vine,leaves,dry fronds,moss,bottle,screen,dark screen,glass,car glass,skylight,sky,fabric,sconce,chandelier,bulb,white bulb,violet bulb,exit sign,strip light,shop sign,sodium lamp,hanger"],
+  [2, "bark,brick,tile,accent tile,concrete wall,stair paint,pipe,olive pipe,red pipe,rust,shelf,terrazzo,stair,duct,pillar band,car,birch,locker,planter,brass"],
   [3, "concrete,concrete floor,stained concrete,dirty floor"], [9, "water"]])
   for (const n of ns.split(",")) BLOCKS[B[n]].hard = h;
-const TOOLS = ["wallpaper", "carpet", "ceiling", "concrete wall", "tile", "water", "damask", "walnut", "moss", "troffer"].map(n => B[n]);
+const ZONE = [null, "red light", "cyan light", "magenta light", "green light"];   // colour zones: some 8 m patches of ceiling glow another colour
 
 // ---- noise ----
 function hash(seed, x, z) {
@@ -63,9 +65,9 @@ const BIOMES = [
   {name: "Parking Garage", fog: "#2a2416", far: 40, amb: .07, lantern: .15, hum: 60, w: .08, plan: garage},
 ];
 const LOBBY = 0, OFFICE = 5, WSUM = BIOMES.reduce((a, b) => a + b.w, 0);
-// Biomes cover 2×2-sector regions (64 m), one group (3 storeys) tall. The start region is the Lobby.
+// Biomes cover 4×4-sector regions (128 m), one group (3 storeys) tall. The start region is the Lobby.
 function sectorBiome(seed, sx, g, sz) {
-  const rx = fl(sx / 2), rz = fl(sz / 2);
+  const rx = fl(sx / 4), rz = fl(sz / 4);
   if (rx === 0 && rz === 0 && g === 0) return LOBBY;
   let h = hash(seed + 60 + Math.imul(g, 7919), rx, rz) * WSUM;
   for (let i = 0; i < BIOMES.length; i++) if ((h -= BIOMES[i].w) < 0) return i;
@@ -131,6 +133,7 @@ function vb(p, x0, z0, x1, z1, y0, y1, id) {                          // the sam
 // Box along a line: ax 0 runs in x (t) at z = at + w; ax 1 runs in z at x = at + w.
 const line = (p, ax, at, t0, t1, w0, w1, y0, y1, id) => ax === 0 ? bx(p, t0, at + w0, t1, at + w1, y0, y1, id) : bx(p, at + w0, t0, at + w1, t1, y0, y1, id);
 const lamp = (p, x, y, z, rgb, I) => p.lights.push([x * DU, vy(p, y), z * DU, rgb[0], rgb[1], rgb[2], I]);
+const loot = (p, x, y, z) => p.loot.push([x * DU, vy(p, y), z * DU]);    // a pickup rests here (it drops to whatever is below)
 const DOORS = [64, 192];      // every sector border crossing happens at 8 m and 24 m along the border
 function slab(p, top, h, ceil) {
   bx(p, 0, 0, S, S, 0, FY - 1, B.concrete); bx(p, 0, 0, S, S, FY - 1, FY, top);
@@ -159,8 +162,9 @@ function troffers(p, r, h, x0 = 0, z0 = 0, x1 = S, z1 = S, state) {
   for (let x = x0 + 10; x + 2 <= x1; x += 20) for (let z = z0 + 12; z + 4 <= z1; z += 24) {
     if (r() > .93) continue;
     const u = r(), s = state ? state(u) : u < 1 / 60 ? 0 : u < 1 / 60 + 1 / 40 ? 2 : 1;
-    bx(p, x - 2, z - 4, x + 2, z + 4, FY + h, FY + h + 1, [B["dead troffer"], B.troffer, B["flicker troffer"]][s]);
-    if (s) lamp(p, x, FY + h, z, WARM, s === 1 ? .9 : .5);
+    const zh = hash(p.seed + 95 + p.y0, p.sx * 4 + (x >> 6), p.sz * 4 + (z >> 6)), zc = zh < .16 ? 1 + (zh / .04 | 0) : 0;   // hash, not r(): old saves keep their layout
+    bx(p, x - 2, z - 4, x + 2, z + 4, FY + h, FY + h + 1, zc && s === 1 ? B[ZONE[zc]] : [B["dead troffer"], B.troffer, B["flicker troffer"]][s]);
+    if (s) lamp(p, x, FY + h, z, zc ? BLOCKS[B[ZONE[zc]]].emit : WARM, s === 1 ? (zc ? .7 : .9) : .5);
   }
 }
 function ceilingTiles(p, r, h, x0 = 0, z0 = 0, x1 = S, z1 = S) {
@@ -181,7 +185,7 @@ const nearDoorLine = at => DOORS.some(d => Math.abs(at - d) < 14);
 // Level 0: one big remodelled floor. Gapped partitions (1.2–6 m, gaps 0.9–3 m, a quarter of the gaps framed doors),
 // lights on their own grid ignoring the walls, damp carpet, stained tiles, outlets, no furniture.
 function lobby(c, p) {
-  const r = c.rnd, h = 22, v = r();
+  const r = c.rnd, hv = r(), h = hv < .15 ? 17 : hv < .25 ? 30 : 22, v = r();
   const [keep, s0, s1] = v < .55 ? [.5, 6, 12] : v < .7 ? [.15, 15, 25] : v < .82 ? [0, 0, 0] : [.72, 4, 8];
   slab(p, B.carpet, h, B.ceiling); ceilingTiles(p, r, h);
   if (keep) for (const ax of [0, 1]) {
@@ -211,8 +215,32 @@ function lobby(c, p) {
     }
   }
   for (let i = 1 + r() * 3 | 0; i > 0; i--) blob(p, r, r() * S, r() * S, M * (1 + r() * 2.5), M * (1 + r() * 2.5), 2, (x, z) => bx(p, x, z, x + 2, z + 2, FY - 1, FY, B["wet carpet"]));
+  uncanny(p, r, h, c.wall || B.wallpaper);
   troffers(p, r, h);
+  for (let i = r() * 3 | 0; i > 0; i--) loot(p, 20 + r() * 216, FY + 4, 20 + r() * 216);
   return h;
+}
+// Things that are slightly wrong: a corridor that runs the whole sector, doors standing alone, stairs into the ceiling,
+// walls that cut across at 45 degrees.
+function uncanny(p, r, h, wall) {
+  const far = () => 24 + r() * 208 | 0;
+  if (r() < .18) {                                                    // the long corridor, 2 m wide, leaky every 8 m
+    const ax = r() < .5 ? 0 : 1, at = 96 + (r() * 64 | 0);
+    for (const w of [0, 16]) for (let t = 0; t < S; t += 64) { const g = 8 + (r() * 40 | 0); partition(p, ax, at + w, t, t + g, h, wall, B.baseboard); partition(p, ax, at + w, t + g + 10, t + 64, h, wall, B.baseboard); }
+    line(p, ax, at, 0, S, 1, 16, FY, FY + h, 0);
+  }
+  for (let i = r() < .35 ? 1 + (r() * 3 | 0) : 0; i > 0; i--) {     // a door frame on its own in the open
+    const ax = r() < .5 ? 0 : 1, at = far(), t = far();
+    line(p, ax, at, t - 1, t, -1, 2, FY, FY + 18, B.trim); line(p, ax, at, t + 7, t + 8, -1, 2, FY, FY + 18, B.trim); line(p, ax, at, t - 1, t + 8, -1, 2, FY + 17, FY + 18, B.trim);
+  }
+  if (r() < .22) {                                                    // stairs that go up into the ceiling
+    const ax = r() < .5 ? 0 : 1, at = far(), t = 30 + r() * 150 | 0, n = Math.ceil(h / 2);
+    for (let i = 0; i < n; i++) line(p, ax, at, t + i * 3, t + i * 3 + 3, 0, 8, FY, FY + 2 * (i + 1), B.carpet);
+  }
+  for (let i = r() < .3 ? 1 + (r() * 2 | 0) : 0; i > 0; i--) {     // a diagonal wall
+    const x = far(), z = far(), sx = r() < .5 ? 1 : -1, n = 24 + (r() * 60 | 0);
+    for (let k = 0; k < n; k++) bx(p, x + k * sx, z + k, x + k * sx + 2, z + k + 1, FY, FY + h, wall);
+  }
 }
 // Level 1: concrete halls held up by columns on an 8 m grid, beams, strip lights over every bay, leaking pipes, puddles, shelving pockets.
 function habitable(c, p) {
@@ -248,6 +276,7 @@ function shelving(p, r, x0, z0) {
     bx(p, x0, z0, x0 + 16, z0 + 5, y, y + 1, B.shelf);
     for (let x = x0 + 1; x < x0 + 14; x += 5) if (r() < .55) bx(p, x, z0 + 1, x + 4, z0 + 5, y + 1, y + 1 + 3 + (r() * 3 | 0), B.crate);
   }
+  if (r() < .3) loot(p, x0 + 8, FY + 2, z0 + 2.5);
 }
 // Level 2: the one tight place. 2 m concrete tunnels on a 5.3 m maze grid, pipes hugging the walls, sparse caged bulbs, one relief room.
 function pipes(c, p) {
@@ -305,10 +334,11 @@ function bsp(r, rect, min, max, out = []) {
   return out;
 }
 function pool(c, p) {
-  const r = c.rnd, rooms = bsp(r, [0, 0, S, S], 64, 160);
+  const r = c.rnd, vast = r() < .25, rooms = vast ? Object.assign([[0, 0, S, S]], {splits: []}) : bsp(r, [0, 0, S, S], 32 + (r() * 40 | 0), 80 + (r() * 140 | 0));
   bx(p, 0, 0, S, S, 0, FY, B.tile);
   for (const [x0, z0, x1, z1] of rooms) {
-    const w = x1 - x0, d = z1 - z0, narrow = Math.min(w, d) < 80, tall = c.k === 0 && !narrow && r() < .3, h = tall ? 92 : 28;
+    const w = x1 - x0, d = z1 - z0, narrow = Math.min(w, d) < 80, tall = c.k === 0 && !narrow && (vast || r() < .3), h = tall ? 92 : 28;
+    if (c.k === GS - 1 && !narrow && !vast && r() < .35) deepPool(p, r, x0 + 9, z0 + 9, x1 - 9, z1 - 9);
     const ix0 = x0 + 9, iz0 = z0 + 9, ix1 = x1 - 9, iz1 = z1 - 9;          // water, inside a 1 m dry rim
     if (ix1 - ix0 > 8 && iz1 - iz0 > 8 && r() < .85) { bx(p, ix0, iz0, ix1, iz1, FY - 2, FY, 0); bx(p, ix0, iz0, ix1, iz1, FY - 2, FY - 1, B.water); }
     const room = () => {
@@ -344,6 +374,16 @@ function pool(c, p) {
   }
   return 28;
 }
+// A pool that goes down through both storeys below, 7 m of water, lit from inside. Drawn late, in group voxels.
+function deepPool(p, r, x0, z0, x1, z1) {
+  const X0 = vx(x0), Z0 = vx(z0), X1 = vx(x1), Z1 = vx(z1), top = (GS - 1) * SH + F0;
+  if (X1 - X0 < 12 || Z1 - Z0 < 12) return;
+  p.late.push(() => {
+    vb(p, X0 - 2, Z0 - 2, X1 + 2, Z1 + 2, F0 - 1, top - 3, B.tile);
+    vb(p, X0, Z0, X1, Z1, F0, top, 0); vb(p, X0, Z0, X1, Z1, F0, top - 1, B.water);
+    for (let y = F0 + 8; y < top - 6; y += 20) for (let x = X0 + 6; x < X1; x += 24) for (const z of [Z0, Z1 - 1]) p.lights.push([x, y, z, .3, .85, 1, 1.1]);
+  });
+}
 // The Hotel: double-loaded 2 m corridors in straight lines through solid mass, doors every 4 m, a sconce between each pair,
 // wainscot, crown moulding, gold plaques; now and then a hub with a chandelier.
 function hotel(c, p) {
@@ -373,6 +413,7 @@ function hotel(c, p) {
       line(p, ax, at, t - 1, t, row[0], row[1], FY, FY + 18, B.walnut); line(p, ax, at, t + 8, t + 9, row[0], row[1], FY, FY + 18, B.walnut);
       line(p, ax, at, t - 1, t + 9, row[0], row[1], FY + 17, FY + 18, B.walnut);
       line(p, ax, at, t + 9, t + 10, row[0], row[1], FY + 12, FY + 13, B.brass);
+      if (!cross(t - 10) && !cross(t + 18) && !inHub(ax, at, t - 10) && !inHub(ax, at, t + 18) && r() < .7) hotelRoom(p, r, ax, at, s, t, Wd, h);
       const st = t + 20;
       if (st < S && !cross(st) && !inHub(ax, at, st) && r() < .92) {
         line(p, ax, at, st, st + 1, s < 0 ? -Wd + 1 : Wd - 2, s < 0 ? -Wd + 2 : Wd - 1, FY + 14, FY + 15, B.sconce);
@@ -391,10 +432,34 @@ function hotel(c, p) {
   }
   return h;
 }
+// Behind a door: a room 3 m wide and 2.5–6 m deep. Mostly a bedroom, lamp lit or not; sometimes empty; sometimes
+// a room from somewhere else entirely.
+function hotelRoom(p, r, ax, at, s, t, Wd, h) {
+  const D = 20 + (r() * 28 | 0), w0 = s < 0 ? -Wd - 2 - D : Wd + 2, w1 = s < 0 ? -Wd - 2 : Wd + 2 + D, a = t - 8, b = t + 16;
+  const far = s < 0 ? w0 : w1, wf = (k, n) => s < 0 ? [far + k, far + k + n] : [far - k - n, far - k];   // n units, k in from the far wall
+  const u = r(), mid = (w0 + w1) / 2, P = (tt, ww) => ax === 0 ? [tt, at + ww] : [at + ww, tt];
+  line(p, ax, at, a, b, w0, w1, FY, FY + h - 2, 0);
+  if (u < .12) {                                                     // the wrong room
+    line(p, ax, at, a, b, w0, w1, FY - 1, FY, B.tile);
+    line(p, ax, at, a + 2, b - 2, ...wf(2, D - 4), FY - 1, FY, B.water);
+    line(p, ax, at, a, b, w0, w1, FY + h - 2, FY + h - 1, B.skylight);
+    const [lx, lz] = P(t + 4, mid);
+    lamp(p, lx, FY + h - 3, lz, SUN, 1.2); loot(p, lx, FY + 2, lz);
+    return;
+  }
+  if (u < .3) return;                                                // nothing at all
+  line(p, ax, at, b - 13, b - 1, ...wf(1, 18), FY, FY + 3, B.walnut);
+  line(p, ax, at, b - 12, b - 2, ...wf(1, 17), FY + 3, FY + 5, B.sheets);
+  line(p, ax, at, b - 13, b - 1, ...wf(0, 1), FY, FY + 10, B.walnut);   // headboard
+  line(p, ax, at, a + 1, a + 6, ...wf(1, 4), FY, FY + 5, B.walnut);      // nightstand
+  const nw = (w => (w[0] + w[1]) / 2)(wf(1, 4)), [lx, lz] = P(a + 3.5, nw);
+  if (r() < .6) { line(p, ax, at, a + 3, a + 4, ...wf(2, 1), FY + 5, FY + 7, B.sconce); lamp(p, lx, FY + 7, lz, [1, .68, .38], .6); }
+  if (r() < .65) loot(p, lx, FY + 6, lz);
+}
 // Lights Out: offices joined straight to each other by doors, no corridors. Cubicles at 1.1 m (you see over them), CRTs,
 // water coolers. Most rooms dark; a few fully lit.
 function office(c, p) {
-  const r = c.rnd, h = 22, rooms = bsp(r, [0, 0, S, S], 80, 160);
+  const r = c.rnd, h = 22, rooms = bsp(r, [0, 0, S, S], 44 + (r() * 44 | 0), 96 + (r() * 120 | 0));
   slab(p, B["grey carpet"], h, B.ceiling);
   for (const [x0, z0, x1, z1] of rooms) {
     bx(p, x0, z0, x1, z1, FY - 1, FY, r() < .5 ? B["blue carpet"] : B["grey carpet"]);
@@ -428,13 +493,14 @@ function cubicles(p, r, x, z) {                                       // two 2.5
       bx(p, cx + 5, z + 1, cx + 9, z + 4, FY + 6, FY + 10, B.crt); bx(p, cx + 5, z + 4, cx + 9, z + 5, FY + 7, FY + 10, on ? B.screen : B["dark screen"]);
       if (on) lamp(p, cx + 7, FY + 8, z + 4, [.55, .75, 1], .25);
     }
+    if (r() < .06) loot(p, cx + 13, FY + 7, z + 3);
   }
 }
 // Overgrowth: the Lobby with its floors fallen in. Shafts open up through all three storeys to a skylight; growth follows
 // the light — moss and ferns around the shafts, vines down the walls and over the edges, birches up through the bigger ones.
 function overgrown(c, p) {
   const h = lobby(c, p), r = c.rnd, g = c.grnd;
-  const holes = c.holes ||= Array.from({length: 1 + (g() * 3 | 0)}, () => [24 + g() * 208, 24 + g() * 208, M * (1 + g() * 3)]);
+  const holes = c.holes ||= Array.from({length: 1 + (g() * 3 | 0)}, () => [32 + g() * 192, 32 + g() * 192, M * (g() < .3 ? 6 + g() * 4 : 1.5 + g() * 3)]);
   const inHole = (x, z) => holes.some(([hx, hz, hr]) => Math.hypot(x + 2 - hx, z + 2 - hz) < hr * (.8 + .3 * hash(c.seed + 79, x >> 2, z >> 2)));
   const dist = (x, z) => Math.min(...holes.map(([hx, hz, hr]) => Math.max(0, Math.hypot(x - hx, z - hz) - hr))) / M;
   for (const b of p.boxes) if (b[6] === B.wallpaper && b[4] >= p.lo && dist((b[0] + b[2]) / 2 / DU, (b[1] + b[3]) / 2 / DU) < 6) b[6] = B["vine wallpaper"];
@@ -451,7 +517,8 @@ function overgrown(c, p) {
   for (const [hx, hz, hr] of holes) {
     lamp(p, hx, FY + h - 2, hz, SUN, 2 + hr / 16);
     if (c.k === 0) for (let k = 0; k < 6; k++) { const x = hx + (r() - .5) * hr, z = hz + (r() - .5) * hr; bx(p, x, z, x + 2 + r() * 3, z + 2 + r() * 3, FY, FY + 1 + (r() * 2 | 0), B.rubble); }
-    if (c.k === 0 && hr > 18) p.late.push(() => {
+    if (c.k === 0 && hr > 40) p.late.push(() => giantTree(p, r, hx, hz, hr));
+    else if (c.k === 0 && hr > 16) p.late.push(() => {
       const tx = hx | 0, tz = hz | 0;
       bx(p, tx, tz, tx + 2, tz + 2, FY, FY + 86, B.birch);
       for (let k = 0; k < 12; k++) { const lx = tx + (r() - .5) * 24, lz = tz + (r() - .5) * 24, ly = FY + 20 + r() * 64; bx(p, lx - 5, lz - 5, lx + 5, lz + 5, ly, ly + 5, B.leaves); }
@@ -462,6 +529,26 @@ function overgrown(c, p) {
     }
   }
   return h;
+}
+// A tree far too big for a building: a trunk 2–3 m across up through all three storeys, roots over the floor, limbs
+// reaching into the rooms around the shaft and a canopy under the skylight.
+function giantTree(p, r, hx, hz, hr) {
+  const R0 = Math.min(12, hr * .22), top = FY + 92;
+  for (let y = FY - 1; y < top; y += 4) {
+    const rad = R0 * (1 - .45 * (y - FY) / (top - FY)) + (y < FY + 6 ? 3 : 0);
+    for (let a = -rad; a < rad; a += 2) for (let b = -rad; b < rad; b += 2) if (a * a + b * b < rad * rad * (.85 + .3 * r())) bx(p, hx + a, hz + b, hx + a + 2, hz + b + 2, y, y + 4, B.bark);
+  }
+  for (let k = 0; k < 7; k++) {                                       // roots
+    const ang = r() * Math.PI * 2, len = R0 + hr * (.4 + r() * .4);
+    for (let d = R0 - 2; d < len; d += 2) { const x = hx + Math.cos(ang) * d, z = hz + Math.sin(ang) * d, th = Math.max(1, 4 * (1 - d / len)); bx(p, x - th, z - th, x + th, z + th, FY, FY + th * 1.2, B.bark); }
+  }
+  for (let k = 0; k < 9; k++) {                                       // limbs, each ending in foliage
+    const ang = r() * Math.PI * 2, y0 = FY + 30 + r() * 52, len = R0 + 14 + r() * (hr * .9);
+    for (let d = R0 * .6; d < len; d += 2) { const x = hx + Math.cos(ang) * d, z = hz + Math.sin(ang) * d, y = y0 + d * .25; bx(p, x - 1.5, z - 1.5, x + 1.5, z + 1.5, y, y + 3, B.bark); }
+    for (let j = 0; j < 4; j++) { const x = hx + Math.cos(ang) * len + (r() - .5) * 16, z = hz + Math.sin(ang) * len + (r() - .5) * 16, y = y0 + len * .25 - 4 + r() * 8; bx(p, x - 7, z - 7, x + 7, z + 7, y, y + 6, B.leaves); }
+  }
+  for (let j = 0; j < 14; j++) { const x = hx + (r() - .5) * hr * 1.4, z = hz + (r() - .5) * hr * 1.4, y = top - 12 + r() * 8; bx(p, x - 9, z - 9, x + 9, z + 9, y, y + 6, B.leaves); }
+  loot(p, hx + R0 + 3, FY + 3, hz);
 }
 // The Stairwell: painted block corridors that exist only to join stairs, and one more stair core than anywhere else.
 function stairwell(c, p) {
@@ -491,6 +578,7 @@ function mall(c, p) {
     if (r() < .5) line(p, 0, front, x0 + 12, x0 + 20, 0, 1, FY, FY + 18, 0);
     if (r() < .3) { const o = north ? 1 : -1; line(p, 0, front, x0 + 6, x0 + 26, o, o + 1, FY + 19, FY + 23, B["shop sign"]); lamp(p, x0 + 16, FY + 21, front + 3 * o, [1, .45, .6], .6); }
     if (r() < .4) shelving(p, r, x0 + 8, north ? z0 + 8 : z0 + 30);
+    else if (r() < .2) loot(p, x0 + 16, FY + 2, z0 + 22);
   }
   if (c.k === 0) {
     for (const [x, z] of [[72, 92], [184, 92], [72, 164], [184, 164]]) {
@@ -553,7 +641,7 @@ function garage(c, p) {
   }
   for (const zc of [32, 96, 160, 224]) for (let x = 4; x + 20 <= S; x += 20) {
     line(p, 1, x, zc - 20, zc + 20, 0, 1, FY - 1, FY, B["parking line"]);
-    if (r() < .28 && ![32, 96, 160, 224].some(cx => Math.abs(x + 10 - cx) < 12)) car(p, x + 3, zc - 18);
+    if (r() < .28 && ![32, 96, 160, 224].some(cx => Math.abs(x + 10 - cx) < 12)) { car(p, x + 3, zc - 18); if (r() < .15) loot(p, x + 10, FY + 14, zc); }
   }
   if (c.k === 0) p.late.push(() => { for (let k = 0; k < GS - 1; k++) {   // ramps up to the next two decks, in voxels
     const b = k * SH;
@@ -610,7 +698,7 @@ function sectorPlan(seed, sx, g, sz) {
   if (p) return p;
   const b = sectorBiome(seed, sx, g, sz), rnd = rng(hash(seed + 90 + g, sx, sz) * 4294967296 | 0);
   const c = {seed, sx, g, sz, b, rnd, grnd: rng(hash(seed + 91 + g, sx, sz) * 4294967296 | 0), nb: [0, 1, 2, 3].map(d => sectorBiome(seed, ...((n => [n[0], g, n[1]])(sectorNeighbor(seed, sx, g, sz, d)))))};
-  p = {boxes: [], lights: [], late: [], cores: [[20, 120]], biome: b, r: rnd};
+  p = {boxes: [], lights: [], late: [], cores: [[20, 120]], biome: b, r: rnd, seed, sx, sz, loot: []};
   for (let k = 0; k < GS; k++) {
     c.k = k; p.y0 = p.lo = k * SH; p.hi = p.lo + SH;
     borders(c, p, BIOMES[b].plan(c, p));
@@ -642,7 +730,8 @@ function cell(W, x, s, z) {
   const same = new Map();                                       // most columns repeat (floor, air, ceiling): keep one copy of each.
   for (let i = 0; i < cols.length; i++) { const k = cols[i].join(), u = same.get(k); if (u) cols[i] = u; else same.set(k, cols[i]); }   // safe: edits make new arrays
   const lights = p.lights.filter(l => l[0] >= ox && l[0] < ox + CW && l[2] >= oz && l[2] < oz + CW && l[1] >= oy && l[1] < oy + SH).map(l => [l[0] - ox, l[1] - oy, l[2] - oz, l[3], l[4], l[5], l[6]]);
-  c = {x, s, z, cols, lights, biome: p.biome};
+  const loots = p.loot.filter(l => l[0] >= ox && l[0] < ox + CW && l[2] >= oz && l[2] < oz + CW && l[1] >= oy && l[1] < oy + SH).map(l => [l[0] - ox, l[1] - oy, l[2] - oz]);
+  c = {x, s, z, cols, lights, loot: loots, biome: p.biome};
   for (const e of W.vox[x + "," + s + "," + z] || []) applyEdit(c, e);
   CACHE.set(key, c);
   if (CACHE.size > 3000) CACHE.delete(CACHE.keys().next().value);
@@ -750,4 +839,29 @@ function raycast(get, o, d, max) {
   return null;
 }
 
-if (typeof module !== "undefined") module.exports = {U, CW, C, CH, SU, SH, GS, F0, FY, R, RV, M, DIRS, D6, BLOCKS, B, TOOLS, BIOMES, hash, sectorBiome, biome, link, sectorNeighbor, setRun, idAt, sectorPlan, cell, edit, layout, loose, blocked, move, raycast, HW, PH, STEP};
+// ---- hunting: entities path to the player over a grid of free/blocked squares ----
+// Breadth-first distance from square `start` over free squares (n×n, 4-connected); -1 where unreachable.
+function flow(free, n, start) {
+  const d = new Int16Array(n * n).fill(-1), q = new Int32Array(n * n);
+  if (!free[start]) return d;
+  let h = 0, t = 0; d[start] = 0; q[t++] = start;
+  while (h < t) {
+    const i = q[h++], x = i % n, z = (i / n) | 0;
+    for (const [a, b] of DIRS) { const xx = x + a, zz = z + b, j = xx + zz * n; if (xx >= 0 && xx < n && zz >= 0 && zz < n && free[j] && d[j] < 0) { d[j] = d[i] + 1; q[t++] = j; } }
+  }
+  return d;
+}
+// Distance along ray o + t·d to where it enters box [lo, hi], or -1.
+function rayBox(o, d, lo, hi) {
+  let t0 = 0, t1 = Infinity;
+  for (let a = 0; a < 3; a++) {
+    if (Math.abs(d[a]) < 1e-9) { if (o[a] < lo[a] || o[a] > hi[a]) return -1; continue; }
+    let u = (lo[a] - o[a]) / d[a], v = (hi[a] - o[a]) / d[a];
+    if (u > v) [u, v] = [v, u];
+    t0 = Math.max(t0, u); t1 = Math.min(t1, v);
+    if (t0 > t1) return -1;
+  }
+  return t0;
+}
+
+if (typeof module !== "undefined") module.exports = {U, CW, C, CH, SU, SH, GS, F0, FY, R, RV, M, DIRS, D6, BLOCKS, B, flow, rayBox, BIOMES, hash, sectorBiome, biome, link, sectorNeighbor, setRun, idAt, sectorPlan, cell, edit, layout, loose, blocked, move, raycast, HW, PH, STEP};
