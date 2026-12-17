@@ -36,6 +36,7 @@ const WARM = [1, .96, .86], SODIUM = [1, .7, .35], SUN = [1, .97, .9];
  ["car red"], ["car blue"], ["car white"], ["car black"], ["car silver"], ["car green"], ["car yellow"], ["car teal"],
  ["chrome"], ["headlight", {glow: 1}], ["taillight", {glow: 1}], ["plate"], ["seat"], ["grille"],
  ["void skin"], ["pale skin"], ["suit"], ["flesh"], ["sclera"], ["iris"], ["pupil"], ["teeth"], ["gums"],
+ ["open door", {tex: "hotel door"}],          // a hotel door swung open: E on it shuts it again
 ].forEach(([n, o]) => def(n, o));
 // How hard things are to break: 0 anything does it, 1 a hammer (drywall, wood), 2 a pipe bomb (block, brick, tile, metal), 3 a demolition charge (slabs).
 for (const [h, ns] of [[0, "sheets,red light,cyan light,magenta light,green light,ceiling,stained ceiling,vent,troffer,flicker troffer,dead troffer,outlet,fern,vine,leaves,dry fronds,moss,bottle,screen,dark screen,glass,car glass,skylight,sky,fabric,sconce,chandelier,bulb,white bulb,violet bulb,exit sign,strip light,shop sign,sodium lamp,hanger"],

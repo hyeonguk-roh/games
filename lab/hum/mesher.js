@@ -159,6 +159,18 @@ function meshCell(W, x, s, z, quality = 1) {
   return out.map(pack);
 }
 
+// Which of the cell's six sides (D6 order) you could see through: some voxel on that boundary layer is air, glass, water or
+// leaves. The page draws only rooms it can reach from yours through sides open on both cells, so rooms behind solid walls,
+// floors and ceilings cost nothing. One bit per side.
+function faces(W, x, s, z) {
+  const c = cell(W, x, s, z).cols, see = (col, y) => { const id = idAt(col, y); return !id || !BLOCKS[id].solid || BLOCKS[id].clear; };
+  let bits = 0;
+  const side = (d, at) => { for (let t = 0; t < CW && !(bits >> d & 1); t++) { const col = c[at(t)]; for (let y = 0; y < SH; y++) if (see(col, y)) { bits |= 1 << d; break; } } };
+  side(0, t => CW - 1 + t * CW); side(1, t => t + (CW - 1) * CW); side(2, t => t * CW); side(3, t => t);
+  for (let i = 0; i < CW * CW && (~bits & 48); i++) { if (see(c[i], SH - 1)) bits |= 16; if (see(c[i], 0)) bits |= 32; }
+  return bits;
+}
+
 // ---- as a worker: keep a copy of the world (seed + every edit) and mesh cells on request ----
 if (typeof window === "undefined" && typeof importScripts === "function") {
   let W;
@@ -169,9 +181,9 @@ if (typeof window === "undefined" && typeof importScripts === "function") {
     else if (m.t === "mesh") {
       const out = meshCell(W, m.x, m.s, m.z, m.q), bufs = [];
       for (const o of out) if (o) for (const a of Object.values(o)) bufs.push(a.buffer);
-      postMessage({k: m.k, v: m.v, out}, bufs);
+      postMessage({k: m.k, v: m.v, out, open: faces(W, m.x, m.s, m.z)}, bufs);
     }
   };
 }
 function setBL(b) { BL = b; }                                  // the page hands over block → texture layer
-if (typeof module !== "undefined") module.exports = {meshCell, setBL, quad, buffers, pack, nbhd};
+if (typeof module !== "undefined") module.exports = {meshCell, faces, setBL, quad, buffers, pack, nbhd};

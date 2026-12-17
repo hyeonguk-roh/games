@@ -414,6 +414,7 @@ function relayout(d = -1) {
     attach(m);
   }
   for (const [k, m] of slotMesh) if (!slots.has(k)) { scene.remove(m.a, m.w); slotMesh.delete(k); }
+  sight(); for (const m of slotMesh.values()) attach(m);
   queue();
   warm = [...slots.values()].filter(s => dist2(s) <= 12).sort((a, b) => dist2(a) - dist2(b));   // rooms you could walk into soon
   trash = [];                                                  // old rooms are let go a few per frame, not 2000 at once
@@ -422,8 +423,46 @@ function relayout(d = -1) {
   $("where").innerHTML = `<b>${b.name.toUpperCase()}</b><br><small>storey ${cur[1]} · sector ${fl(cur[0] / CH)} · ${fl(cur[2] / CH)}</small>`;
 }
 let fogCut = 60;                                               // metres; slots beyond it stay hidden
+// Which rooms could be in sight at all. Rooms are a grid of 4 m cubes; each knows which of its six sides has any opening
+// (store's `open` bits, from mesher.js faces()). A room is drawn if a straight line from the eye to one of its corners or its
+// middle only crosses sides open on both rooms (the last one need only be open on the near side: its wall is what you see).
+// Solid floors and walls hide what's behind them, which was most of the ~1000 rooms drawn each frame. Rooms not meshed yet
+// count as open; the rooms touching yours always show.
+let shown = new Set();
+const OPP = [2, 3, 0, 1, 5, 4], AXD = [[2, 0], [5, 4], [3, 1]];   // per axis: direction index for a negative / positive step
+// The slots as a flat grid (index from offsets), rebuilt each pass: a ray step is then an array read, not a string lookup.
+const GR = 15, GV = 3, GN = 2 * GR + 1, GM = 2 * GV + 1, gIdx = (x, y, z) => Math.abs(x) > GR || Math.abs(z) > GR || Math.abs(y) > GV ? -1 : x + GR + (z + GR) * GN + (y + GV) * GN * GN;
+const gMesh = new Array(GN * GN * GM), gOpen = new Uint8Array(GN * GN * GM), STEP3 = [1, GN * GN, GN];   // index stride per axis x, y, z
+function ray(P, T, goal) {
+  const c = P.map(fl), d = [T[0] - P[0], T[1] - P[1], T[2] - P[2]], st = d.map(Math.sign);
+  const tD = d.map(v => v ? Math.abs(1 / v) : Infinity), tM = d.map((v, a) => v > 0 ? (c[a] + 1 - P[a]) / v : v < 0 ? (c[a] - P[a]) / v : Infinity);
+  let i = gIdx(c[0], c[1], c[2]);
+  for (let n = 0; n < 40 && i >= 0; n++) {
+    const a = tM[0] < tM[1] ? (tM[0] < tM[2] ? 0 : 2) : (tM[1] < tM[2] ? 1 : 2), dir = AXD[a][st[a] > 0 ? 1 : 0];
+    if (!(gOpen[i] >> dir & 1)) return false;
+    c[a] += st[a]; tM[a] += tD[a];
+    if ((i = gIdx(c[0], c[1], c[2])) < 0 || !gMesh[i]) return false;
+    if (gMesh[i] === goal) return true;
+    if (!(gOpen[i] >> OPP[dir] & 1)) return false;
+  }
+  return false;
+}
+const CORNERS = [[.5, .5, .5], ...[0, 1].flatMap(x => [0, 1].flatMap(y => [0, 1].map(z => [.03 + .94 * x, .03 + .94 * y, .03 + .94 * z])))];
+function sight() {
+  const P = [p[0] / C, (p[1] + EYE) / (SH * U), p[2] / C], c = P.map(fl);   // p, not the camera: right after a crossing p is current first
+  gMesh.fill(undefined);
+  for (const m of slotMesh.values()) { const i = gIdx(m.slot.ox, m.slot.oy, m.slot.oz); if (i >= 0) { gMesh[i] = m; gOpen[i] = GEOS.get(m.cell)?.open ?? 63; } }
+  shown = new Set();
+  const reach = fogCut / C + 1.5;
+  for (const m of slotMesh.values()) {
+    const s = m.slot, dx = s.ox + .5 - P[0], dz = s.oz + .5 - P[2];
+    if (Math.abs(s.ox - c[0]) <= 1 && Math.abs(s.oy - c[1]) <= 1 && Math.abs(s.oz - c[2]) <= 1) { shown.add(m); continue; }
+    if (dx * dx + dz * dz > reach * reach) continue;          // in the fog anyway
+    for (const k of CORNERS) if (ray(P, [s.ox + k[0], s.oy + k[1], s.oz + k[2]], m)) { shown.add(m); break; }
+  }
+}
 function attach(m) {
-  const g = GEOS.get(m.cell)?.g, s = m.slot, far = Math.max(0, Math.hypot(s.ox * C + C / 2 - p[0], s.oz * C + C / 2 - p[2]) - C) > fogCut;
+  const g = GEOS.get(m.cell)?.g, s = m.slot, far = !shown.has(m) || Math.max(0, Math.hypot(s.ox * C + C / 2 - p[0], s.oz * C + C / 2 - p[2]) - C) > fogCut;
   m.a.visible = !!g?.[0] && !far; m.w.visible = !!g?.[1] && !far;
   if (g?.[0]) m.a.geometry = g[0];
   if (g?.[1]) m.w.geometry = g[1];
@@ -436,27 +475,28 @@ function upload(G, mat) {
   if (!G) return;
   upMesh.geometry = G; upMesh.material = mat; renderer.setRenderTarget(upTarget); renderer.render(upScene, upCam); renderer.setRenderTarget(null);
 }
-function store(k, out, q, v) {
+function store(k, out, q, v, open) {
   const old = GEOS.get(k);
-  GEOS.set(k, {g: out.map(o => geometry(o)), q});
+  GEOS.set(k, {g: out.map(o => geometry(o)), q, open});
+  if (old && old.open !== open) visT = 0;                       // a wall was holed (or filled): see again next frame
   upload(GEOS.get(k).g[0], solidMat); upload(GEOS.get(k).g[1], clearMat);
   if (ver.get(k) === v) dirty.delete(k);
   for (const m of slotMesh.values()) if (m.cell === k) attach(m);
   if (old) { old.g[0]?.dispose(); old.g[1]?.dispose(); }
 }
-function meshed(w, {k, v, out}) {
+function meshed(w, {k, v, out, open}) {
   w.busy--;
   const r = inflight.get(k);
   if (!r || r.v !== v) return;                                 // out of date: a newer request is on its way
-  arrived.push([k, out, r.q, r.v]);
+  arrived.push([k, out, r.q, r.v, open]);
 }
 const arrived = [];                                            // finished rooms, handed to the GPU a few per frame so a burst doesn't stall one
 function pump(budget) {                                        // keep every worker fed (two jobs each), or mesh here within budget
   const t = performance.now();
   for (let n = 0; trash.length && n < 40; n++) { const k = trash.pop(), g = GEOS.get(k); if (g) { g.g[0]?.dispose(); g.g[1]?.dispose(); GEOS.delete(k); } }
   for (let n = 0; arrived.length && n < 6 && (n < 1 || performance.now() - t < budget * .6); n++) {
-    const [k, out, q, v] = arrived.shift();
-    if (inflight.get(k)?.v === v) { inflight.delete(k); store(k, out, q, v); }
+    const [k, out, q, v, open] = arrived.shift();
+    if (inflight.get(k)?.v === v) { inflight.delete(k); store(k, out, q, v, open); }
   }
   while (pending.length) {
     const s = pending[0], k = key(s);
@@ -469,7 +509,7 @@ function pump(budget) {                                        // keep every wor
       w.busy++; inflight.set(k, {q, v}); w.postMessage({t: "mesh", x: s.x, s: s.s, z: s.z, q, k, v});
     } else {
       if (performance.now() - t > budget) break;
-      store(k, meshCell(W, s.x, s.s, s.z, q), q, v);
+      store(k, meshCell(W, s.x, s.s, s.z, q), q, v, faces(W, s.x, s.s, s.z));
     }
     pending.shift();
   }
@@ -1253,20 +1293,45 @@ function stepPickups(dt, now) {
 
 // ================= hotel doors open: the slab swings into the room =================
 function openDoor() {
-  if (!aim || aim.t * U > 2.5 || vget(...aim.hit) !== B["hotel door"]) return;
-  const id = B["hotel door"], seen = new Set([aim.hit.join()]), list = [aim.hit], lo = [...aim.hit], hi = [...aim.hit];
+  if (!aim || aim.t * U > 2.5) return;
+  const id = vget(...aim.hit), shut = B["hotel door"];
+  if (id !== shut && id !== B["open door"]) return;
+  const seen = new Set([aim.hit.join()]), list = [aim.hit], lo = [...aim.hit], hi = [...aim.hit];
   for (let i = 0; i < list.length && list.length < 600; i++) for (const [a, b, c] of D6) {
     const n = [list[i][0] + a, list[i][1] + b, list[i][2] + c], k = n.join();
     if (seen.has(k) || vget(...n) !== id) continue;
     seen.add(k); list.push(n); for (let j = 0; j < 3; j++) { lo[j] = Math.min(lo[j], n[j]); hi[j] = Math.max(hi[j], n[j]); }
   }
-  const ta = hi[0] - lo[0] < hi[2] - lo[2] ? 0 : 2, la = 2 - ta, pv = (ta ? p[2] : p[0]) / U, sg = pv < (lo[ta] + hi[ta] + 1) / 2 ? 1 : -1;
-  const start = sg > 0 ? hi[ta] + 1 : lo[ta] - 1, len = hi[la] - lo[la] + 1, thick = hi[ta] - lo[ta] + 1, out = list.map(q => [...q, 0]);
-  for (let y = lo[1]; y <= hi[1]; y++) for (let i = 0; i < len; i++) for (let j = 0; j < thick; j++) {
-    const q = [0, y, 0]; q[ta] = start + sg * i; q[la] = lo[la] + j;
-    if (vget(...q) === 0) out.push([...q, id]);
-  }
+  if (id !== shut) return closeDoor(list, lo, hi);
+  const ta = hi[0] - lo[0] < hi[2] - lo[2] ? 0 : 2, la = 2 - ta, pv = (ta ? p[2] : p[0]) / U, away = pv < (lo[ta] + hi[ta] + 1) / 2 ? 1 : -1;
+  const len = hi[la] - lo[la] + 1, thick = hi[ta] - lo[ta] + 1;
+  const swing = sg => {                                         // the slab it becomes, swung to this side, or null if that side is walled
+    const start = sg > 0 ? hi[ta] + 1 : lo[ta] - 1, put = [];
+    for (let y = lo[1]; y <= hi[1]; y++) for (let i = 0; i < len; i++) for (let j = 0; j < thick; j++) {
+      const q = [0, y, 0]; q[ta] = start + sg * i; q[la] = lo[la] + j;
+      if (inMe(q)) return null;
+      if (vget(...q) === 0) put.push([...q, B["open door"]]);
+    }
+    return put.length > len * thick * (hi[1] - lo[1] + 1) * .8 ? put : null;
+  };
+  const put = swing(away) || swing(-away);                    // away from you if there's room, else toward you
+  if (!put) { tone(90, 70, .25, "square", .05, 400); return info("locked"); }
+  const out = [...list.map(q => [...q, 0]), ...put];
   setVoxels(out); tone(180, 120, .6, "sawtooth", .05, 700); burst(.2, 500, .15);
+}
+const inMe = ([x, y, z]) => x >= fl((p[0] - HW) / U) && x <= fl((p[0] + HW) / U) && y >= fl(p[1] / U) && y <= fl((p[1] + PH) / U) && z >= fl((p[2] - HW) / U) && z <= fl((p[2] + HW) / U);
+// The reverse of the swing above: the open slab's long axis A was the doorway's depth axis, and it swung about its low end on
+// T. The doorway is at whichever end of the slab has wall beside it (the frame the door hangs on).
+function closeDoor(list, lo, hi) {
+  const A = hi[0] - lo[0] > hi[2] - lo[2] ? 0 : 2, T = 2 - A, len = hi[A] - lo[A] + 1, thick = hi[T] - lo[T] + 1, my = (lo[1] + hi[1]) >> 1;
+  const wall = a => { const q = [0, my, 0]; q[A] = a; q[T] = lo[T] - 1; const v = vget(...q); return v > 0 && BLOCKS[v].solid; };
+  const sg = wall(lo[A] - 1) || !wall(hi[A] + 1) ? 1 : -1, a0 = sg > 0 ? lo[A] - thick : hi[A] + 1, out = list.map(q => [...q, 0]);
+  for (let y = lo[1]; y <= hi[1]; y++) for (let a = a0; a < a0 + thick; a++) for (let t = lo[T]; t < lo[T] + len; t++) {
+    const q = [0, y, 0]; q[A] = a; q[T] = t;
+    if (inMe(q)) return info("you're in the way");
+    if (vget(...q) === 0) out.push([...q, B["hotel door"]]);
+  }
+  setVoxels(out); tone(140, 90, .5, "sawtooth", .05, 600); burst(.25, 380, .2);
 }
 
 // ================= cars: get in, drive, crash =================
@@ -1570,7 +1635,7 @@ function frame(now) {
     if (now - lastHurt > 6000 && ST.hp < 100) ST.hp = Math.min(100, ST.hp + 5 * dt);
   }
   fogCut = UNI.fogFar.value + 2; camera.far = fogCut + C * 2; camera.updateProjectionMatrix();
-  if ((visT -= dt) <= 0) { visT = .25; for (const m of slotMesh.values()) attach(m); }
+  if ((visT -= dt) <= 0) { visT = .25; sight(); for (const m of slotMesh.values()) attach(m); }
   // adaptive resolution: frames over ~22 ms for a while drop it, comfortably fast frames win it back
   slow += (dt > .022 ? 1 : dt < .014 ? -1 : 0) * dt;
   // slow: first see less far (down to 60%), then drop resolution. Fast: resolution back first, then distance.
@@ -1596,7 +1661,7 @@ function frame(now) {
   camera.rotation.set(pitch, yaw, 0);
   camera.getWorldDirection(dir); camRight.set(1, 0, 0).applyQuaternion(camera.quaternion); camUp.set(0, 1, 0).applyQuaternion(camera.quaternion);
   aim = playing ? raycast(vget, [camera.position.x / U, camera.position.y / U, camera.position.z / U], [dir.x, dir.y, dir.z], REACH) : null;
-  $("hint").textContent = drive ? "E · get out" : aim && aim.t * U < 2.5 && vget(...aim.hit) === B["hotel door"] ? "E · open" : aim && aim.t * U < 3 && CARPART.has(vget(...aim.hit)) ? "E · drive" : "";
+  $("hint").textContent = drive ? "E · get out" : aim && aim.t * U < 2.5 && vget(...aim.hit) === B["hotel door"] ? "E · open" : aim && aim.t * U < 2.5 && vget(...aim.hit) === B["open door"] ? "E · close" : aim && aim.t * U < 3 && CARPART.has(vget(...aim.hit)) ? "E · drive" : "";
   viewmodel(dt, now, playing && (keys.KeyW || keys.KeyA || keys.KeyS || keys.KeyD));
   if (toRefresh.size) { refresh([...toRefresh.values()]); toRefresh.clear(); }
   if ((hudT -= dt) <= 0) {
