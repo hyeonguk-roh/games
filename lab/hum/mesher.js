@@ -165,6 +165,7 @@ if (typeof window === "undefined" && typeof importScripts === "function") {
   onmessage = ({data: m}) => {
     if (m.t === "init") { W = {seed: m.seed, vox: m.vox}; BL = m.BL; }
     else if (m.t === "edit") edit(W, m.x, m.s, m.z, m.box);
+    else if (m.t === "vox") W.vox[m.k] = m.list;               // the page compacted a cell's edits: same cell, shorter list
     else if (m.t === "mesh") {
       const out = meshCell(W, m.x, m.s, m.z, m.q), bufs = [];
       for (const o of out) if (o) for (const a of Object.values(o)) bufs.push(a.buffer);

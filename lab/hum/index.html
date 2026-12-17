@@ -45,13 +45,21 @@ canvas{display:block}
 import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js";
 
 const SAVE = "hum-v2", EYE = 1.6, REACH = 5 / U, $ = id => document.getElementById(id);
-let ST; try { ST = JSON.parse(localStorage.getItem(SAVE)); } catch {}
+let ST; try { ST = JSON.parse(localStorage.getItem(SAVE)); if (ST && !ST.W.vox) ST.W.vox = JSON.parse(localStorage.getItem(SAVE + "-vox") || "{}"); } catch {}
 const fresh = !ST;
 ST ||= {W: {seed: Math.random() * 1e9 | 0, vox: {}}, cur: [0, 0, 0], p: [2, F0 * U, 2], yaw: 0, pitch: 0, tool: 1, hp: 100, kills: 0, rooms: 0, taken: {},
   mag: {pistol: 12, shotgun: 6, rifle: 30}, res: {pistol: 48, shotgun: 18, rifle: 90, "pipe bomb": 3, "demolition charge": 1}};
 const W = ST.W, cur = ST.cur, p = ST.p;
 let yaw = ST.yaw, pitch = ST.pitch;
-const save = () => { ST.yaw = yaw; ST.pitch = pitch; try { localStorage.setItem(SAVE, JSON.stringify(ST)); } catch {} };
+// The player's state is small and saved often. The world's edits can run to megabytes: written separately, only when
+// they've changed, at most every 20 s and when the page has a moment (or straight away when you pause or leave).
+const saveVox = () => { voxDirty = false; voxSavedAt = performance.now(); try { localStorage.setItem(SAVE + "-vox", JSON.stringify(ST.W.vox)); } catch {} };
+const save = now => {
+  ST.yaw = yaw; ST.pitch = pitch;
+  try { localStorage.setItem(SAVE, JSON.stringify({...ST, W: {seed: ST.W.seed}})); } catch {}
+  if (voxDirty && !now) saveVox();
+  else if (voxDirty && now - voxSavedAt > 20000) { voxSavedAt = now; (window.requestIdleCallback || setTimeout)(saveVox, {timeout: 3000}); }
+};
 
 // ================= textures =================
 // Every surface is painted here, pixel by pixel, into one texture array. Scales are metres per repeat and all divide 4 m,
@@ -227,6 +235,15 @@ tex("headlight", .5, (u, v) => mix(hx("#fff3d2"), hx("#ffffff"), pn(u, v, 6, 113
 tex("taillight", .5, (u, v) => mul(hx("#d8261c"), .85 + .25 * pn(u, v, 8, 114)));
 tex("plate", .5, (u, v) => Math.abs(v - .5) < .2 && (u * 7) % 1 < .6 && u > .1 && u < .9 ? hx("#202428") : hx("#e8e6dc"));
 tex("seat", .5, (u, v) => mul(hx("#2b2622"), .85 + .2 * pn(u, v, 48, 115)));
+tex("void skin", .5, (u, v) => mul(hx("#0b0a0d"), .7 + .6 * pn(u, v, 8, 116)));
+tex("pale skin", .5, (u, v) => mul(hx("#d2c6b8"), .82 + .14 * pn(u, v, 12, 117) - (pn(u, v, 24, 118) > .78 ? .12 : 0)));
+tex("suit", .5, (u, v) => mul(hx("#1a1c21"), .85 + .2 * pn(u, v, 32, 119)));
+tex("flesh", .5, (u, v) => mul(Math.abs(pn(u, v, 10, 120) - .5) < .05 ? hx("#7a2a3e") : hx("#4a1a2c"), .75 + .35 * pn(u, v, 16, 121)));
+tex("sclera", .5, (u, v) => mul(hx("#e6ded0"), .9 + .1 * pn(u, v, 8, 122) - (Math.abs(pn(u, v, 6, 123) - .5) < .03 ? .25 : 0)));
+tex("iris", .5, (u, v) => mul(hx("#4a3418"), .7 + .5 * pn(u, v, 16, 124)));
+tex("pupil", .5, () => hx("#040404"));
+tex("teeth", .5, (u, v) => mul(hx("#ebe4cc"), .9 + .1 * pn(u, v, 8, 125)));
+tex("gums", .5, (u, v) => mul(hx("#5a0606"), .8 + .3 * pn(u, v, 8, 126)));
 tex("grille", .5, (u, v) => (u * 6) % 1 < .25 || (v * 4) % 1 < .25 ? hx("#3a3c40") : hx("#0f1012"));
 
 const NAMES = Object.keys(T), LAYER = Object.fromEntries(NAMES.map((n, i) => [n, i]));
@@ -262,17 +279,17 @@ const UNI = {tex: {value: arrayTex}, scales: {value: SCALES}, fogColor: {value: 
 const VS = `
 uniform float scales[${NAMES.length}];
 in vec3 nrm; in vec3 lit; in float layer; in float flags;
-out vec3 vLit; out vec3 vN; out vec3 vL; out vec3 vPos; out float vLayer; out float vScale; out float vFlags; out float vDepth;
+out vec3 vLit; out vec3 vN; out vec3 vL; out vec3 vPos; out float vLayer; out float vScale; flat out float vEm; out float vCaus; out float vDepth;
 void main() {
   vec3 p = position * ${U};
   vec4 wp = modelMatrix * vec4(p, 1.0), mv = viewMatrix * wp;
   gl_Position = projectionMatrix * mv;
-  vLit = lit * 2.0; vN = nrm; vL = p; vPos = wp.xyz; vLayer = layer; vScale = scales[int(layer)]; vFlags = flags; vDepth = -mv.z;
+  vLit = lit * 2.0; vN = nrm; vL = p; vPos = wp.xyz; vLayer = layer; vScale = scales[int(layer)]; vEm = mod(flags, 4.0); vCaus = step(3.5, flags); vDepth = -mv.z;
 }`;
 const FS = `
 precision highp float; precision highp sampler2DArray;
 uniform sampler2DArray tex; uniform vec3 fogColor; uniform float fogFar, lantern, flash, time, flick, alpha, dim, dread, skyA, skyB; uniform vec2 res;
-in vec3 vLit; in vec3 vN; in vec3 vL; in vec3 vPos; in float vLayer; in float vScale; in float vFlags; in float vDepth;
+in vec3 vLit; in vec3 vN; in vec3 vL; in vec3 vPos; in float vLayer; in float vScale; flat in float vEm; in float vCaus; in float vDepth;
 out vec4 outColor;
 float h(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float h3(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
@@ -310,14 +327,15 @@ void main() {
     c *= 1. - .06 * (1. - smoothstep(0., .05 + fw, min(e.x, e.y))) * (1. - smoothstep(.1, .3, fw));   // faint: voxels, not tiles
   }
   c *= .94 + .12 * h3(vc);
-  float f = floor(vFlags + .5), caus = step(3.5, f), em = mod(f, 4.0);
+  float em = floor(vEm + .5), caus = vCaus;   // glow per face (flat); caustics fade smoothly between vertices
   vec3 col;
   if (em > .5) col = c * (em > 1.5 ? flick : 1.0) * 1.15 * mix(1., dim, .8);
   else {
-    vec3 L = (vLit + lantern * (1.0 - smoothstep(.5, 7.0, vDepth))) * dim + flash * vec3(1., .8, .55) * (1. - smoothstep(2., 10., vDepth));   // a shot lights what's near
-    if (caus > .5) {
+    vec3 L = vLit + lantern * (1.0 - smoothstep(.5, 7.0, vDepth)) + flash * vec3(1., .8, .55) * (1. - smoothstep(2., 10., vDepth));   // a shot lights what's near
+    vec3 over = max(L - .9, 0.); L = min(L, .9) + over / (1. + over * 2.);   // bright light rolls off instead of clipping to a flat white band
+    if (caus > .01) {
       float k = sin(vPos.x * 3.1 + time * 1.3) * sin(vPos.z * 2.7 - time * 1.1) + sin((vPos.x + vPos.z) * 2.3 + time * .9) + sin(vPos.y * 4.0 - time);
-      L += .07 * max(0.0, k);
+      L += .07 * max(0.0, k) * caus;
     }
     col = c * L;
   }
@@ -363,7 +381,17 @@ try {
   const n = Math.max(1, Math.min(6, (navigator.hardwareConcurrency || 4) - 1));
   workers = Array.from({length: n}, () => { const w = new Worker("mesher.js"); w.busy = 0; w.onmessage = e => meshed(w, e.data); w.onerror = () => { workers = []; }; w.postMessage({t: "init", seed: W.seed, vox: W.vox, BL}); return w; });
 } catch { workers = []; }                                      // no workers (opened as a file?): mesh here instead
-function editW(x, s, z, box) { edit(W, x, s, z, box); for (const w of workers) w.postMessage({t: "edit", x, s, z, box}); }
+function editW(x, s, z, box) {
+  edit(W, x, s, z, box); for (const w of workers) w.postMessage({t: "edit", x, s, z, box});
+  voxDirty = true;
+  const k = x + "," + s + "," + z, n = W.vox[k].length;
+  if (n > 96 && n > 2 * (compacted.get(k) || 0)) {             // a long log: keep only how each changed column ends up
+    const out = compact(W, x, s, z); compacted.set(k, (out || W.vox[k]).length);
+    if (out) for (const w of workers) w.postMessage({t: "vox", k, list: out});
+  }
+}
+const compacted = new Map();
+let voxDirty = false, voxSavedAt = 0;
 // How far you see: each place's haze distance, stretched, times viewK (which drops if frames run long; see frame()).
 // The layout only reaches as far as the haze, so dark places also cost less.
 let viewK = 1, rNow = R;
@@ -591,16 +619,18 @@ function shatter(b) {                                         // a hard landing 
   thud(1);
 }
 function freeze(b) {                                          // settle back into the grid, as world voxels you can break again
-  b.group.updateMatrixWorld(true);
-  const box = new THREE.Box3().setFromObject(b.group), inv = b.q.clone().invert(), list = [];
-  for (let x = fl(box.min.x / U); x <= fl(box.max.x / U); x++) for (let y = fl(box.min.y / U); y <= fl(box.max.y / U); y++) for (let z = fl(box.min.z / U); z <= fl(box.max.z / U); z++) {
-    tmp.set((x + .5) * U, (y + .5) * U, (z + .5) * U).sub(b.pos).applyQuaternion(inv).divideScalar(U);
-    const id = b.set.get(fl(tmp.x + b.c[0]) + "," + fl(tmp.y + b.c[1]) + "," + fl(tmp.z + b.c[2]));
-    if (id && vget(x, y, z) === 0) list.push([x, y, z, id]);
+  // walk the body's own voxels, not its world bounding box: a toppled 50 m wall section's box is millions of cells (seconds of stall)
+  const list = [], seen = new Set();
+  for (const [lx, ly, lz, id] of b.L) {
+    tmp.set(lx + .5 - b.c[0], ly + .5 - b.c[1], lz + .5 - b.c[2]).multiplyScalar(U).applyQuaternion(b.q).add(b.pos);
+    const x = fl(tmp.x / U), y = fl(tmp.y / U), z = fl(tmp.z / U), w = x + "," + y + "," + z;
+    if (seen.has(w)) continue; seen.add(w);
+    if (vget(x, y, z) === 0 && !inCar((x + .5) * U, (y + .5) * U, (z + .5) * U)) list.push([x, y, z, id]);
   }
   dropBody(b);
   setVoxels(list);
-  collapse(list.filter((_, i) => i % 40 === 0));            // landed on something that has since gone? keep falling
+  collapse(list.filter((_, i) => i % 40 === 0), 2500);      // landed on something that has since gone? keep falling (bounded,
+                                                               // like gunfire: a blast's dozens of chunks each tracing a whole wall stalled for seconds)
 }
 function stepBodies(dt) {
   for (const b of [...bodies]) {
@@ -939,31 +969,6 @@ const mobs = [], ambient = new THREE.HemisphereLight(0xfff2dc, 0x1a1410, .3), ca
 scene.add(ambient, camLight);
 scene.fog = new THREE.Fog(0, 1, 40);
 const BLACK = MB(0x000000), WHITE = MB(0xffffff), SCLERA = MS(0xe8e2d0, {roughness: .25}), IRIS = MB(0x2e2210);
-// Every part of them is built from little cubes (1–6 cm), each a slightly different shade, so they read as voxels like the
-// world does. round: fill an ellipsoid instead of the box.
-function voxGeo(w, h, d, round) {
-  const s = Math.max(.012, Math.min(.06, Math.min(w, h, d) / 2)), nx = Math.max(1, Math.round(w / s)), ny = Math.max(1, Math.round(h / s)), nz = Math.max(1, Math.round(d / s));
-  const sx = w / nx, sy = h / ny, sz = d / nz, S3 = [sx, sy, sz], N = [nx, ny, nz];
-  const inside = (i, j, k) => i >= 0 && j >= 0 && k >= 0 && i < nx && j < ny && k < nz &&
-    (!round || ((i + .5) / nx * 2 - 1) ** 2 + ((j + .5) / ny * 2 - 1) ** 2 + ((k + .5) / nz * 2 - 1) ** 2 <= 1.05);
-  const pos = [], nrm = [], col = [], AX = [[1, 2], [2, 0], [0, 1]];
-  for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) for (let k = 0; k < nz; k++) {
-    if (!inside(i, j, k)) continue;
-    const c = .8 + Math.random() * .28, at = [i, j, k];
-    for (let f = 0; f < 6; f++) {
-      const D = D6[f], a = D[0] ? 0 : D[1] ? 1 : 2, sg = D[a];
-      if (inside(i + D[0], j + D[1], k + D[2])) continue;
-      let [ua, va] = AX[a]; if (sg < 0) [ua, va] = [va, ua];
-      const base = at.map((v, q) => v + (q === a && sg > 0 ? 1 : 0)), shade = c * (a === 1 ? (sg > 0 ? 1.08 : .72) : .92);
-      const corner = (du, dv) => { const q = [...base]; q[ua] += du; q[va] += dv; return q.map((v, t) => (v - N[t] / 2) * S3[t]); };
-      const A = corner(0, 0), Bc = corner(1, 0), Cc = corner(1, 1), Dc = corner(0, 1);
-      for (const q of [A, Bc, Cc, A, Cc, Dc]) { pos.push(...q); nrm.push(...D); col.push(shade, shade, shade); }
-    }
-  }
-  const G = new THREE.BufferGeometry();
-  G.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); G.setAttribute("normal", new THREE.Float32BufferAttribute(nrm, 3)); G.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
-  return G;
-}
 // Pieces that came off something you killed: they tumble, bounce, lie there a while.
 const gibs = [];
 function burstApart(e, push) {
@@ -987,57 +992,58 @@ function stepGibs(dt) {
     if (q.t <= 0) { scene.remove(q.m); q.m.geometry.dispose(); gibs.splice(gibs.indexOf(q), 1); }
   }
 }
+// They're made of the world's own stuff: 10 cm voxels with block textures, meshed and lit like a falling piece of wall.
+// A part is a list of [x, y, z, block] in voxels; its mesh is centred across x and z on the pivot it hangs from.
+function voxPart(L, parent, x = 0, y = 0, z = 0) {
+  const set = new Set(L.map(e => e[0] + "," + e[1] + "," + e[2])), o = buffers(), br = bright();
+  const lit = (q, X, Y, Z, n) => { const k = br * (n[1] > 0 ? 1.05 : n[1] < 0 ? .55 : .8); return [k, k * .97, k * .92]; };
+  for (const [a, b, c, id] of L) for (let d = 0; d < 6; d++)
+    if (!set.has((a + D6[d][0]) + "," + (b + D6[d][1]) + "," + (c + D6[d][2]))) quad(o, faceCorners(a, b, c, d), D6[d], id, lit);
+  const xs = L.map(e => e[0]), zs = L.map(e => e[2]), cx = (Math.min(...xs) + Math.max(...xs) + 1) / 2, cz = (Math.min(...zs) + Math.max(...zs) + 1) / 2;
+  let r = 0; for (const e of L) r = Math.max(r, Math.hypot(e[0] - cx, e[1], e[2] - cz));
+  const m = new THREE.Mesh(geometry(pack(o), new THREE.Sphere(new THREE.Vector3(cx, 0, cz), r + 2)), solidMat);
+  m.position.set(x - cx * U, y, z - cz * U); parent.add(m); return m;
+}
+// voxels in [x0,x1)×[y0,y1)×[z0,z1); id is a block, or a function of (x, y, z) giving one (0 leaves a gap)
+const vbox = (x0, y0, z0, x1, y1, z1, id) => { const L = []; for (let x = x0; x < x1; x++) for (let y = y0; y < y1; y++) for (let z = z0; z < z1; z++) { const b = typeof id === "function" ? id(x, y, z) : id; if (b) L.push([x, y, z, b]); } return L; };
 function buildMob(kind) {
   const g = new THREE.Group(), e = {kind, T: KINDS[kind], g, arms: [], legs: [], mats: [], eyes: []};
-  const skin = (c, o) => { const m = MS(c, {roughness: .9, ...o}); e.mats.push(m); return m; };
-  const bp = (g, w, h, d, mat, x, y, z) => { const m = new THREE.Mesh(voxGeo(w, h, d), mat); m.position.set(x, y, z); g.add(m); return m; };
-  const limb = (w, len, mat, x, y, z, parent = g) => { const pv = new THREE.Group(); pv.position.set(x, y, z); const m = new THREE.Mesh(voxGeo(w, len, w), mat); m.position.y = -len / 2; pv.add(m); parent.add(pv); return pv; };
-  const ball = (r, mat, x, y, z, parent = g) => { const m = new THREE.Mesh(voxGeo(2 * r, 2 * r, 2 * r, true), mat); m.position.set(x, y, z); parent.add(m); return m; };
-  const head = y => { const h = new THREE.Group(); h.position.y = y; g.add(h); e.head = h; return h; };
-  if (kind === "hollow") {
-    const s = skin(0x0b0a0d);
-    bp(g, .3, .85, .15, s, 0, 1.55, 0); bp(g, .22, .2, .14, s, 0, 1.05, 0);
-    e.neck = new THREE.Group(); e.neck.position.y = 1.98; g.add(e.neck); bp(e.neck, .05, .32, .05, s, 0, .16, 0);
-    const h = head(2.3); bp(h, .19, .3, .2, s, 0, .12, 0);
-    for (const x of [-.05, .05]) { bp(h, .05, .045, .01, BLACK, x, .17, .101); ball(.007, WHITE, x, .17, .108, h); }   // pinprick pupils in holes
-    bp(h, .17, .05, .01, BLACK, 0, .03, .101);                                                                       // a grin too wide
-    for (let i = 0; i < 10; i++) bp(h, .011, .022, .006, WHITE, -.072 + i * .016, i % 2 ? .015 : .045, .107);
-    e.arms = [limb(.045, 1.45, s, -.19, 1.92, 0), limb(.045, 1.45, s, .19, 1.92, 0)];
-    for (const a of e.arms) for (let i = 0; i < 4; i++) bp(a, .01, .24, .01, s, -.015 + i * .01, -1.56, .01);        // long fingers
-    e.legs = [limb(.07, 1.1, s, -.07, 1.1, 0), limb(.07, 1.1, s, .07, 1.1, 0)];
-  } else if (kind === "bender") {
-    const s = skin(0xd8cfc4);
-    bp(g, .34, .14, .62, s, 0, .8, 0);                                                     // a torso, face up, carried on hands and feet
-    const h = head(.72); h.position.z = .36; bp(h, .17, .22, .19, s, 0, 0, 0);
-    for (const x of [-.045, .045]) { ball(.024, BLACK, x, -.045, .094, h); ball(.006, WHITE, x, -.045, .11, h); }   // upside down: eyes below the mouth
-    bp(h, .06, .1, .01, BLACK, 0, .05, .096); bp(h, .035, .04, .01, MB(0x6a0000), 0, .065, .099);
-    for (const [x, z] of [[-.2, .26], [.2, .26], [-.2, -.26], [.2, -.26]]) {
-      const up = limb(.045, .46, s, x, .82, z); up.rotation.z = x < 0 ? -.6 : .6;
-      const low = new THREE.Group(); low.position.y = -.46; up.add(low);
-      const m = new THREE.Mesh(voxGeo(.04, .46, .04), s); m.position.y = -.23; low.add(m); low.rotation.z = x < 0 ? .9 : -.9;
+  const limb = (L, x, y, z, parent = g) => { const pv = new THREE.Group(); pv.position.set(x, y, z); voxPart(L, pv); parent.add(pv); return pv; };
+  const head = (y, L) => { const h = new THREE.Group(); h.position.y = y; g.add(h); voxPart(L, h); e.head = h; return h; };
+  const Bk = B;
+  if (kind === "hollow") {                                     // black, too tall, a grin too wide and two white pinpricks
+    const V = Bk["void skin"];
+    voxPart(vbox(0, 10, 0, 3, 19, 2, V), g);
+    e.neck = new THREE.Group(); e.neck.position.y = 1.9; g.add(e.neck); voxPart(vbox(0, 0, 0, 1, 3, 1, V), e.neck);
+    head(2.2, vbox(0, 0, 0, 4, 4, 3, (x, y, z) => z < 2 ? V : y === 2 && (x === 0 || x === 3) ? Bk.teeth : y === 0 ? (x % 2 ? Bk.gums : Bk.teeth) : V));
+    e.arms = [limb(vbox(0, -17, 0, 1, 0, 1, V), -.2, 1.9, 0), limb(vbox(0, -17, 0, 1, 0, 1, V), .2, 1.9, 0)];
+    e.legs = [limb(vbox(0, -11, 0, 1, 0, 1, V), -.07, 1.1, 0), limb(vbox(0, -11, 0, 1, 0, 1, V), .07, 1.1, 0)];
+  } else if (kind === "bender") {                              // a body carried face up on hands and feet; the head upside down
+    const P = Bk["pale skin"];
+    voxPart(vbox(0, 0, 0, 4, 2, 6, P), g, 0, .72, 0);
+    const h = head(.62, vbox(0, 0, 0, 3, 3, 2, (x, y, z) => z === 1 && y === 0 && x !== 1 ? Bk.pupil : z === 1 && y === 2 && x === 1 ? Bk.gums : P)); h.position.z = .38;
+    for (const [x, z] of [[-.2, .24], [.2, .24], [-.2, -.24], [.2, -.24]]) {
+      const up = limb(vbox(0, -5, 0, 1, 0, 1, P), x, .8, z); up.rotation.z = x < 0 ? -.6 : .6;
+      const low = new THREE.Group(); low.position.y = -.48; up.add(low); voxPart(vbox(0, -5, 0, 1, 0, 1, P), low); low.rotation.z = x < 0 ? .9 : -.9;
       e.legs.push(up);
     }
-  } else if (kind === "mass") {
-    const s = skin(0x4a1a2c, {flatShading: true});
-    const b = new THREE.Mesh(voxGeo(1.6, 1.6, 1.6, true), s); b.position.y = 1.1; b.scale.set(1, 1.15, .9); g.add(b); e.body = b;
-    for (let i = 0; i < 6; i++) { const r = .5 + Math.random() * .4, m = new THREE.Mesh(voxGeo(r, r, r, true), s); m.position.set(R3(1.1)[0], 1.1 + R3(1.2)[1], R3(.8)[2]); g.add(m); }
-    for (let i = 0; i < 18; i++) {                                                          // human eyes, every one of them on you
-      const a = Math.random() * 2.6 - 1.3, ph = Math.random() * 1.5 - .6, r = .035 + Math.random() * .045, eg = new THREE.Group();
-      eg.position.set(Math.sin(a) * .8 * Math.cos(ph), 1.1 + Math.sin(ph) * .92, Math.cos(a) * .72 * Math.cos(ph)); g.add(eg);
-      ball(r, SCLERA, 0, 0, 0, eg); ball(r * .55, IRIS, 0, 0, r * .62, eg); ball(r * .26, BLACK, 0, 0, r * .9, eg); e.eyes.push(eg);
+  } else if (kind === "mass") {                                // a heap of flesh, and human eyes in it, all on you
+    const Fl = Bk.flesh, seed = Math.random() * 1e6 | 0;
+    e.body = voxPart(vbox(-8, -9, -7, 8, 10, 7, (x, y, z) => (x + .5) ** 2 / 64 + (y + .5) ** 2 / 81 + (z + .5) ** 2 / 49 < .9 + .25 * hash(seed, x * 31 + y, z) ? Fl : 0), g, 0, 1.1, 0);
+    for (let i = 0; i < 12; i++) {
+      const a = Math.random() * 2.6 - 1.3, ph = Math.random() * 1.4 - .6, eg = new THREE.Group();
+      eg.position.set(Math.sin(a) * .82 * Math.cos(ph), 1.1 + Math.sin(ph) * .9, Math.cos(a) * .72 * Math.cos(ph)); g.add(eg);
+      voxPart(vbox(-1, -1, 0, 2, 2, 1, (x, y) => !x && !y ? Bk.pupil : !x || !y ? Bk.iris : Bk.sclera), eg, 0, -.05, 0); e.eyes.push(eg);
     }
-    e.arms = [limb(.2, 1.1, s, -.8, 1.5, 0), limb(.2, 1.1, s, .8, 1.5, 0)];
-  } else {
-    const suit = skin(0x16181c), pale = skin(0xe9e4dc, {roughness: .35});
-    bp(g, .4, .62, .22, suit, 0, 1.22, 0); bp(g, .36, .25, .2, suit, 0, .86, 0); bp(g, .1, .3, .02, SCLERA, 0, 1.36, .112);
-    bp(g, .07, .1, .07, pale, 0, 1.58, 0);
-    const h = head(1.62); ball(.12, pale, 0, .13, 0, h).scale.set(.85, 1.15, .95);         // no face at all
-    e.mouth = bp(h, .014, .17, .01, BLACK, 0, .1, .112); e.mouth.scale.y = .01;
-    e.arms = [limb(.07, .72, suit, -.24, 1.5, 0), limb(.07, .72, suit, .24, 1.5, 0)];
-    for (const a of e.arms) bp(a, .06, .13, .05, pale, 0, -.78, 0);
-    e.legs = [limb(.1, .82, suit, -.09, .82, 0), limb(.1, .82, suit, .09, .82, 0)];
+    e.arms = [limb(vbox(0, -11, 0, 2, 0, 2, Fl), -.85, 1.5, 0), limb(vbox(0, -11, 0, 2, 0, 2, Fl), .85, 1.5, 0)];
+  } else {                                                     // a suit, a white shirt, and no face until it opens
+    const Su = Bk.suit, P = Bk["pale skin"];
+    voxPart(vbox(0, 8, 0, 4, 15, 2, (x, y, z) => y === 14 ? (x === 1 || x === 2) && z === 0 ? P : 0 : z === 1 && (x === 1 || x === 2) && y >= 11 ? (x === 1 && y < 13 ? Bk.suit : Bk.sheets) : Su), g);
+    const h = head(1.5, vbox(0, 0, 0, 3, 4, 3, P));
+    e.mouth = voxPart(vbox(0, 0, 0, 1, 2, 1, Bk.pupil), h, 0, .08, .16); e.mouth.scale.y = .01;
+    e.arms = [limb(vbox(0, -8, 0, 1, 0, 1, (x, y) => y === -8 ? P : Su), -.26, 1.4, 0), limb(vbox(0, -8, 0, 1, 0, 1, (x, y) => y === -8 ? P : Su), .26, 1.4, 0)];
+    e.legs = [limb(vbox(0, -8, 0, 2, 0, 2, Su), -.1, .82, 0), limb(vbox(0, -8, 0, 2, 0, 2, Su), .1, .82, 0)];
   }
-  g.traverse(o => { if (o.material && !o.material.vertexColors) { o.material.vertexColors = true; o.material.needsUpdate = true; } });
   scene.add(g);
   return e;
 }
@@ -1096,7 +1102,7 @@ function hurt(n, nx = 0, nz = 0, km = 1) {
   if (ST.hp <= 0) die();
 }
 function die() {
-  if (drive) exitCar();
+  if (drive) exitCar(true);
   dead = true; ST.hp = 0; adsHeld = held0 = false;
   $("deadstats").textContent = `${ST.kills} killed · ${ST.rooms} rooms explored`; $("dead").style.display = ""; $("menu").style.display = "none";
   document.exitPointerLock(); tone(80, 30, 3, "sawtooth", .3, 300);
@@ -1267,6 +1273,11 @@ function openDoor() {
 // the car loses bits of itself either way. Things in the road go under it.
 const CARPART = new Set(["car", "car glass", "tyre", "chrome", "headlight", "taillight", "plate", "seat", "grille", "car red", "car blue", "car white", "car black", "car silver", "car green", "car yellow", "car teal"].map(n => B[n]));
 let drive = null;
+function inCar(x, y, z) {                                       // is this point inside the car being driven (with a hand's breadth spare)?
+  if (!drive) return false;
+  const k = drive, dx = x - k.b.pos.x, dz = z - k.b.pos.z, h = k.h;
+  return y > k.b.pos.y - .2 && y < k.b.pos.y + k.hgt + .3 && Math.abs(dx * Math.cos(h) - dz * Math.sin(h)) < k.wid / 2 + .15 && Math.abs(-dx * Math.sin(h) - dz * Math.cos(h)) < k.len / 2 + .15;
+}
 const UP = new THREE.Vector3(0, 1, 0);
 function carBody(L) { makeBody(L, [0, 0, 0], new THREE.Vector3(), new THREE.Quaternion(), new THREE.Vector3(), new THREE.Vector3(), 9); return bodies.pop(); }
 function enterCar() {
@@ -1298,14 +1309,20 @@ function enterCar() {
   tone(90, 160, .5, "sawtooth", .08, 800); burst(.3, 400, .2);
   return true;
 }
-function exitCar() {
-  const k = drive; drive = null;
-  if (k.eng) { k.eng.g.gain.setTargetAtTime(0, ac.currentTime, .1); setTimeout(() => { k.eng.o.stop(); k.eng.o2.stop(); }, 400); }
-  const right = new THREE.Vector3(Math.cos(k.h), 0, -Math.sin(k.h));
-  for (const side of [-1, 1, 0]) {                                // out the driver's side if there's room, else the other, else the roof
-    const q = side ? k.b.pos.clone().addScaledVector(right, side * (k.wid / 2 + .45)) : k.b.pos.clone().setY(k.b.pos.y + k.hgt + .05);
-    if (!solidAt(q.x, q.y + .5, q.z) && !solidAt(q.x, q.y + 1.5, q.z)) { p[0] = q.x; p[1] = q.y + .05; p[2] = q.z; break; }
+function exitCar(force) {
+  const k = drive, right = new THREE.Vector3(Math.cos(k.h), 0, -Math.sin(k.h)), fw = new THREE.Vector3(-Math.sin(k.h), 0, -Math.cos(k.h));
+  // out the driver's door if there's room to stand, else the other door, the back, the front; the roof as a last resort
+  const spots = [[right, -(k.wid / 2 + .45)], [right, k.wid / 2 + .45], [fw, -(k.len / 2 + .45)], [fw, k.len / 2 + .45]]
+    .map(([a, d]) => k.b.pos.clone().addScaledVector(a, d)).concat([k.b.pos.clone().setY(k.b.pos.y + k.hgt + .05)]);
+  let spot = null;
+  for (const q of spots) for (const dy of [0, .1, .2, .3, -.1, -.2]) {
+    const y = q.y + dy;
+    if (!spot && !blocked(colAt, q.x, y + .02, q.z) && solidAt(q.x, y - .05, q.z)) spot = [q.x, y + .02, q.z];
   }
+  if (!spot && !force) { info("no room to get out here"); return; }
+  drive = null;
+  if (k.eng) { k.eng.g.gain.setTargetAtTime(0, ac.currentTime, .1); setTimeout(() => { k.eng.o.stop(); k.eng.o2.stop(); }, 400); }
+  if (spot) { p[0] = spot[0]; p[1] = spot[1]; p[2] = spot[2]; }
   v[0] = v[1] = v[2] = 0;
   for (const e of k.glass) k.b.set.set(e[0] + "," + e[1] + "," + e[2], e[3]);
   bodies.push(k.b); freeze(k.b);                                   // back into the world where it stands
@@ -1340,9 +1357,18 @@ function stepCar(dt) {
   const fw = new THREE.Vector3(-Math.sin(k.h), 0, -Math.cos(k.h)), rt = new THREE.Vector3(Math.cos(k.h), 0, -Math.sin(k.h)), P = k.b.pos;
   const at = (lx, lz) => P.clone().addScaledVector(rt, lx).addScaledVector(fw, lz);
   // ground under each wheel: the highest top within a step of where the car is
-  const ground = q => { for (let y = fl((P.y + .45) / U); y > fl((P.y - 2) / U); y--) if (solidV(fl(q.x / U), y, fl(q.z / U))) return (y + 1) * U; return -1e9; };
+  // ground under a wheel: the highest top a wheel can roll up onto (a step of 30 cm at most, with clear space above it).
+  // A wall, or rubble that landed where the car is, has solid above its top: that isn't ground, so the car doesn't climb it.
+  const ground = q => {
+    const x = fl(q.x / U), z = fl(q.z / U);
+    for (let y = fl((P.y + .3) / U); y > fl((P.y - 2) / U); y--) if (solidV(x, y, z)) {
+      for (let k = 1; k <= 6; k++) if (solidV(x, y + k, z)) return P.y;        // inside something: stay at this height
+      return (y + 1) * U;
+    }
+    return -1e9;
+  };
   const W2 = k.wid / 2 - .15, L2 = k.len / 2 - .45, gs = [at(-W2, L2), at(W2, L2), at(-W2, -L2), at(W2, -L2)].map(ground), gy = Math.max(...gs);
-  if (gy >= P.y - .05) { P.y += (gy - P.y) * Math.min(1, dt * 18); k.vy = 0; } else { k.vy -= 9.8 * dt; P.y = Math.max(gy, P.y + k.vy * dt); }
+  if (gy >= P.y - .05) { P.y += Math.min(.04, (gy - P.y) * Math.min(1, dt * 18)); k.vy = 0; } else { k.vy -= 9.8 * dt; P.y = Math.max(gy, P.y + k.vy * dt); }
   const okG = g => g > -1e8 ? g : P.y - .5, pitch = Math.atan2((okG(gs[0]) + okG(gs[1]) - okG(gs[2]) - okG(gs[3])) / 2, k.len * .8), roll = Math.atan2((okG(gs[1]) + okG(gs[3]) - okG(gs[0]) - okG(gs[2])) / 2, k.wid);
   // move, unless something's in the way: test the leading half of the outline above kerb height
   const step = fw.clone().multiplyScalar(k.sp * dt), sg = Math.sign(k.sp), hits = [];
@@ -1359,10 +1385,10 @@ function stepCar(dt) {
     else {
       const cp = hits.reduce((a, q) => a.add(q), new THREE.Vector3()).divideScalar(hits.length), imp = Math.abs(k.sp), push = fw.clone().multiplyScalar(k.sp * .5);
       if (imp > 3.5) {
-        const n = blast(cp.x / U, cp.y / U, cp.z / U, 2.5 + imp * .3, imp > 14 ? 2 : imp > 7 ? 1 : 0, imp * .1, 2500, fw.clone().multiplyScalar(sg));
+        const n = blast(cp.x / U, cp.y / U, cp.z / U, 2.5 + imp * .3, imp > 10 ? 2 : imp > 5 ? 1 : 0, imp * .1, 2500, fw.clone().multiplyScalar(sg));
         k.sp = n > 30 ? k.sp * .6 : -k.sp * .22;
         const lp = cp.clone().sub(P).applyQuaternion(k.b.q.clone().invert()).divideScalar(U);
-        dent(k, [lp.x, lp.y, lp.z], 2 + imp * .35, push);
+        dent(k, [lp.x, lp.y, lp.z], 2.5 + imp * .45, push);
         shake = Math.max(shake, Math.min(.5, imp * .025)); thud(Math.min(1, imp / 12)); boom(Math.min(.6, imp / 30)); noise(30);
         if (imp > 12) hurt((imp - 12) * 3);
       } else { k.sp = -k.sp * .15; thud(.3); }
@@ -1440,7 +1466,7 @@ addEventListener("contextmenu", e => e.preventDefault());
 addEventListener("wheel", e => playing && pick((ST.tool + Math.sign(e.deltaY) + ITEMS.length) % ITEMS.length));
 $("play").onclick = () => { audio(); renderer.domElement.requestPointerLock(); };
 $("full").onclick = () => { audio(); fullscreen(); };
-$("fresh").onclick = () => { if (confirm("Start a new world? Everything you built and broke here will be gone.")) { localStorage.removeItem(SAVE); onbeforeunload = null; location.reload(); } };
+$("fresh").onclick = () => { if (confirm("Start a new world? Everything you built and broke here will be gone.")) { localStorage.removeItem(SAVE); localStorage.removeItem(SAVE + "-vox"); onbeforeunload = null; location.reload(); } };
 $("wake").onclick = () => {
   dead = false; ST.hp = 100; redT = 0; spawnT = 20;
   for (const e of [...mobs]) removeMob(e);
@@ -1479,7 +1505,7 @@ function frame(now) {
       bob += dt * (run ? 12 : 7.5);
       if ((stepT -= dt) <= 0) { stepT = run ? .34 : .56; burst(.09, wet ? 1300 : 240, wet ? .14 : .18); }
     }
-    if (now > saveAt && !drive) { saveAt = now + 4000; save(); }
+    if (now > saveAt && !drive) { saveAt = now + 4000; save(now); }
   }
   if (playing && ready && !dead) {
     // Stepped into the next cell, up or down a storey? It becomes the centre and the view is laid out again from there.
@@ -1567,7 +1593,7 @@ function frame(now) {
   renderer.autoClear = false; renderer.clearDepth(); renderer.render(gunScene, gunCam); renderer.autoClear = true;
   requestAnimationFrame(frame);
 }
-onbeforeunload = save;
+onbeforeunload = () => save();
 relayout(); lootAround(); seenRooms.add(cur.join());
 window.hum = {mobs, ST, spawnMob, UNI, drive: () => drive, bodies, yaw: () => yaw, kill: e => damage(e, 9999, dir, new THREE.Vector3(e.p[0], e.p[1] + 1, e.p[2])), gibs, aim: () => aim && [aim.t * U, vget(...aim.hit), BLOCKS[vget(...aim.hit)]?.n, CARPART.has(vget(...aim.hit))], look: (y, q) => { yaw = y; pitch = q; }, p};   // for poking at it from the console
 if (ST.hp <= 0) ST.hp = 100;

@@ -35,6 +35,7 @@ const WARM = [1, .96, .86], SODIUM = [1, .7, .35], SUN = [1, .97, .9];
  ["ichor"], ["green ichor"], ["violet ichor"], ["bark"], ["sheets"],
  ["car red"], ["car blue"], ["car white"], ["car black"], ["car silver"], ["car green"], ["car yellow"], ["car teal"],
  ["chrome"], ["headlight", {glow: 1}], ["taillight", {glow: 1}], ["plate"], ["seat"], ["grille"],
+ ["void skin"], ["pale skin"], ["suit"], ["flesh"], ["sclera"], ["iris"], ["pupil"], ["teeth"], ["gums"],
 ].forEach(([n, o]) => def(n, o));
 // How hard things are to break: 0 anything does it, 1 a hammer (drywall, wood), 2 a pipe bomb (block, brick, tile, metal), 3 a demolition charge (slabs).
 for (const [h, ns] of [[0, "sheets,red light,cyan light,magenta light,green light,ceiling,stained ceiling,vent,troffer,flicker troffer,dead troffer,outlet,fern,vine,leaves,dry fronds,moss,bottle,screen,dark screen,glass,car glass,skylight,sky,fabric,sconce,chandelier,bulb,white bulb,violet bulb,exit sign,strip light,shop sign,sodium lamp,hanger"],
@@ -778,7 +779,14 @@ function cell(W, x, s, z) {
   const key = W.seed + "|" + x + "," + s + "," + z;
   let c = CACHE.get(key);
   if (c) return c;
-  const sx = fl(x / CH), g = fl(s / GS), sz = fl(z / CH), p = sectorPlan(W.seed, sx, g, sz);
+  c = build(W.seed, x, s, z);
+  for (const e of W.vox[x + "," + s + "," + z] || []) applyEdit(c, e);
+  CACHE.set(key, c);
+  if (CACHE.size > 3000) CACHE.delete(CACHE.keys().next().value);
+  return c;
+}
+function build(seed, x, s, z) {                                 // the cell as it was made, before anyone broke anything
+  const W = {seed}, sx = fl(x / CH), g = fl(s / GS), sz = fl(z / CH), p = sectorPlan(W.seed, sx, g, sz);
   const ci = x - sx * CH, cj = z - sz * CH, k = s - g * GS, ox = ci * CW, oz = cj * CW, oy = k * SH;
   const cols = Array.from({length: CW * CW}, () => []);
   for (const q of p.byCell[ci + cj * CH + k * CH * CH]) {
@@ -789,11 +797,7 @@ function cell(W, x, s, z) {
   for (let i = 0; i < cols.length; i++) { const k = cols[i].join(), u = same.get(k); if (u) cols[i] = u; else same.set(k, cols[i]); }   // safe: edits make new arrays
   const lights = p.lights.filter(l => l[0] >= ox && l[0] < ox + CW && l[2] >= oz && l[2] < oz + CW && l[1] >= oy && l[1] < oy + SH).map(l => [l[0] - ox, l[1] - oy, l[2] - oz, l[3], l[4], l[5], l[6]]);
   const loots = p.loot.filter(l => l[0] >= ox && l[0] < ox + CW && l[2] >= oz && l[2] < oz + CW && l[1] >= oy && l[1] < oy + SH).map(l => [l[0] - ox, l[1] - oy, l[2] - oz]);
-  c = {x, s, z, cols, lights, loot: loots, biome: p.biome};
-  for (const e of W.vox[x + "," + s + "," + z] || []) applyEdit(c, e);
-  CACHE.set(key, c);
-  if (CACHE.size > 3000) CACHE.delete(CACHE.keys().next().value);
-  return c;
+  return {x, s, z, cols, lights, loot: loots, biome: p.biome};
 }
 const cellIfBuilt = (W, x, s, z) => CACHE.get(W.seed + "|" + x + "," + s + "," + z);
 function applyEdit(c, [x0, z0, x1, z1, y0, y1, id]) {
@@ -803,6 +807,23 @@ function applyEdit(c, [x0, z0, x1, z1, y0, y1, id]) {
   if (e) c.lights.push([(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2, e[0], e[1], e[2], e[3] * Math.cbrt((x1 - x0) * (z1 - z0) * (y1 - y0) / 64)]);
 }
 function edit(W, x, s, z, box) { applyEdit(cell(W, x, s, z), box); (W.vox[x + "," + s + "," + z] ||= []).push(box); }
+// A cell's edits are a log, and every shot adds to it. Once it's long, rewrite it as the end state of each column that
+// changed: a clear and its runs. Same result, and it stops growing with play. Returns the new list, or null if no shorter.
+function compact(W, x, s, z) {
+  const k = x + "," + s + "," + z, list = W.vox[k];
+  if (!list) return null;
+  const now = cell(W, x, s, z), base = build(W.seed, x, s, z), out = [];
+  for (let i = 0; i < CW * CW; i++) {
+    const a = now.cols[i], b = base.cols[i];
+    if (a === b || a.join() === b.join()) continue;
+    const lx = i % CW, lz = i / CW | 0;
+    out.push([lx, lz, lx + 1, lz + 1, 0, SH, 0]);
+    for (let j = 0; j < a.length; j += 3) if (a[j + 2]) out.push([lx, lz, lx + 1, lz + 1, a[j], a[j + 1], a[j + 2]]);
+  }
+  if (out.length >= list.length) return null;
+  W.vox[k] = out;
+  return out;
+}
 
 // Lay cells into view slots around the player's cell, nearest first. Slot (ox,oy,oz) covers [ox*C, ox*C+C) metres, and so on.
 // r: how far out; rv: how many storeys up and down; r2: storeys beyond the first above and below only reach this far out.
@@ -924,4 +945,4 @@ function rayBox(o, d, lo, hi) {
   return t0;
 }
 
-if (typeof module !== "undefined") module.exports = {U, CW, C, CH, SU, SH, GS, F0, FY, R, RV, M, DIRS, D6, BLOCKS, B, flow, rayBox, BIOMES, hash, sectorBiome, biome, link, sectorNeighbor, setRun, idAt, sectorPlan, cell, edit, layout, loose, blocked, move, raycast, HW, PH, STEP};
+if (typeof module !== "undefined") module.exports = {U, CW, C, CH, SU, SH, GS, F0, FY, R, RV, M, DIRS, D6, BLOCKS, B, flow, rayBox, BIOMES, hash, sectorBiome, biome, link, sectorNeighbor, setRun, idAt, sectorPlan, cell, edit, compact, layout, loose, blocked, move, raycast, HW, PH, STEP};

@@ -145,4 +145,14 @@ assert.strictEqual(idAt(cell(W, 0, 0, 0).cols[4 + 4 * CW], 11), B.brick);
   const paints = ["car red", "car blue", "car white", "car black", "car silver", "car green", "car yellow", "car teal"].filter(n => ids.has(B[n]));
   assert(paints.length >= 3, "car paints " + paints); for (const n of ["headlight", "taillight", "tyre", "chrome", "seat"]) assert(ids.has(B[n]), n);
 }
+{ // compacting a long edit log leaves the cell exactly as it was, and shorter
+  const W3 = {seed: 11, vox: {}}, rnd = (n) => Math.random() * n | 0;
+  for (let i = 0; i < 600; i++) { const x = 10 + rnd(6), z = 10 + rnd(6), y = rnd(38); M.edit(W3, 0, 0, 0, [x, z, x + 1 + rnd(2), z + 1, y, y + 1 + rnd(2), rnd(3) ? 0 : B.rubble]); }
+  const before = cell(W3, 0, 0, 0).cols.map(c => c.join("."));
+  const n0 = W3.vox["0,0,0"].length, out = M.compact(W3, 0, 0, 0);
+  assert(out && out.length < n0, "compact shrinks " + n0 + " -> " + (out && out.length));
+  const W4 = {seed: 11, vox: {"0,0,0": out}};
+  const after = M.cell(W4, 0, 0, 0).cols.map(c => c.join("."));
+  assert.deepStrictEqual(after, before);
+}
 console.log("hum ok");
