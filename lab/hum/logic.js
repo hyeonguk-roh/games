@@ -233,8 +233,8 @@ function uncanny(p, r, h, wall) {
     const ax = r() < .5 ? 0 : 1, at = far(), t = far();
     line(p, ax, at, t - 1, t, -1, 2, FY, FY + 18, B.trim); line(p, ax, at, t + 7, t + 8, -1, 2, FY, FY + 18, B.trim); line(p, ax, at, t - 1, t + 8, -1, 2, FY + 17, FY + 18, B.trim);
   }
-  if (r() < .22) {                                                    // stairs that go up into the ceiling
-    const ax = r() < .5 ? 0 : 1, at = far(), t = 30 + r() * 150 | 0, n = Math.ceil(h / 2);
+  if (r() < .22) {                                                    // stairs that go up toward the ceiling and stop
+    const ax = r() < .5 ? 0 : 1, at = far(), t = 30 + r() * 150 | 0, n = (h - 16) >> 1;   // top step 2 m under the ceiling (none in low rooms)
     for (let i = 0; i < n; i++) line(p, ax, at, t + i * 3, t + i * 3 + 3, 0, 8, FY, FY + 2 * (i + 1), B.carpet);
   }
   for (let i = r() < .3 ? 1 + (r() * 2 | 0) : 0; i > 0; i--) {     // a diagonal wall
@@ -645,7 +645,7 @@ function garage(c, p) {
   }
   if (c.k === 0) p.late.push(() => { for (let k = 0; k < GS - 1; k++) {   // ramps up to the next two decks, in voxels
     const b = k * SH;
-    vb(p, 250, 30, 278, 122, b + F0, b + SH, 0); vb(p, 250, 80, 278, 118, b + SH, b + SH + 30, 0);
+    vb(p, 250, 30, 278, 122, b + F0, b + SH, 0); vb(p, 250, 66, 278, 118, b + SH, b + SH + 30, 0);   // the deck above opens early enough to keep 2 m of headroom
     for (let i = 0; i < 40; i++) vb(p, 250, 40 + 2 * i, 278, 42 + 2 * i, b + F0 + i - 2, b + F0 + i + 1, B["concrete floor"]);
   } });
   return h;

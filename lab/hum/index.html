@@ -862,7 +862,8 @@ function viewmodel(dt, now, moving) {
   swayX += (Math.max(-.03, Math.min(.03, (yaw - lastYaw) * .6)) - swayX) * Math.min(1, dt * 8); swayY += (Math.max(-.03, Math.min(.03, (pitch - lastPitch) * .6)) - swayY) * Math.min(1, dt * 8);
   lastYaw = yaw; lastPitch = pitch;
   recoil *= Math.exp(-dt * 10);
-  const back = kickBack * Math.min(1, dt * 7); kickBack -= back; pitch -= back;   // the muzzle settles most of the way back swapT = Math.max(0, swapT - dt); swingAnim = Math.max(0, swingAnim - dt * 4); pumpT = Math.max(0, pumpT - dt);
+  const back = kickBack * Math.min(1, dt * 7); kickBack -= back; pitch -= back;   // the muzzle settles most of the way back
+  swapT = Math.max(0, swapT - dt); swingAnim = Math.max(0, swingAnim - dt * 4); pumpT = Math.max(0, pumpT - dt);
   const h = it.hip, a = it.ads || h, k = ads, bb = (1 - k) * (moving ? 1 : .25) * (1 - .8 * k);
   g.position.set(h[0] + (a[0] - h[0]) * k + Math.cos(bob * .5) * .008 * bb + swayX * (1 - k * .7),
     h[1] + (a[1] - h[1]) * k + Math.abs(Math.sin(bob * .5)) * .008 * bb - swayY * (1 - k * .7) - swapT * .5 - reloadK * .06,
@@ -1284,7 +1285,11 @@ function frame(now) {
   for (const l of tracers) l.material.opacity *= Math.exp(-dt * 30);
   // When something hunting is close the lights falter, the edges of sight close in, your heart is loud, and if it's
   // behind you, you hear it breathe.
-  if ((dimT -= dt) <= 0) { if (Math.random() < prox * .6) { UNI.dim.value = .12 + Math.random() * .5; dimT = .04 + Math.random() * .12; } else { UNI.dim.value = 1; dimT = .1 + Math.random() * .4; } }
+  const falter = mobs.some(e => !e.dead && e.hunting && e.sees && Math.hypot(e.p[0] - p[0], e.p[2] - p[2]) < 10);   // only when it's in the room with you
+  if ((dimT -= dt) <= 0) {
+    if (falter && Math.random() < .35) { UNI.dim.value = .3 + Math.random() * .35; dimT = .06 + Math.random() * .1; tone(120, 118, dimT, "sawtooth", .05, 900); burst(.02, 6000, .12); }
+    else { UNI.dim.value = 1; dimT = .15 + Math.random() * .5; }
+  }
   UNI.dread.value += (prox - UNI.dread.value) * Math.min(1, dt * 2);
   if (playing && prox > .25 && (hbT -= dt) <= 0) { hbT = 1.15 - prox * .6; tone(58, 40, .14, "sine", .35 * prox, 300); tone(52, 36, .14, "sine", .28 * prox, 300, .2); }
   if (playing && behind < 6 && (brT -= dt) <= 0) { brT = 2.2 + Math.random(); breath(1 - behind / 6); }
