@@ -195,5 +195,18 @@
   "by": "lab agency",
   "accent": "#7be0ff",
   "trend": "Self-replicating probe incrementals (Von Neumann, itch.io New & Popular web #12) - https://itch.io/games/new-and-popular/platform-web"
+ },
+ {
+  "slug": "riveted",
+  "title": "Riveted",
+  "pitch": "Build a war machine part by part on a grid, then fight with it. Enemy fire breaks off parts, anything cut off from your core falls away, and reactors blow up their neighbours. Win to unlock parts and raise your budget.",
+  "tags": [
+   "builder",
+   "arena",
+   "shooter"
+  ],
+  "added": "2026-12-17",
+  "by": "owner session",
+  "accent": "#7cc79a"
  }
 ]

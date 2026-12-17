@@ -1,0 +1,488 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Riveted</title>
+<style>
+@import url("https://cdn.jsdelivr.net/npm/@fontsource/bricolage-grotesque@5.3.0/400.css");
+@import url("https://cdn.jsdelivr.net/npm/@fontsource/bricolage-grotesque@5.3.0/800.css");
+@import url("https://cdn.jsdelivr.net/npm/@fontsource/jetbrains-mono@5.2.8/400.css");
+:root{--bg:#eef0f4;--ink:#4a4f63;--dim:#8f94a8;--line:#d9dce6;--card:#f8f9fb;--a:#6fbf91;--bad:#e97f8f}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--ink);font:1rem/1.4 "Bricolage Grotesque",system-ui,sans-serif;-webkit-user-select:none;user-select:none;touch-action:none}
+.mono{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.72rem;letter-spacing:.08em;text-transform:uppercase}
+button{font:inherit;color:inherit;cursor:pointer}
+canvas{display:block}
+#arena{position:fixed;inset:0;cursor:crosshair}
+.screen{position:fixed;inset:0;display:none}.screen.on{display:flex}
+/* garage */
+#garage{gap:18px;padding:18px;align-items:stretch;justify-content:center;background:var(--bg)}
+.col{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:8px}
+#parts{width:220px;overflow:auto}
+.part{display:flex;align-items:center;gap:10px;padding:7px 9px;border:1px solid var(--line);border-radius:10px;background:#fff;text-align:left}
+.part i{width:16px;height:16px;border-radius:4px;flex:none;border:2px solid #0002}
+.part span{flex:1}.part b{font-weight:400;color:var(--dim)}
+.part[aria-pressed=true]{border-color:var(--ink);box-shadow:0 0 0 2px var(--ink) inset}
+.part:disabled{opacity:.4;cursor:default}
+#mid{flex:1;max-width:640px;align-items:center}
+#gridc{touch-action:none;border-radius:12px;max-width:100%}
+#info{width:250px}
+h1{margin:0;font-size:2.4rem;font-weight:800;letter-spacing:-.04em;line-height:1}
+.row{display:flex;justify-content:space-between;gap:8px;border-bottom:1px dashed var(--line);padding:3px 0}
+.row b{font-weight:400}
+.big{padding:.8rem 1rem;border:0;border-radius:12px;background:var(--ink);color:#fff;font-weight:800;font-size:1.15rem}
+.big:disabled{opacity:.4}
+.small{padding:.35rem .7rem;border:1px solid var(--line);border-radius:999px;background:#fff}
+.small[aria-pressed=true]{border-color:var(--a);color:#3d8c62}
+.tools{display:flex;gap:6px;flex-wrap:wrap;justify-content:center}
+#desc{min-height:3.6em;color:var(--dim);font-size:.9rem}
+.over{color:var(--bad)}
+/* fight hud */
+#hud{position:fixed;top:12px;left:14px;right:14px;display:none;justify-content:space-between;align-items:flex-start;pointer-events:none}
+#hud.on{display:flex}#hud button{pointer-events:auto}
+#stamp{position:fixed;left:50%;top:40%;transform:translate(-50%,-50%);text-align:center;pointer-events:none;opacity:0}
+#stamp.go{animation:stamp 1.3s ease-out forwards}
+#stamp h2{margin:0;font-size:clamp(2.6rem,9vw,5rem);font-weight:800;letter-spacing:-.04em}
+@keyframes stamp{0%{opacity:0;transform:translate(-50%,-50%) scale(1.4)}15%{opacity:1;transform:translate(-50%,-50%) scale(1)}75%{opacity:1}100%{opacity:0}}
+.modal{position:fixed;inset:0;display:none;place-items:center;background:#eef0f4cc;z-index:5}.modal.on{display:grid}
+.modal .col{max-width:420px;text-align:center;align-items:center;padding:24px}
+#stick{position:fixed;width:110px;height:110px;margin:-55px 0 0 -55px;border-radius:50%;border:2px solid #4a4f6333;display:none;pointer-events:none}
+#stick i{position:absolute;left:35px;top:35px;width:40px;height:40px;border-radius:50%;background:#4a4f6333}
+@media (max-width:900px){#garage{flex-direction:column;justify-content:flex-start;overflow:auto;padding:10px;gap:10px;touch-action:pan-y}#garage .col{flex:none}#parts{width:auto;flex-direction:row;flex-wrap:wrap}.part{flex:1 1 140px}#info{width:auto}#mid{max-width:none}}
+@media (prefers-reduced-motion:reduce){*{animation-duration:.01ms!important}}
+</style>
+</head>
+<body>
+<canvas id="arena"></canvas>
+<div id="stick"><i></i></div>
+
+<div class="screen on" id="garage">
+  <div class="col" id="parts"><div class="mono" style="color:var(--dim)">Parts</div></div>
+  <div class="col" id="mid">
+    <h1>Riveted</h1>
+    <div class="mono" style="color:var(--dim)" id="roundLine"></div>
+    <canvas id="gridc"></canvas>
+    <div class="tools">
+      <button class="small" id="bRot" title="Rotate (R)">Rotate ↻</button>
+      <button class="small" id="bMirror" aria-pressed="true" title="Mirror (M)">Mirror</button>
+      <button class="small" id="bClear">Clear</button>
+      <button class="small" id="bSound" aria-pressed="true">Sound</button>
+    </div>
+    <div id="desc"></div>
+  </div>
+  <div class="col" id="info">
+    <div class="mono" style="color:var(--dim)">Your machine</div>
+    <div id="stats"></div>
+    <div style="flex:1"></div>
+    <div class="mono" style="color:var(--dim)" id="next"></div>
+    <button class="big" id="bFight">Fight</button>
+    <div class="mono" style="color:var(--dim);line-height:1.7">Click to place · right-click to remove · R rotate<br>In the fight: WASD drive · mouse aims · hold click to fire</div>
+  </div>
+</div>
+
+<div id="hud" class="mono"><div id="hudL"></div><div style="display:flex;gap:8px;align-items:center"><span id="hudR"></span><button class="small" id="bQuit">Garage</button></div></div>
+<div id="stamp"><h2 id="sT"></h2><div class="mono" id="sS"></div></div>
+<div class="modal" id="mEnd"><div class="col"><h1 id="eT"></h1><p id="eS"></p><button class="big" id="bBack">Back to the garage</button></div></div>
+
+<script src="logic.js"></script>
+<script>
+"use strict";
+const R = Riveted, $ = id => document.getElementById(id), RM = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const S = 26, C = R.C, TAU = Math.PI * 2, ARENA = 2600;
+const rand = (a, b) => a + Math.random() * (b - a);
+const shade = (hex, f) => { const n = parseInt(hex.slice(1), 16), m = v => Math.round(f < 0 ? v * (1 + f) : v + (255 - v) * f); return `rgb(${m(n >> 16)},${m(n >> 8 & 255)},${m(n & 255)})`; };
+
+// ---------- sound (synth) ----------
+const SFX = (() => {
+  let ac = null, master = null, muted = localStorage.getItem("riveted-muted") === "1"; const last = {};
+  const init = () => { if (ac) return; const A = window.AudioContext || window.webkitAudioContext; if (!A) return; ac = new A(); master = ac.createGain(); master.gain.value = .4; master.connect(ac.destination); };
+  addEventListener("pointerdown", init); addEventListener("keydown", init);
+  function tone(f0, f1, dur, type = "sine", vol = .2, delay = 0) { if (muted || !ac) return; const t = ac.currentTime + delay, o = ac.createOscillator(), g = ac.createGain();
+    o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + dur); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.0008, t + dur); o.connect(g).connect(master); o.start(t); o.stop(t + dur + .03); }
+  function noise(dur, vol = .2, hp = 600) { if (muted || !ac) return; const n = Math.floor(ac.sampleRate * dur), b = ac.createBuffer(1, n, ac.sampleRate), d = b.getChannelData(0);
+    for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 2); const s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(); f.type = "highpass"; f.frequency.value = hp; g.gain.value = vol; s.buffer = b; s.connect(f).connect(g).connect(master); s.start(); }
+  const gate = (k, ms) => { const n = performance.now(); if (n - (last[k] || 0) < ms) return false; last[k] = n; return true; };
+  const lib = {
+    place: p => tone(420 * p, 300 * p, .06, "triangle", .2), erase: () => tone(300, 160, .07, "triangle", .15), bad: () => gate("bad", 120) && tone(160, 140, .08, "square", .06),
+    gun: () => gate("gun", 50) && (tone(300 + Math.random() * 30, 120, .06, "triangle", .07), noise(.03, .03, 2500)),
+    cannon: () => gate("cannon", 80) && (tone(120, 40, .3, "sine", .3), noise(.18, .14, 200)),
+    missile: () => gate("missile", 80) && noise(.25, .06, 1200), laser: () => gate("laser", 90) && tone(1500, 1300, .09, "sawtooth", .025),
+    hit: () => gate("hit", 30) && tone(900 + Math.random() * 300, 500, .035, "square", .035),
+    shield: () => gate("shield", 60) && tone(1300, 1700, .06, "sine", .05),
+    crack: s => gate("crack", 40) && (tone(500 - 200 * s, 120, .09 + .08 * s, "square", .08 + .05 * s), noise(.08 + .1 * s, .08 + .08 * s, 700)),
+    sever: n => { tone(180, 50, .25 + Math.min(.4, n * .03), "sine", .3); noise(.2 + Math.min(.3, n * .02), .14, 250); },
+    boom: () => { tone(140, 32, .6, "sine", .45); noise(.45, .22, 160); },
+    win: () => [523, 659, 784, 1047].forEach((f, i) => tone(f, f, .16, "triangle", .12, i * .08)),
+    lose: () => tone(330, 60, .9, "sawtooth", .15), go: () => { tone(220, 440, .2, "triangle", .15); tone(330, 660, .25, "triangle", .12, .1); },
+  };
+  return { play(n, a) { try { lib[n] && lib[n](a); } catch (e) {} }, get muted() { return muted; }, toggle() { muted = !muted; localStorage.setItem("riveted-muted", muted ? "1" : "0"); return muted; } };
+})();
+
+// ---------- save ----------
+const SAVE = "riveted-1";
+let save = (() => { try { const s = JSON.parse(localStorage.getItem(SAVE)); if (s && s.cells && s.cells[R.CORE]) return s; } catch (e) {} return null; })()
+  || { wins: 0, cells: Object.assign(R.blank(), { "4,3": { p: "gun", d: 0 }, "3,4": { p: "armor", d: 0 }, "5,4": { p: "armor", d: 0 }, "4,5": { p: "engine", d: 0 } }) };
+const store = () => localStorage.setItem(SAVE, JSON.stringify(save));
+
+// ---------- drawing a part (same in the garage and the fight) ----------
+function drawCell(c, part, d, x, y, s, edge, flash, extra) {
+  const P = R.PARTS[part], col = flash > .5 ? "#ffffff" : P.color, dk = shade(P.color, -.35), h = s / 2;
+  c.save(); c.translate(x, y);
+  c.fillStyle = col; c.strokeStyle = edge || dk; c.lineWidth = Math.max(1.5, s * .09); c.lineJoin = "round";
+  c.beginPath(); c.rect(-h + .5, -h + .5, s - 1, s - 1); c.fill(); c.stroke();
+  c.fillStyle = dk; c.strokeStyle = dk; c.lineWidth = Math.max(1.2, s * .08);
+  const rot = a => c.rotate(a);
+  if (part === "core") { c.beginPath(); c.arc(0, 0, s * .3, 0, TAU); c.fill(); c.save(); rot(d * Math.PI / 2); c.fillRect(-s * .08, -h * 1.05, s * .16, h * .7); c.restore(); }
+  else if (part === "armor") { c.strokeRect(-s * .22, -s * .22, s * .44, s * .44); }
+  else if (part === "gun") { rot(d * Math.PI / 2); c.fillRect(-s * .12, -h * 1.45, s * .24, h * 1.3); c.beginPath(); c.arc(0, 0, s * .18, 0, TAU); c.fill(); }
+  else if (part === "cannon") { rot(d * Math.PI / 2); c.fillRect(-s * .23, -h * 1.5, s * .46, h * 1.4); c.beginPath(); c.arc(0, 0, s * .28, 0, TAU); c.fill(); }
+  else if (part === "laser") { rot(d * Math.PI / 2); c.fillRect(-s * .07, -h * 1.6, s * .14, h * 1.5); c.beginPath(); c.arc(0, -h * 1.6, s * .1, 0, TAU); c.fillStyle = "#ffffff"; c.fill(); c.fillStyle = dk; c.beginPath(); c.arc(0, 0, s * .16, 0, TAU); c.fill(); }
+  else if (part === "missile") { rot(d * Math.PI / 2); for (const o of [-.2, .2]) c.fillRect(o * s - s * .1, -h * 1.15, s * .2, h * 1.2); }
+  else if (part === "turret") { c.beginPath(); c.arc(0, 0, s * .3, 0, TAU); c.fill(); rot(extra === undefined ? d * Math.PI / 2 : extra); c.fillRect(-s * .09, -h * 1.4, s * .18, h * 1.2); }
+  else if (part === "engine") { for (const o of [-.22, 0, .22]) c.fillRect(-s * .3, o * s - s * .05, s * .6, s * .1); }
+  else if (part === "reactor") { c.beginPath(); c.arc(0, 0, s * .28, 0, TAU); c.stroke(); c.beginPath(); c.arc(0, 0, s * .12, 0, TAU); c.fill(); }
+  else if (part === "shield") { c.beginPath(); c.arc(0, 0, s * .3, 0, TAU); c.stroke(); c.beginPath(); c.arc(0, 0, s * .16, 0, TAU); c.stroke(); }
+  else if (part === "repair") { c.fillRect(-s * .08, -s * .28, s * .16, s * .56); c.fillRect(-s * .28, -s * .08, s * .56, s * .16); }
+  c.restore();
+}
+
+// ---------- garage ----------
+const gc = $("gridc"), gx = gc.getContext("2d"), N = R.N;
+let sel = "armor", dir = 0, mirror = true, hover = null, paint = null, GS = 52;
+const ORDER = ["armor", "gun", "engine", "turret", "cannon", "reactor", "repair", "laser", "missile", "shield"];
+function sizeGrid() { const DPR = Math.min(2, devicePixelRatio || 1); GS = Math.max(30, Math.min(56, Math.floor(Math.min($("mid").clientWidth - 30, innerHeight - 260) / N))); gc.width = GS * N * DPR; gc.height = GS * N * DPR; gc.style.width = gc.style.height = GS * N + "px"; gx.setTransform(DPR, 0, 0, DPR, 0, 0); drawGarage(); }
+function budget() { return R.budgetFor(save.wins); }
+function garageUI() {
+  const al = R.unlocked(save.wins), el = $("parts"); el.querySelectorAll(".part").forEach(b => b.remove());
+  for (const p of [...ORDER, "erase"]) {
+    const b = document.createElement("button"); b.className = "part"; const P = R.PARTS[p];
+    b.innerHTML = p === "erase" ? `<i style="background:#fff"></i><span>Remove</span><b class="mono"></b>` : `<i style="background:${P.color}"></i><span>${P.name}</span><b class="mono">${al.includes(p) ? P.cost : "round " + (R.UNLOCK[p] + 1)}</b>`;
+    b.disabled = p !== "erase" && !al.includes(p); b.setAttribute("aria-pressed", sel === p);
+    b.onclick = () => { sel = p; garageUI(); showDesc(p); }; b.onmouseenter = () => showDesc(p);
+    el.append(b);
+  }
+  const st = R.stats(save.cells), B = budget(), over = st.cost > B;
+  const row = (k, v, cls = "") => `<div class="row"><span>${k}</span><b class="${cls}">${v}</b></div>`;
+  $("stats").innerHTML = row("Parts cost", `${st.cost} / ${B}`, over ? "over" : "") + row("Toughness", Math.round(st.hp)) + row("Firepower", Math.round(st.dps) + "/s") +
+    row("Top speed", st.speed) + row("Turning", st.turn.toFixed(1)) + row("Mass", st.mass);
+  const e = R.enemiesFor(save.wins), nu = ORDER.find(p => R.UNLOCK[p] === save.wins + 1);
+  $("roundLine").textContent = `Round ${save.wins + 1} · ${e.count} enem${e.count > 1 ? "ies" : "y"}`;
+  $("next").textContent = (nu ? `Win to unlock: ${R.PARTS[nu].name}. ` : "") + `Win to raise your budget to ${R.budgetFor(save.wins + 1)}.`;
+  $("bFight").disabled = over; $("bFight").textContent = over ? "Over budget" : "Fight";
+}
+function showDesc(p) { $("desc").textContent = p === "erase" ? "Remove a part. Anything that hung off it comes away too." : `${R.PARTS[p].name}: ${R.PARTS[p].desc} Toughness ${R.PARTS[p].hp}, mass ${R.PARTS[p].mass}.`; }
+function drawGarage() {
+  const c = gx; c.clearRect(0, 0, GS * N, GS * N); c.fillStyle = "#ffffff"; c.fillRect(0, 0, GS * N, GS * N);
+  c.fillStyle = "#dcdfe8"; for (let x = 0; x < N; x++) for (let y = 0; y < N; y++) { c.beginPath(); c.arc(x * GS + GS / 2, y * GS + GS / 2, 2, 0, TAU); c.fill(); }
+  c.fillStyle = "#4a4f6322"; c.font = "500 11px 'JetBrains Mono',monospace"; c.textAlign = "center"; c.fillText("FRONT ▲", GS * N / 2, 12);
+  for (const [k, cell] of Object.entries(save.cells)) { const [x, y] = R.xy(k); drawCell(c, cell.p, cell.d, x * GS + GS / 2, y * GS + GS / 2, GS * .9, null, 0); }
+  if (hover && sel !== "erase") for (const [x, y, d] of ghostSpots(hover[0], hover[1])) {
+    const okk = R.canPlace(save.cells, x, y, sel, budget()) || (save.cells[R.key(x, y)] && save.cells[R.key(x, y)].p === sel);
+    c.globalAlpha = .5; drawCell(c, sel, d, x * GS + GS / 2, y * GS + GS / 2, GS * .9, okk ? null : "#e97f8f", 0); c.globalAlpha = 1;
+    if (!okk) { c.strokeStyle = "#e97f8f"; c.lineWidth = 2; c.strokeRect(x * GS + 3, y * GS + 3, GS - 6, GS - 6); }
+  }
+}
+const mirD = d => d === 1 ? 3 : d === 3 ? 1 : d;
+function ghostSpots(x, y) { const out = [[x, y, dir]]; const mx = 2 * C - x; if (mirror && mx !== x) out.push([mx, y, mirD(dir)]); return out; }
+function placeAt(x, y) {
+  let did = false;
+  for (const [px, py, d] of ghostSpots(x, y)) {
+    const k = R.key(px, py), cur = save.cells[k];
+    if (cur && cur.p === sel) { if (cur.d !== d && R.PARTS[sel].aim) { cur.d = d; did = true; } continue; }
+    if (R.canPlace(save.cells, px, py, sel, budget())) { save.cells[k] = { p: sel, d }; did = true; }
+  }
+  if (did) { SFX.play("place", 1 + Math.random() * .1); store(); garageUI(); } else if (!paint || !paint.moved) SFX.play("bad");
+  drawGarage();
+}
+function eraseAt(x, y) { let did = false; for (const [px, py] of ghostSpots(x, y)) { const k = R.key(px, py); if (save.cells[k] && k !== R.CORE) { save.cells = R.remove(save.cells, k); did = true; } } if (did) { SFX.play("erase"); store(); garageUI(); } drawGarage(); }
+const cellOf = e => { const r = gc.getBoundingClientRect(); const x = Math.floor((e.clientX - r.left) / GS), y = Math.floor((e.clientY - r.top) / GS); return R.inGrid(x, y) ? [x, y] : null; };
+gc.addEventListener("pointerdown", e => { const p = cellOf(e); if (!p) return; gc.setPointerCapture(e.pointerId); paint = { er: e.button === 2 || sel === "erase", last: p.join(), moved: false }; (paint.er ? eraseAt : placeAt)(...p); });
+gc.addEventListener("pointermove", e => { const p = cellOf(e); hover = p; if (paint && p && p.join() !== paint.last) { paint.last = p.join(); paint.moved = true; (paint.er ? eraseAt : placeAt)(...p); } else drawGarage(); });
+gc.addEventListener("pointerup", () => paint = null); gc.addEventListener("pointerleave", () => { hover = null; drawGarage(); });
+gc.addEventListener("contextmenu", e => e.preventDefault());
+const rotate = () => { dir = (dir + 1) % 4; SFX.play("place", 1.3); drawGarage(); };
+$("bRot").onclick = rotate;
+$("bMirror").onclick = () => { mirror = !mirror; $("bMirror").setAttribute("aria-pressed", mirror); drawGarage(); };
+$("bClear").onclick = () => { save.cells = R.blank(); store(); garageUI(); drawGarage(); };
+$("bSound").onclick = () => $("bSound").setAttribute("aria-pressed", !SFX.toggle()); $("bSound").setAttribute("aria-pressed", !SFX.muted);
+$("bFight").onclick = () => startFight();
+
+// ---------- fight ----------
+const cv = $("arena"), ctx = cv.getContext("2d");
+let W = 0, H = 0, DPR = 1; function resize() { DPR = Math.min(2, devicePixelRatio || 1); W = innerWidth; H = innerHeight; cv.width = W * DPR; cv.height = H * DPR; if ($("garage").classList.contains("on")) sizeGrid(); }
+addEventListener("resize", resize);
+let F = null; // the fight
+const input = { keys: new Set(), mx: 0, my: 0, firing: false, stick: null, aim: null };
+
+function build(design, team, x, y, a) {
+  const cells = new Map();
+  for (const [k, c] of Object.entries(design)) { const [gx_, gy_] = R.xy(k), P = R.PARTS[c.p]; cells.set(k, { p: c.p, d: c.d, gx: gx_, gy: gy_, hp: P.hp, max: P.hp, cd: Math.random() * .4, flash: 0, ta: a }); }
+  const m = { cells, team, x, y, a, vx: 0, vy: 0, alive: true, shield: 0, shieldT: -9, beams: [], edge: team ? "#c7738a" : "#3d8c62", strafe: Math.random() < .5 ? 1 : -1 };
+  refresh(m); m.shield = m.shieldMax; return m;
+}
+function plain(m) { const o = {}; for (const [k, c] of m.cells) o[k] = { p: c.p, d: c.d }; return o; }
+function refresh(m) { // recompute after a part breaks: mass, speed, power, shield cover, preferred range
+  const pl = plain(m); m.st = R.stats(pl); let r = 0, fx = 0, fy = 0, pref = Infinity, reach = 0, shields = [];
+  for (const [k, c] of m.cells) {
+    r = Math.max(r, Math.hypot(c.gx - C, c.gy - C)); c.boost = R.boosted(pl, k); c.power = R.powered(pl, k);
+    const P = R.PARTS[c.p], Wp = R.WEAPON[c.p];
+    if (P.aim === "fixed" || c.p === "core") { fx += Math.cos(c.d * Math.PI / 2); fy += Math.sin(c.d * Math.PI / 2); }
+    if (Wp) { pref = Math.min(pref, Wp.range * .62); reach = Math.max(reach, Wp.range); }
+    if (c.p === "shield") shields.push(c);
+  }
+  for (const c of m.cells.values()) c.covered = shields.some(s => Math.max(Math.abs(s.gx - c.gx), Math.abs(s.gy - c.gy)) <= 2);
+  m.shields = shields; m.shieldMax = 60 * shields.length; m.shield = Math.min(m.shield, m.shieldMax);
+  m.rad = (r + 1) * S; m.face = Math.atan2(fy, fx); m.pref = isFinite(pref) ? pref : 260; m.reach = reach || 400;
+  m.turrets = [...m.cells.values()].some(c => c.p === "turret");
+}
+function startFight() {
+  const e = R.enemiesFor(save.wins), al = R.unlocked(save.wins + 1);
+  F = { time: 0, me: null, foes: [], shots: [], parts: [], debris: [], pops: [], trauma: 0, stop: 0, over: false, cam: { x: ARENA / 2, y: ARENA / 2, z: 1 }, lost: 0, broke: 0 };
+  F.me = build(save.cells, 0, ARENA / 2, ARENA / 2, -Math.PI / 2);
+  for (let i = 0; i < e.count; i++) { const a = -Math.PI / 2 + (i - (e.count - 1) / 2) * .9 + Math.PI, d = rand(650, 850);
+    F.foes.push(build(R.enemy(e.budget, R.rng((Math.random() * 1e9) | 0), al), 1, ARENA / 2 + Math.cos(a) * d, ARENA / 2 + Math.sin(a) * d, a + Math.PI)); }
+  $("garage").classList.remove("on"); $("hud").classList.add("on"); $("mEnd").classList.remove("on");
+  stamp(`Round ${save.wins + 1}`, `${e.count} enem${e.count > 1 ? "ies" : "y"} · fight`); SFX.play("go");
+}
+function stamp(t, s) { $("sT").textContent = t; $("sS").textContent = s; const el = $("stamp"); el.classList.remove("go"); void el.offsetWidth; el.classList.add("go"); }
+const machines = () => [F.me, ...F.foes].filter(m => m.alive);
+function cellPos(m, c) { const lx = (c.gx - C) * S, ly = (c.gy - C) * S, th = m.a + Math.PI / 2, co = Math.cos(th), si = Math.sin(th); return [m.x + lx * co - ly * si, m.y + lx * si + ly * co]; }
+function cellAt(m, x, y, pad = 0) { // which part of machine m is at world point x,y
+  const dx = x - m.x, dy = y - m.y; if (dx * dx + dy * dy > (m.rad + pad) ** 2) return null;
+  const th = -(m.a + Math.PI / 2), co = Math.cos(th), si = Math.sin(th), lx = dx * co - dy * si, ly = dx * si + dy * co;
+  const k = R.key(Math.round(lx / S) + C, Math.round(ly / S) + C); return m.cells.has(k) ? k : null;
+}
+function shake(v) { if (!RM) F.trauma = Math.min(1, F.trauma + v); }
+function burst(x, y, col, n, sp, life = .5, size = 3) { n = RM ? Math.ceil(n / 3) : n; for (let i = 0; i < n && F.parts.length < 900; i++) { const a = rand(0, TAU), s = rand(.3, 1) * sp; F.parts.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life, max: life, col, s: size * rand(.6, 1.3) }); } }
+function pop(x, y, txt, col, size = 16) { if (F.pops.length > 30) F.pops.shift(); F.pops.push({ x, y, txt, col, size, life: 1 }); }
+function chunk(m, c, x, y, push) { // a part comes loose and tumbles away
+  const a = Math.atan2(y - m.y, x - m.x), sp = push ? rand(60, 160) : rand(20, 60);
+  F.debris.push({ p: c.p, d: c.d, x, y, vx: m.vx * .6 + Math.cos(a) * sp, vy: m.vy * .6 + Math.sin(a) * sp, a: m.a + Math.PI / 2, va: rand(-3, 3), life: 1.6, max: 1.6 });
+}
+function hurt(m, k, dmg, by) {
+  const c = m.cells.get(k); if (!c || !m.alive) return;
+  if (m.shield > 0 && c.covered) { const take = Math.min(m.shield, dmg); m.shield -= take; dmg -= take; m.shieldT = F.time; m.shieldHit = F.time; if (by === F.me) SFX.play("shield"); if (dmg <= 0) return; }
+  c.hp -= dmg; c.flash = 1;
+  if (by === F.me) SFX.play("hit");
+  if (c.hp <= 0) breakCell(m, k, by);
+}
+function breakCell(m, k, by) {
+  const c = m.cells.get(k); if (!c) return; const [x, y] = cellPos(m, c);
+  m.cells.delete(k); chunk(m, c, x, y, true);
+  burst(x, y, R.PARTS[c.p].color, 12, 200, .5, 4); burst(x, y, "#ffffff", 4, 120, .25, 3);
+  if (m === F.me) F.lost++; else if (by === F.me) F.broke++;
+  if (k === R.CORE) { destroy(m, by); return; }
+  SFX.play("crack", 0); shake(m === F.me ? .12 : .06);
+  // cut off from the core: everything beyond falls away
+  const keep = R.connected(plain(m)); let n = 0;
+  for (const [j, cc] of [...m.cells]) if (!keep.has(j)) { const [px, py] = cellPos(m, cc); m.cells.delete(j); chunk(m, cc, px, py, false); burst(px, py, R.PARTS[cc.p].color, 4, 80, .4, 3); n++; }
+  if (n) { if (m === F.me) F.lost += n; else if (by === F.me) F.broke += n; SFX.play("sever", n); shake(Math.min(.5, .12 + n * .03)); if (n >= 3) { F.stop = Math.max(F.stop, .05); pop(m.x, m.y - m.rad - 10, `${n} parts torn off`, m === F.me ? "#c7738a" : "#4a4f63", 14 + Math.min(12, n)); } }
+  refresh(m);
+  if (c.p === "reactor") explode(x, y, S * 1.9, 42, by);
+}
+function explode(x, y, r, dmg, by) { // reactors go off: everything nearby takes a hit, whoever it belongs to
+  burst(x, y, "#efa3a3", 26, 340, .6, 5); burst(x, y, "#e9cf86", 12, 220, .4, 4); F.rings = F.rings || []; F.rings.push({ x, y, r, life: .3 });
+  SFX.play("boom"); shake(.35); F.stop = Math.max(F.stop, .06);
+  const hits = []; for (const m of machines()) for (const [k, c] of m.cells) { const [cx, cy] = cellPos(m, c); if ((cx - x) ** 2 + (cy - y) ** 2 < r * r) hits.push([m, k]); }
+  for (const [m, k] of hits) hurt(m, k, dmg, by);
+}
+function destroy(m, by) {
+  m.alive = false;
+  for (const c of m.cells.values()) { const [x, y] = cellPos(m, c); chunk(m, c, x, y, true); }
+  m.cells.clear(); burst(m.x, m.y, "#ffffff", 30, 420, .7, 5); burst(m.x, m.y, m.team ? "#efa3a3" : "#7cc79a", 40, 360, 1, 5);
+  F.rings = F.rings || []; F.rings.push({ x: m.x, y: m.y, r: 140, life: .4 });
+  SFX.play("boom"); shake(.8); F.stop = Math.max(F.stop, .13);
+  if (m === F.me) { setTimeout(() => endFight(false), 1100); return; }
+  pop(m.x, m.y - 30, "Destroyed", "#4a4f63", 26);
+  if (F.foes.every(f => !f.alive)) setTimeout(() => endFight(true), 1000);
+}
+function endFight(won) {
+  if (!F || F.over) return; F.over = true;
+  const before = R.budgetFor(save.wins), nu = ORDER.find(p => R.UNLOCK[p] === save.wins + 1);
+  if (won) { save.wins++; store(); SFX.play("win"); } else SFX.play("lose");
+  $("eT").textContent = won ? `Round ${save.wins} cleared` : "Wrecked";
+  $("eS").textContent = won ? `You tore ${F.broke} parts off them and lost ${F.lost}. Budget ${before} → ${R.budgetFor(save.wins)}.` + (nu ? ` New part: ${R.PARTS[nu].name}.` : "")
+    : `You tore ${F.broke} parts off them and lost ${F.lost}. Rebuild and try round ${save.wins + 1} again. Nothing is lost.`;
+  $("mEnd").classList.add("on");
+}
+function backToGarage() { F = null; $("mEnd").classList.remove("on"); $("hud").classList.remove("on"); $("garage").classList.add("on"); garageUI(); sizeGrid(); }
+$("bBack").onclick = backToGarage; $("bQuit").onclick = () => { if (F && !F.over) { F.over = true; } backToGarage(); };
+
+function fireWeapons(m, dt, firing, ax, ay) {
+  m.beams.length = 0;
+  for (const [k, c] of m.cells) {
+    const Wp = R.WEAPON[c.p]; if (!Wp) continue;
+    const [x, y] = cellPos(m, c);
+    if (c.p === "turret") { const want = Math.atan2(ay - y, ax - x); c.ta += Math.max(-6 * dt, Math.min(6 * dt, norm(want - c.ta))); }
+    if (!firing) { c.cd = Math.max(0, c.cd - dt); continue; }
+    const ang = c.p === "turret" ? c.ta : m.a + c.d * Math.PI / 2, ca = Math.cos(ang), sa = Math.sin(ang), boost = c.boost ? 1.6 : 1;
+    if (c.p === "laser") { if (c.power) laser(m, x + ca * S * .7, y + sa * S * .7, ang, Wp, dt * boost); continue; }
+    c.cd -= dt * boost; if (c.cd > 0) continue; c.cd = Math.max(c.cd + 1 / Wp.rate, -.05);
+    const kind = c.p === "cannon" ? "shell" : c.p === "missile" ? "missile" : "bullet", sp = Wp.spd * (kind === "missile" ? .6 : 1), sx = x + ca * S * .8, sy = y + sa * S * .8;
+    F.shots.push({ kind, x: sx, y: sy, vx: ca * sp + m.vx * .3, vy: sa * sp + m.vy * .3, dmg: Wp.dmg, team: m.team, owner: m, life: Wp.range / Wp.spd * (kind === "missile" ? 1.6 : 1), r: kind === "shell" ? 7 : kind === "missile" ? 5 : 3.5, spd: Wp.spd });
+    if (Wp.recoil) { m.vx -= ca * Wp.recoil; m.vy -= sa * Wp.recoil; }
+    if (m === F.me) { SFX.play(kind === "shell" ? "cannon" : kind === "missile" ? "missile" : "gun"); burst(sx, sy, "#ffffff", 2, 120, .08, 3); if (kind === "shell") shake(.08); }
+  }
+}
+const norm = a => ((a + Math.PI) % TAU + TAU) % TAU - Math.PI;
+function laser(m, x, y, ang, Wp, dt) {
+  const ca = Math.cos(ang), sa = Math.sin(ang); let end = Wp.range, hit = null;
+  outer: for (let t = 0; t < Wp.range; t += 8) { const px = x + ca * t, py = y + sa * t; for (const o of machines()) if (o.team !== m.team) { const k = cellAt(o, px, py); if (k) { hit = [o, k]; end = t; break outer; } } }
+  if (hit) { hurt(hit[0], hit[1], Wp.dps * dt, m); if (Math.random() < .3) burst(x + ca * end, y + sa * end, "#eda6c5", 1, 120, .2, 3); }
+  m.beams.push([x, y, x + ca * end, y + sa * end]); if (m === F.me) SFX.play("laser");
+}
+function drive(m, dt, mx, my, face) { // thrust against mass sets speed and turning
+  const sp = m.st.speed, k = Math.min(1, dt * (1.5 + 3 * Math.min(1, m.st.thrust / m.st.mass)));
+  m.vx += (mx * sp - m.vx) * k; m.vy += (my * sp - m.vy) * k;
+  const turn = m.st.turn * dt; m.a += Math.max(-turn, Math.min(turn, norm(face - m.a)));
+}
+function think(m, dt) {
+  const t = F.me; if (!t.alive) { drive(m, dt, 0, 0, m.a); fireWeapons(m, dt, false, m.x, m.y); return; }
+  const dx = t.x - m.x, dy = t.y - m.y, d = Math.hypot(dx, dy) || 1, nx = dx / d, ny = dy / d;
+  if (Math.random() < dt * .25) m.strafe *= -1;
+  const f = d > m.pref + 90 ? 1 : d < m.pref - 90 ? -1 : 0; let mx = nx * f - ny * m.strafe * .7, my = ny * f + nx * m.strafe * .7; const l = Math.hypot(mx, my) || 1;
+  for (const o of F.foes) if (o !== m && o.alive) { const ox = m.x - o.x, oy = m.y - o.y, od = Math.hypot(ox, oy) || 1; if (od < m.rad + o.rad + 40) { mx += ox / od; my += oy / od; } } // don't crowd each other
+  const sloppy = .22 * Math.max(0, 1 - save.wins / 8); // early enemies aim loosely
+  const want = Math.atan2(dy, dx) - m.face + Math.sin(F.time * 1.3 + m.strafe * 2 + m.x * .01) * sloppy; drive(m, dt, mx / l, my / l, want);
+  const lead = Math.min(1, d / 600) * (1 - sloppy * 2), ax = t.x + t.vx * lead, ay = t.y + t.vy * lead;
+  m.aimX = ax; m.aimY = ay; fireWeapons(m, dt, d < m.reach * 1.05 && (Math.abs(norm(want - m.a)) < .45 || m.turrets), ax, ay);
+}
+function collide() { // machines push each other apart, part against part
+  const ms = machines();
+  for (let i = 0; i < ms.length; i++) for (let j = i + 1; j < ms.length; j++) {
+    const a = ms[i], b = ms[j]; if ((a.x - b.x) ** 2 + (a.y - b.y) ** 2 > (a.rad + b.rad) ** 2) continue;
+    const pa = [...a.cells.values()].map(c => cellPos(a, c)), pb = [...b.cells.values()].map(c => cellPos(b, c));
+    let px = 0, py = 0, n = 0;
+    for (const [ax, ay] of pa) for (const [bx, by] of pb) { const dx = bx - ax, dy = by - ay, d2 = dx * dx + dy * dy; if (d2 < S * S) { const d = Math.sqrt(d2) || 1, o = S - d; px += dx / d * o; py += dy / d * o; n++; } }
+    if (!n) continue; px /= n; py /= n; const ma = a.st.mass, mb = b.st.mass, ta = mb / (ma + mb), tb = ma / (ma + mb);
+    a.x -= px * ta; a.y -= py * ta; b.x += px * tb; b.y += py * tb; a.vx *= .9; a.vy *= .9; b.vx *= .9; b.vy *= .9;
+  }
+}
+function update(dt) {
+  F.time += dt; const me = F.me;
+  if (me.alive) {
+    let ix = 0, iy = 0; const k = input.keys;
+    if (k.has("a") || k.has("arrowleft")) ix--; if (k.has("d") || k.has("arrowright")) ix++; if (k.has("w") || k.has("arrowup")) iy--; if (k.has("s") || k.has("arrowdown")) iy++;
+    if (input.stick) { ix = input.stick.dx; iy = input.stick.dy; }
+    const l = Math.hypot(ix, iy); if (l > 1) { ix /= l; iy /= l; }
+    const w = toWorld(input.mx, input.my); me.aimX = w.x; me.aimY = w.y;
+    drive(me, dt, ix, iy, Math.atan2(w.y - me.y, w.x - me.x));
+    fireWeapons(me, dt, input.firing || k.has(" "), w.x, w.y);
+  }
+  for (const f of F.foes) if (f.alive) think(f, dt);
+  for (const m of machines()) {
+    m.x += m.vx * dt; m.y += m.vy * dt; m.x = Math.max(m.rad, Math.min(ARENA - m.rad, m.x)); m.y = Math.max(m.rad, Math.min(ARENA - m.rad, m.y));
+    for (const c of m.cells.values()) { c.flash = Math.max(0, c.flash - dt * 8);
+      if (c.p === "repair") for (const n of R.neighbours(R.key(c.gx, c.gy))) { const o = m.cells.get(n); if (o && o.hp < o.max) o.hp = Math.min(o.max, o.hp + 5 * dt); } }
+    if (m.shieldMax && F.time - m.shieldT > 2.5) m.shield = Math.min(m.shieldMax, m.shield + 18 * m.shields.length * dt);
+  }
+  collide();
+  for (const s of F.shots) {
+    s.life -= dt;
+    if (s.kind === "missile") { const want = Math.atan2(s.owner.aimY - s.y, s.owner.aimX - s.x), cur = Math.atan2(s.vy, s.vx), na = cur + Math.max(-3 * dt, Math.min(3 * dt, norm(want - cur))), sp = Math.min(s.spd * 1.2, Math.hypot(s.vx, s.vy) * (1 + dt * 1.5));
+      s.vx = Math.cos(na) * sp; s.vy = Math.sin(na) * sp; if (Math.random() < dt * 30) burst(s.x, s.y, "#c9cdd9", 1, 30, .3, 3); }
+    s.x += s.vx * dt; s.y += s.vy * dt;
+    if (s.x < 0 || s.y < 0 || s.x > ARENA || s.y > ARENA) s.life = 0;
+    if (s.life <= 0) { if (s.kind === "missile") splash(s, null); continue; }
+    for (const m of machines()) if (m.team !== s.team) { const k = cellAt(m, s.x, s.y, 6); if (!k) continue;
+      s.life = 0; hurt(m, k, s.dmg, s.owner); if (s.kind !== "bullet") splash(s, m, k); burst(s.x, s.y, "#ffffff", s.kind === "bullet" ? 2 : 6, 110, .18, 2.5); break; }
+  }
+  F.shots = F.shots.filter(s => s.life > 0);
+  for (const d of F.debris) { d.x += d.vx * dt; d.y += d.vy * dt; d.vx *= .97; d.vy *= .97; d.a += d.va * dt; d.life -= dt; }
+  F.debris = F.debris.filter(d => d.life > 0);
+  for (const p of F.parts) { p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= .92; p.vy *= .92; p.life -= dt; } F.parts = F.parts.filter(p => p.life > 0);
+  for (const p of F.pops) { p.y -= 26 * dt; p.life -= dt; } F.pops = F.pops.filter(p => p.life > 0);
+  if (F.rings) { for (const r of F.rings) r.life -= dt; F.rings = F.rings.filter(r => r.life > 0); }
+  F.trauma = Math.max(0, F.trauma - dt * 1.4);
+  $("hudL").textContent = `Round ${save.wins + 1} · ${F.foes.filter(f => f.alive).length} left`;
+  $("hudR").textContent = me.alive ? `${me.cells.size} parts · ${Math.round(me.st.dps)} firepower` + (me.shieldMax ? ` · shield ${Math.round(me.shield)}` : "") : "";
+}
+function splash(s, m, k) { // shells and missiles hit the neighbours too
+  const r = s.kind === "shell" ? S * 1.6 : S * 1.2;
+  burst(s.x, s.y, s.kind === "shell" ? "#bcaeea" : "#f1bd8c", 10, 200, .35, 4); if (s.owner === F.me || m === F.me) shake(.08);
+  for (const o of machines()) if (o.team !== s.team) for (const [j, c] of [...o.cells]) { if (o === m && j === k) continue; const [cx, cy] = cellPos(o, c); if ((cx - s.x) ** 2 + (cy - s.y) ** 2 < r * r) hurt(o, j, s.dmg * .4, s.owner); }
+}
+function toWorld(sx, sy) { const c = F.cam; return { x: c.x + (sx - W / 2) / c.z, y: c.y + (sy - H / 2) / c.z }; }
+
+function drawMachine(c, m) {
+  c.save(); c.translate(m.x, m.y); c.rotate(m.a + Math.PI / 2);
+  for (const cell of m.cells.values()) {
+    const x = (cell.gx - C) * S, y = (cell.gy - C) * S;
+    drawCell(c, cell.p, cell.d, x, y, S, m.edge, cell.flash, cell.p === "turret" ? cell.ta - m.a : undefined);
+    if (cell.hp < cell.max) { c.fillStyle = "#4a4f63"; c.globalAlpha = .45 * (1 - cell.hp / cell.max); c.fillRect(x - S / 2, y - S / 2, S, S); c.globalAlpha = 1; } // damage darkens a part
+    if (cell.p === "reactor") { c.globalAlpha = .25 + .15 * Math.sin(F.time * 6); c.fillStyle = "#efa3a3"; c.beginPath(); c.arc(x, y, S * .8, 0, TAU); c.fill(); c.globalAlpha = 1; }
+  }
+  if (m.shield > 0) for (const s of m.shields) { const x = (s.gx - C) * S, y = (s.gy - C) * S, hit = F.time - (m.shieldHit || -9) < .15;
+    c.globalAlpha = (hit ? .35 : .12) * (.4 + .6 * m.shield / m.shieldMax); c.fillStyle = "#97c3e8"; c.beginPath(); c.arc(x, y, S * 2.6, 0, TAU); c.fill(); c.globalAlpha = 1; }
+  c.restore();
+}
+function render() {
+  const c = ctx; c.setTransform(DPR, 0, 0, DPR, 0, 0); c.fillStyle = "#eef0f4"; c.fillRect(0, 0, W, H);
+  if (!F) return;
+  const me = F.me, cam = F.cam, zt = Math.max(.5, Math.min(1.1, Math.min(W, H) / 900));
+  cam.z += (zt - cam.z) * .1;
+  const w = toWorld(input.mx, input.my), lx = me.alive ? Math.max(-120, Math.min(120, (w.x - me.x) * .15)) : 0, ly = me.alive ? Math.max(-120, Math.min(120, (w.y - me.y) * .15)) : 0;
+  cam.x += (me.x + lx - cam.x) * .12; cam.y += (me.y + ly - cam.y) * .12;
+  const tr = F.trauma * F.trauma, tt = F.time * 40, sx = 10 * tr * (Math.sin(tt * 1.1) + Math.sin(tt * 2.7) * .5), sy = 10 * tr * (Math.cos(tt * 1.3) + Math.sin(tt * 3.1) * .5);
+  c.translate(W / 2 + sx, H / 2 + sy); c.scale(cam.z, cam.z); c.translate(-cam.x, -cam.y);
+  const vw = W / cam.z / 2 + 60, vh = H / cam.z / 2 + 60;
+  c.fillStyle = "#dcdfe8"; for (let x = Math.max(0, Math.floor((cam.x - vw) / 60) * 60); x < Math.min(ARENA, cam.x + vw); x += 60) for (let y = Math.max(0, Math.floor((cam.y - vh) / 60) * 60); y < Math.min(ARENA, cam.y + vh); y += 60) c.fillRect(x - 1, y - 1, 2, 2);
+  c.strokeStyle = "#d3d7e2"; c.lineWidth = 8; c.strokeRect(0, 0, ARENA, ARENA);
+  for (const d of F.debris) { c.save(); c.globalAlpha = Math.min(1, d.life / d.max * 1.5) * .85; c.translate(d.x, d.y); c.rotate(d.a); drawCell(c, d.p, d.d, 0, 0, S * .9, "#a3a8ba", 0); c.restore(); }
+  c.globalAlpha = 1;
+  for (const m of machines()) for (const b of m.beams) { c.lineCap = "round"; c.strokeStyle = "#eda6c5"; c.globalAlpha = .45; c.lineWidth = 9; c.beginPath(); c.moveTo(b[0], b[1]); c.lineTo(b[2], b[3]); c.stroke(); c.globalAlpha = 1; c.strokeStyle = "#ffffff"; c.lineWidth = 3; c.stroke(); }
+  for (const m of machines()) drawMachine(c, m);
+  for (const s of F.shots) {
+    const col = s.team ? "#e58a9e" : "#5fae82";
+    if (s.kind === "missile") { c.save(); c.translate(s.x, s.y); c.rotate(Math.atan2(s.vy, s.vx)); c.fillStyle = col; c.beginPath(); c.moveTo(9, 0); c.lineTo(-6, -4); c.lineTo(-6, 4); c.closePath(); c.fill(); c.restore(); }
+    else { c.fillStyle = col; c.beginPath(); c.arc(s.x, s.y, s.r, 0, TAU); c.fill(); if (s.kind === "shell") { c.strokeStyle = shade(col, -.3); c.lineWidth = 2; c.stroke(); } }
+  }
+  if (F.rings) for (const r of F.rings) { c.strokeStyle = "#e9cf86"; c.globalAlpha = r.life / .3; c.lineWidth = 4; c.beginPath(); c.arc(r.x, r.y, r.r * (1.3 - r.life), 0, TAU); c.stroke(); }
+  c.globalAlpha = 1;
+  for (const p of F.parts) { c.globalAlpha = Math.max(0, p.life / p.max); c.fillStyle = p.col; c.fillRect(p.x - p.s / 2, p.y - p.s / 2, p.s, p.s); }
+  c.globalAlpha = 1; c.textAlign = "center";
+  for (const p of F.pops) { c.globalAlpha = Math.min(1, p.life * 2); c.font = `800 ${p.size / cam.z}px 'Bricolage Grotesque',sans-serif`; c.fillStyle = p.col; c.fillText(p.txt, p.x, p.y); }
+  c.globalAlpha = 1; c.setTransform(DPR, 0, 0, DPR, 0, 0);
+  for (const f of F.foes) if (f.alive) { // arrows to enemies off screen
+    const dx = (f.x - cam.x) * cam.z, dy = (f.y - cam.y) * cam.z; if (Math.abs(dx) < W / 2 - 20 && Math.abs(dy) < H / 2 - 20) continue;
+    const a = Math.atan2(dy, dx), r = Math.min(W, H) / 2 - 28; c.save(); c.translate(W / 2 + Math.cos(a) * r, H / 2 + Math.sin(a) * r); c.rotate(a);
+    c.fillStyle = "#c7738a"; c.beginPath(); c.moveTo(10, 0); c.lineTo(-7, -7); c.lineTo(-7, 7); c.closePath(); c.fill(); c.restore(); }
+}
+
+// ---------- input ----------
+addEventListener("keydown", e => {
+  const k = e.key.toLowerCase();
+  if (!F) { if (k === "r") rotate(); if (k === "m") $("bMirror").click(); return; }
+  if (k === " ") e.preventDefault(); input.keys.add(k);
+});
+addEventListener("keyup", e => input.keys.delete(e.key.toLowerCase()));
+addEventListener("blur", () => { input.keys.clear(); input.firing = false; });
+cv.addEventListener("pointermove", e => { if (e.pointerType === "mouse") { input.mx = e.clientX; input.my = e.clientY; } else touchMove(e); });
+cv.addEventListener("pointerdown", e => {
+  if (e.pointerType === "mouse") { input.mx = e.clientX; input.my = e.clientY; if (e.button === 0) input.firing = true; return; }
+  cv.setPointerCapture(e.pointerId);
+  if (e.clientX < W / 2 && !input.stick) { input.stick = { id: e.pointerId, ox: e.clientX, oy: e.clientY, dx: 0, dy: 0 }; const s = $("stick"); s.style.display = "block"; s.style.left = e.clientX + "px"; s.style.top = e.clientY + "px"; }
+  else if (!input.aim) { input.aim = e.pointerId; input.mx = e.clientX; input.my = e.clientY; input.firing = true; }
+});
+function touchMove(e) {
+  if (input.stick && e.pointerId === input.stick.id) { let dx = (e.clientX - input.stick.ox) / 50, dy = (e.clientY - input.stick.oy) / 50; const m = Math.hypot(dx, dy); if (m > 1) { dx /= m; dy /= m; } input.stick.dx = dx; input.stick.dy = dy; $("stick").firstElementChild.style.transform = `translate(${dx * 33}px,${dy * 33}px)`; }
+  else if (e.pointerId === input.aim) { input.mx = e.clientX; input.my = e.clientY; }
+}
+const endP = e => { if (e.pointerType === "mouse") { input.firing = false; return; } if (input.stick && e.pointerId === input.stick.id) { input.stick = null; $("stick").style.display = "none"; } if (e.pointerId === input.aim) { input.aim = null; input.firing = false; } };
+cv.addEventListener("pointerup", endP); cv.addEventListener("pointercancel", endP); cv.addEventListener("contextmenu", e => e.preventDefault());
+
+// ---------- loop ----------
+let lastT = performance.now();
+function frame(now) {
+  const dt = Math.min(1 / 30, (now - lastT) / 1000); lastT = now;
+  if (F && !F.over) { if (F.stop > 0) F.stop -= dt; else update(dt); }
+  else if (F && F.over) update(dt * .3); // the wreckage keeps settling behind the result
+  render(); requestAnimationFrame(frame);
+}
+resize(); garageUI(); sizeGrid(); showDesc("armor"); requestAnimationFrame(frame);
+window.__riveted = { get F() { return F; }, get save() { return save; }, startFight, backToGarage, hurt, build };
+</script>
+</body>
+</html>
