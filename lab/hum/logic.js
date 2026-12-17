@@ -534,9 +534,9 @@ function overgrown(c, p) {
 // reaching into the rooms around the shaft and a canopy under the skylight.
 function giantTree(p, r, hx, hz, hr) {
   const R0 = Math.min(12, hr * .22), top = FY + 92;
-  for (let y = FY - 1; y < top; y += 4) {
-    const rad = R0 * (1 - .45 * (y - FY) / (top - FY)) + (y < FY + 6 ? 3 : 0);
-    for (let a = -rad; a < rad; a += 2) for (let b = -rad; b < rad; b += 2) if (a * a + b * b < rad * rad * (.85 + .3 * r())) bx(p, hx + a, hz + b, hx + a + 2, hz + b + 2, y, y + 4, B.bark);
+  for (let a = -R0 - 3; a < R0 + 3; a += 2) for (let b = -R0 - 3; b < R0 + 3; b += 2) {   // one box per column: as tall as the taper allows
+    const d = Math.hypot(a + 1, b + 1) * (.92 + .16 * r()), y1 = d < R0 * .55 ? top : FY + (top - FY) * (1 - d / R0) / .45, y = d < R0 ? y1 : d < R0 + 3 ? FY + 6 : 0;
+    if (y > FY) bx(p, hx + a, hz + b, hx + a + 2, hz + b + 2, FY - 1, Math.min(top, y), B.bark);
   }
   for (let k = 0; k < 7; k++) {                                       // roots
     const ang = r() * Math.PI * 2, len = R0 + hr * (.4 + r() * .4);
@@ -737,6 +737,7 @@ function cell(W, x, s, z) {
   if (CACHE.size > 3000) CACHE.delete(CACHE.keys().next().value);
   return c;
 }
+const cellIfBuilt = (W, x, s, z) => CACHE.get(W.seed + "|" + x + "," + s + "," + z);
 function applyEdit(c, [x0, z0, x1, z1, y0, y1, id]) {
   for (let z = z0; z < z1; z++) for (let x = x0; x < x1; x++) c.cols[x + z * CW] = setRun(c.cols[x + z * CW], y0, y1, id);
   c.lights = c.lights.filter(l => !(l[0] >= x0 - .5 && l[0] < x1 + .5 && l[2] >= z0 - .5 && l[2] < z1 + .5 && l[1] >= y0 - .5 && l[1] < y1 + .5));
