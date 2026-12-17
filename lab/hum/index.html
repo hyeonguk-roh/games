@@ -23,6 +23,7 @@ canvas{display:block}
 .over button{font:700 16px "Courier New",monospace;background:#d8c77a;color:#1d1a0c;border:0;padding:10px 22px;margin:10px 4px 0;cursor:pointer;letter-spacing:.1em}
 .over button.alt{background:#3a3522;color:#d8c77a}
 .over a{color:#8d845e}
+#dev{font-size:12px;color:#8d845e}#dev label{margin:0 6px;cursor:pointer;white-space:nowrap}#dev input{accent-color:#d8c77a;vertical-align:middle}
 #hurt{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,transparent 40%,rgb(150 0 0/.75));opacity:0}
 #hint{position:fixed;left:50%;top:calc(50% + 20px);transform:translateX(-50%);font-size:12px;opacity:.8;text-shadow:0 0 4px #000}
 #hp{position:fixed;left:18px;bottom:22px;width:180px;height:8px;background:rgb(0 0 0/.5);border:1px solid rgb(255 255 255/.25)}#hp i{display:block;height:100%;width:100%}
@@ -36,6 +37,7 @@ canvas{display:block}
   <p>Eleven kinds of place, stacked forever up and down. Something else lives here, and it heard you come in. Break anything; shoot what hunts you; search the rooms for ammunition.</p>
   <p><b>WASD</b> walk · <b>Shift</b> run · <b>Space</b> jump / swim · <b>Mouse</b> look<br><b>Left click</b> fire / swing / throw · <b>Right click</b> aim · <b>R</b> reload · <b>E</b> open / drive (in a car: WASD drive, Space handbrake)<br><b>1–6</b> / wheel pick · <b>F</b> fullscreen · <b>Esc</b> pause</p>
   <button id="play">ENTER</button><button class="alt" id="full">FULLSCREEN</button><button class="alt" id="fresh">NEW WORLD</button>
+  <p id="dev">DEV <label><input type="checkbox" data-k="calm">no entities</label><label><input type="checkbox" data-k="ammo">infinite ammo</label><label><input type="checkbox" data-k="boom">big guns</label><label><input type="checkbox" data-k="fly">fly (V)</label><label><input type="checkbox" data-k="clip">noclip (N)</label><br>flying: Space up · C down · Shift fast</p>
   <p><a href="../../">leave</a></p>
 </div></div>
 <div class="over" id="dead" style="display:none"><div class="box"><h1 style="color:#c8402f">FOUND</h1><p id="deadstats"></p><button id="wake">WAKE UP</button></div></div>
@@ -714,11 +716,11 @@ function fling(gone, from, power, out) {
   }
 }
 function explode(at, kind) {
-  const [r, strength, power] = kind === 1 ? [8, 2, 1] : [16, 3, 1.8];
+  const [r, strength, power] = DEV.boom ? (kind === 1 ? [18, 9, 1.6] : [34, 9, 2.6]) : kind === 1 ? [8, 2, 1] : [16, 3, 1.8];
   blast(at.x / U, at.y / U, at.z / U, r, strength, power);
   tmp.set(p[0], p[1] + 1, p[2]).sub(at); const d = tmp.length();
   if (d < r * U * 3) { v[0] += tmp.x / d * power * 8 / (1 + d); v[1] += 3 * power / (1 + d); v[2] += tmp.z / d * power * 8 / (1 + d); }
-  if (d < r * U * 2.5) hurt(power * 55 * (1 - d / (r * U * 2.5)));
+  if (d < r * U * 2.5 && !DEV.boom) hurt(power * 55 * (1 - d / (r * U * 2.5)));   // dev blasts would always kill you
   for (const e of mobs) if (!e.dead) { const de = Math.hypot(e.p[0] - at.x, e.p[1] + 1 - at.y, e.p[2] - at.z); if (de < r * U * 3.5) damage(e, power * 220 * (1 - de / (r * U * 3.5)), null, new THREE.Vector3(e.p[0], e.p[1] + 1, e.p[2])); }
   noise(40);
   UNI.flash.value = power * 1.2 / (1 + d * .3); shake = power * .3 / (1 + d * .2);
@@ -866,12 +868,12 @@ let lastHurt = -1e9, dead = false, redT = 0, swayX = 0, swayY = 0, lastYaw = yaw
 const camRight = new THREE.Vector3(), camUp = new THREE.Vector3();
 const muzzleWorld = () => camera.position.clone().addScaledVector(dir, .9).addScaledVector(camRight, .1 * (1 - ads)).addScaledVector(camUp, -.07 * (1 - ads) - .02);
 function shoot(it, G, now) {
-  ST.mag[it.n]--; nextShot = now + G.rate;
+  if (!DEV.ammo) ST.mag[it.n]--; nextShot = now + G.rate;
   const kp = G.kick * (ads > .5 ? .5 : 1); recoil = Math.min(1, recoil + G.kick * 6); pitch = Math.min(1.5, pitch + kp); kickBack += kp * .75; yaw += (Math.random() - .5) * G.kick * .4;
   flashT = .05; flashM.rotation.z = Math.random() * 6; UNI.flash.value = Math.max(UNI.flash.value, .3 * G.loud); shake = Math.max(shake, .012 * G.loud);
   gunshot(G.loud);
   const o = camera.position.toArray(), m = muzzleWorld(), s = G.spread * (ads > .5 ? .35 : 1) * (1 + recoil);
-  for (let i = 0; i < G.pellets; i++) hitscan(o, new THREE.Vector3(dir.x + (Math.random() - .5) * 2 * s, dir.y + (Math.random() - .5) * 2 * s, dir.z + (Math.random() - .5) * 2 * s).normalize(), G.dmg, G.r, G.str, m, 60);
+  for (let i = 0; i < G.pellets; i++) hitscan(o, new THREE.Vector3(dir.x + (Math.random() - .5) * 2 * s, dir.y + (Math.random() - .5) * 2 * s, dir.z + (Math.random() - .5) * 2 * s).normalize(), G.dmg * (DEV.boom ? 4 : 1), G.r * (DEV.boom ? 3 : 1), DEV.boom ? 9 : G.str, m, DEV.boom ? 120 : 60);
   const ej = () => chips.spawn(camera.position.clone().addScaledVector(dir, .3).addScaledVector(camRight, .15).toArray(), camRight.clone().multiplyScalar(1.6).addScaledVector(camUp, 1.6).toArray(), G.shell ? [.75, .12, .1] : [.85, .66, .3], 1.2);
   if (G.shell) setTimeout(() => { pumpT = .35; tone(300, 200, .08, "square", .08, 1500); ej(); }, 220); else ej();
   noise(30);
@@ -1434,18 +1436,29 @@ function use(button) {
   if (it.gun) { trigT = now; return; }
   if (now < swingT) return;
   if (it.n !== "hammer") {
-    if (ST.res[it.n] <= 0) return info("none left · search the rooms");
-    swingT = now + 500; ST.res[it.n]--; return arm(it.n === "pipe bomb" ? 1 : 2);
+    if (ST.res[it.n] <= 0 && !DEV.ammo) return info("none left · search the rooms");
+    swingT = now + 500; if (!DEV.ammo) ST.res[it.n]--; return arm(it.n === "pipe bomb" ? 1 : 2);
   }
   swingT = now + 320; swingAnim = 1;                           // swing
   const o = camera.position.toArray(), da = [dir.x, dir.y, dir.z];
   for (const e of mobs) if (!e.dead) { const t = rayBox(o, da, e.lo, e.hi); if (t >= 0 && t < 2.3) { damage(e, 45, dir, camera.position.clone().addScaledVector(dir, t)); burst(.1, 500, .5); return; } }
   if (!aim || aim.t * U > 2.8) return tone(400, 200, .12, "sine", .04);
-  const [x, y, z] = aim.hit, n = blast(x + .5, y + .5, z + .5, 2.6, 1, .35);
+  const [x, y, z] = aim.hit, n = blast(x + .5, y + .5, z + .5, DEV.boom ? 6 : 2.6, DEV.boom ? 9 : 1, DEV.boom ? .8 : .35);
   if (n) burst(.12, 700, .45); else { burst(.05, 4200, .25); for (let i = 0; i < 6; i++) chips.spawn([(aim.prev?.[0] ?? x) * U + .05, (aim.prev?.[1] ?? y) * U + .05, (aim.prev?.[2] ?? z) * U + .05], R3(2), [1, .85, .5], .3); }
   noise(8);
 }
 
+// ================= dev mode =================
+const DEV = JSON.parse(localStorage.getItem("hum-dev") || "{}");
+const devBox = [...document.querySelectorAll("#dev input")];
+function setDev(k, on) {
+  DEV[k] = on; if (k === "clip" && on) DEV.fly = true; if (k === "fly" && !on) DEV.clip = false;   // noclip flies: otherwise you'd fall forever
+  if (DEV.calm) for (const e of [...mobs]) removeMob(e);
+  for (const b of devBox) b.checked = !!DEV[b.dataset.k];
+  localStorage.setItem("hum-dev", JSON.stringify(DEV));
+}
+for (const b of devBox) b.onchange = () => setDev(b.dataset.k, b.checked);
+setDev("calm", !!DEV.calm);
 // ================= input =================
 const keys = {};
 let playing = false;
@@ -1456,6 +1469,8 @@ addEventListener("keydown", e => {
   if (e.code === "KeyR") startReload();
   if (e.code === "KeyE") { if (drive) exitCar(); else if (!enterCar()) openDoor(); }
   if (e.code === "KeyF") fullscreen();
+  if (e.code === "KeyV" && !drive) { setDev("fly", !DEV.fly); info(DEV.fly ? "flying" : "walking"); }
+  if (e.code === "KeyN" && !drive) { setDev("clip", !DEV.clip); info(DEV.clip ? "noclip" : "solid"); }
 });
 addEventListener("keyup", e => keys[e.code] = false);
 addEventListener("blur", () => { for (const k in keys) keys[k] = false; held0 = adsHeld = false; });
@@ -1491,15 +1506,17 @@ function frame(now) {
   else if (playing && ready && !dead) {
     const f = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0), r = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0);
     const wet = vget(fl(p[0] / U), fl(p[1] / U), fl(p[2] / U)) === B.water;
-    const run = keys.ShiftLeft || keys.ShiftRight, sp = (run ? 4.4 : 2.4) * (wet ? .6 : 1), len = Math.hypot(f, r) || 1, k = ground ? 1 : .15;
+    const run = keys.ShiftLeft || keys.ShiftRight, sp = DEV.fly ? (run ? 14 : 5) : (run ? 4.4 : 2.4) * (wet ? .6 : 1), len = Math.hypot(f, r) || 1, k = ground || DEV.fly ? 1 : .15;
     v[0] += ((-Math.sin(yaw) * f + Math.cos(yaw) * r) / len * sp - v[0]) * Math.min(1, k * 14 * dt) ;
     v[2] += ((-Math.cos(yaw) * f - Math.sin(yaw) * r) / len * sp - v[2]) * Math.min(1, k * 14 * dt);
     const swim = vget(fl(p[0] / U), fl((p[1] + .35) / U), fl(p[2] / U)) === B.water;
-    if (swim) v[1] += ((keys.Space ? 2.4 : -.7) - v[1]) * Math.min(1, dt * 4);
+    if (DEV.fly) v[1] += (((keys.Space ? 1 : 0) - (keys.KeyC || keys.ControlLeft ? 1 : 0)) * sp - v[1]) * Math.min(1, 14 * dt);
+    else if (swim) v[1] += ((keys.Space ? 2.4 : -.7) - v[1]) * Math.min(1, dt * 4);
     else v[1] = Math.max(-30, v[1] - 20 * dt);
-    if (ground && keys.Space && !swim) v[1] = 5;
-    const fall = v[1];
-    ground = move(colAt, p, v, dt, ground || swim);
+    if (ground && keys.Space && !swim && !DEV.fly) v[1] = 5;
+    const fall = DEV.fly ? 0 : v[1];
+    if (DEV.clip) { for (let a = 0; a < 3; a++) p[a] += v[a] * dt; ground = false; }
+    else ground = move(colAt, p, v, dt, ground || swim) && !DEV.fly;
     if (ground && fall < -11) { thud(.8); shake = Math.min(.4, -fall * .02); }
     if ((f || r) && ground) {
       bob += dt * (run ? 12 : 7.5);
@@ -1547,7 +1564,7 @@ function frame(now) {
     const dark = Math.max(0, Math.min(1, 1 - b.amb * 2.5));
     if ((spawnT -= dt) <= 0) {
       spawnT = (11 - 6 * dark) * (1 - Math.min(.5, ST.rooms / 300)) + Math.random() * 5;
-      if (mobs.filter(e => !e.dead).length < 3 + Math.min(5, ST.rooms / 25 | 0)) spawnMob();
+      if (!DEV.calm && mobs.filter(e => !e.dead).length < 3 + Math.min(5, ST.rooms / 25 | 0)) spawnMob();
     }
     if ((ambT -= dt) <= 0) { ambT = 25 + Math.random() * 45; ambience(); }
     if (now - lastHurt > 6000 && ST.hp < 100) ST.hp = Math.min(100, ST.hp + 5 * dt);
