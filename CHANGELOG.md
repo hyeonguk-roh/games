@@ -14,3 +14,4 @@
 - 2026-12-06 Mines: long-press-to-flag now only for touch/pen; a slow mouse click used to flag instead of open. Reason: real bug on desktop.
 - 2026-12-16 Lab: added Seam (two-clue logic deduction), Plink (pachinko pitch-ladder toy) and Offbeat (three-lane rhythm, synthesized loop) from the daily lab agency run. Reason: new trending mechanics, QA passed.
 - 2026-12-16 Lab: added Reagent (falling-grid alchemy toy with 15 discoverable reactions and optional commissions) from the daily lab agency run. Reason: falling-sand sandboxes trending on CrazyGames/itch.io.
+- 2026-12-17 Lab: added Swarmwright (self-replicating probe colony steered by painted scent; blight feeds on trails, wards hold it back) from the daily lab agency run. Reason: self-replicating-probe incrementals trending on itch.io.

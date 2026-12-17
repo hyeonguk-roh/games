@@ -1,0 +1,291 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Swarmwright</title>
+<link rel="stylesheet" href="../../kit/kit.css">
+<style>
+:root{--bg:#0b0e14;--card:#141925;--ink:#e9edf7;--dim:#8a93ad;--line:#252c40;--a:#5ef2c0;--a-ink:#04231a;--ward:#ffb03f;--bad:#ff4d86;--good:#5ef2c0}
+html,body{background:var(--bg)}
+body{overscroll-behavior:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.wrap{max-width:62rem;padding:.6rem 1rem 1.4rem}
+.top{margin-bottom:.5rem}.top a{color:var(--dim)}
+.top h1{font-size:1.9rem;letter-spacing:-.04em}.top h1 span{color:var(--a)}
+.hud{display:grid;grid-template-columns:repeat(4,1fr);gap:.4rem;margin-bottom:.5rem}
+.hud .stat{margin:0;min-width:0;background:var(--card);border-color:var(--line)}
+.hud .stat b{color:var(--ink);font-size:1.3rem}.hud .stat.a b{color:var(--a)}
+.bar{height:8px;border-radius:99px;background:#0f1320;border:1px solid var(--line);overflow:hidden;margin-top:.25rem}
+.bar i{display:block;height:100%;width:0;background:var(--a)}
+#ink i{background:var(--a)}#ink.ward i{background:var(--ward)}#ink.low i{background:var(--bad)}
+@media (max-width:30rem){.hud{grid-template-columns:repeat(2,1fr)}}
+#stage{position:relative;width:100%;touch-action:none;will-change:transform}
+#cv{display:block;width:min(100%,calc(64svh * 1.6));aspect-ratio:1.6;margin:0 auto;border-radius:10px;background:#0d1119;border:1px solid var(--line);touch-action:none;cursor:crosshair}
+#note{position:absolute;left:50%;top:10px;transform:translateX(-50%);min-width:13rem;max-width:92%;text-align:center;background:rgb(11 14 20/.93);border:1px solid var(--a);border-radius:12px;padding:.45rem .9rem;pointer-events:none;opacity:0;z-index:3}
+#note small{display:block;font-size:.66rem;letter-spacing:.16em;color:var(--a);font-weight:700}
+#note b{display:block;font-size:1.25rem;letter-spacing:-.02em}
+#note i{display:block;font-style:normal;font-size:.82rem;color:var(--dim)}
+#note.show{animation:nt 3.2s ease-out both}
+@keyframes nt{0%{opacity:0;transform:translate(-50%,-14px)}8%{opacity:1;transform:translate(-50%,0)}85%{opacity:1}100%{opacity:0}}
+.calm #note.show{animation:ntc 3.2s linear both}
+@keyframes ntc{0%{opacity:0}6%{opacity:1}85%{opacity:1}100%{opacity:0}}
+#strip{margin:.5rem 0 0;min-height:2.6em;padding:.45rem .7rem;background:var(--card);border:1px solid var(--line);border-radius:10px;color:var(--ink);font-size:.92rem}
+#strip b{color:var(--a)}
+.ctl{display:flex;gap:.4rem;flex-wrap:wrap;margin-top:.5rem}
+.ctl .btn{flex:1 1 6rem;min-height:2.75rem;padding:.4rem .6rem;font-size:.9rem;box-shadow:none}
+.btn{background:var(--a);color:var(--a-ink)}
+.btn.ghost{background:var(--card);color:var(--ink);border:1px solid var(--line)}
+.btn.ghost[aria-pressed=true]{border-color:var(--ward);color:var(--ward)}
+.help{margin:.5rem 0 0}
+.meta{display:flex;justify-content:space-between;color:var(--dim);font-size:.8rem;margin-top:.35rem;font-variant-numeric:tabular-nums}
+dialog{background:var(--card);color:var(--ink);border:1px solid var(--line)}
+dialog p{color:var(--dim)}
+dialog .big{font-size:2.6rem;font-weight:700;letter-spacing:-.04em;color:var(--a);line-height:1.1}
+dialog ul{list-style:none;margin:.5rem 0 1rem;padding:0;text-align:left}
+dialog li{padding:.4rem 0;border-bottom:1px solid var(--line);font-size:.9rem;color:var(--dim)}
+dialog li b{color:var(--ink)}dialog li.got b{color:var(--a)}
+dialog .row{margin:.4rem 0 0}
+</style>
+</head>
+<body>
+<div class="wrap" id="app">
+  <div class="top"><h1>Swarm<span>wright</span></h1><a href="../">All games</a></div>
+  <div class="hud">
+    <div class="stat a"><small>Ore banked</small><b id="score">0</b></div>
+    <div class="stat"><small>Probes <span id="peak" style="float:right"></span></small><b id="pop">0</b></div>
+    <div class="stat"><small>Next probe <span id="cost" style="float:right"></span></small><div class="bar"><i id="nb"></i></div></div>
+    <div class="stat"><small>Ink <span id="mode" style="float:right"></span></small><div class="bar" id="ink"><i id="ib"></i></div></div>
+  </div>
+  <div id="stage"><canvas id="cv" aria-label="Colony field. Hold and drag to paint scent."></canvas><div id="note" role="status" aria-live="polite"></div></div>
+  <div class="meta"><span id="clock">0:00</span><span id="seedl"></span></div>
+  <div id="strip" aria-live="off"></div>
+  <div class="ctl">
+    <button class="btn ghost" id="wardb" type="button" aria-pressed="false">Ward (X)</button>
+    <button class="btn ghost" id="pauseb" type="button">Pause</button>
+    <button class="btn ghost" id="notesb" type="button">Field notes 0/8</button>
+    <button class="btn ghost" id="dailyb" type="button">Daily seed</button>
+    <button class="btn" id="newb" type="button">New run</button>
+  </div>
+  <p class="help">Hold and drag to paint lure scent: probes climb it. Ward (right-click, two fingers, or X) repels them and stops blight. Arrow keys move, Space paints. Your own trails feed the blight.</p>
+</div>
+<dialog id="enddlg"><h2>Colony lost</h2><div class="big" id="escore">0</div><p id="edet"></p><div class="row"><button class="btn" id="again" type="button">New run</button><button class="btn ghost" id="same" type="button">Same map</button></div></dialog>
+<dialog id="notesdlg"><h2>Field notes</h2><ul id="nlist"></ul><button class="btn" id="nclose" type="button" style="width:100%">Back to the field</button></dialog>
+<script src="../../kit/sfx.js"></script>
+<script src="../../kit/kit.js"></script>
+<script src="logic.js"></script>
+<script>
+(() => {
+const S = Swarm, $ = id => document.getElementById(id);
+const KEY_NOTES = 'swarmwright:notes', KEY_BEST = 'swarmwright:best';
+const rmq = matchMedia('(prefers-reduced-motion: reduce)'), calm = () => rmq.matches;
+const cv = $('cv'), ctx = cv.getContext('2d'), stage = $('stage');
+const W = S.W, H = S.H, DT = S.DT;
+document.body.classList.toggle('calm', calm()); rmq.addEventListener?.('change', () => document.body.classList.toggle('calm', calm()));
+let notes = new Set(K.get(KEY_NOTES, []).filter(id => S.DISC_IDS.includes(id)));
+let s, seed = 0, paused = false, hidden = false, acc = 0, prev = performance.now(), trauma = 0, shown = false;
+let wardMode = false, ptrDown = false, ptrBtn = 0, touches = new Set(), keys = new Set(), spaceHeld = false;
+let parts = [], rings = [], flash = 0, lastTick = 0, lastDel = 0, sndFrame = 0, ended = false;
+const cur = {x: W / 2, y: H / 2};
+
+// offscreen scent layers: one pixel per scent cell
+const sc = document.createElement('canvas'); sc.width = S.GW; sc.height = S.GH; const sctx = sc.getContext('2d'), simg = sctx.createImageData(S.GW, S.GH);
+const bl = document.createElement('canvas'); bl.width = S.GW; bl.height = S.GH; const bctx = bl.getContext('2d'), bimg = bctx.createImageData(S.GW, S.GH);
+
+// ---------- audio ----------
+let actx = null;
+const initA = () => { if (actx) return; const C = window.AudioContext || window.webkitAudioContext; if (C) actx = new C(); };
+addEventListener('pointerdown', initA); addEventListener('keydown', initA);
+function blip(f0, f1, dur, vol, type) {
+  if (SFX.muted || !actx) return; if (sndFrame >= 3) return; sndFrame++;
+  if (actx.state === 'suspended') actx.resume();
+  const t = actx.currentTime, o = actx.createOscillator(), g = actx.createGain();
+  o.type = type || 'sine'; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(Math.max(30, f1), t + dur);
+  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.001, t + dur);
+  o.connect(g).connect(actx.destination); o.start(t); o.stop(t + dur + .02);
+}
+
+// ---------- run control ----------
+function newRun(sd) {
+  seed = sd == null ? (Math.random() * 1e9) | 0 : sd; s = S.create(seed); acc = 0; parts = []; rings = []; ended = false; flash = 0; trauma = 0;
+  $('seedl').textContent = 'Seed ' + (seed >>> 0).toString(36).toUpperCase();
+  cur.x = W / 2; cur.y = H / 2 + 20;
+  if ($('enddlg').open) $('enddlg').close();
+  paused = false; $('pauseb').textContent = 'Pause';
+}
+const daily = () => 20261205 + K.day() * 7;
+
+// ---------- input ----------
+function worldPos(e) { const r = cv.getBoundingClientRect(); cur.x = Math.max(0, Math.min(W, (e.clientX - r.left) / r.width * W)); cur.y = Math.max(0, Math.min(H, (e.clientY - r.top) / r.height * H)); }
+cv.addEventListener('contextmenu', e => e.preventDefault());
+cv.addEventListener('pointerdown', e => { e.preventDefault(); try { cv.setPointerCapture(e.pointerId); } catch {} if (e.pointerType === 'touch') touches.add(e.pointerId); ptrDown = true; ptrBtn = e.button; worldPos(e); });
+cv.addEventListener('pointermove', e => { if (ptrDown || e.pointerType === 'mouse') worldPos(e); });
+const up = e => { touches.delete(e.pointerId); if (!touches.size) ptrDown = false; if (e.pointerType !== 'touch') ptrDown = false; };
+cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+addEventListener('blur', () => { ptrDown = false; touches.clear(); spaceHeld = false; keys.clear(); });
+addEventListener('keydown', e => {
+  if (e.target.tagName === 'BUTTON' && (e.key === ' ' || e.key === 'Enter')) return;
+  if (document.querySelector('dialog[open]')) return;
+  const k = e.key.toLowerCase();
+  if (k.startsWith('arrow')) { keys.add(k); e.preventDefault(); }
+  else if (k === ' ' || k === 'enter') { spaceHeld = true; e.preventDefault(); }
+  else if (k === 'x') setWard(!wardMode);
+  else if (k === 'p') togglePause();
+  else if (k === 'n') newRun();
+});
+addEventListener('keyup', e => { const k = e.key.toLowerCase(); keys.delete(k); if (k === ' ' || k === 'enter') spaceHeld = false; });
+function setWard(v) { wardMode = v; $('wardb').setAttribute('aria-pressed', String(v)); }
+function togglePause() { paused = !paused; $('pauseb').textContent = paused ? 'Resume' : 'Pause'; }
+$('wardb').onclick = () => setWard(!wardMode); $('pauseb').onclick = togglePause; $('newb').onclick = () => newRun();
+$('dailyb').onclick = () => { newRun(daily()); K.toast('Daily seed'); };
+$('again').onclick = () => newRun(); $('same').onclick = () => newRun(seed);
+$('notesb').onclick = () => { renderNotes(); $('notesdlg').showModal(); }; $('nclose').onclick = () => $('notesdlg').close();
+document.addEventListener('visibilitychange', () => { hidden = document.hidden; prev = performance.now(); });
+function curMode() {
+  const held = ptrDown || spaceHeld; if (!held) return 0;
+  return (wardMode || (ptrDown && (ptrBtn === 2 || touches.size >= 2))) ? 2 : 1;
+}
+
+// ---------- notes ----------
+function renderNotes() {
+  $('nlist').innerHTML = S.DISC_IDS.map(id => { const d = S.DISC[id], g = notes.has(id); return `<li class="${g ? 'got' : ''}"><b>${g ? d.name : '???'}</b> ${g ? d.text : 'Not yet found.'}</li>`; }).join('');
+  $('notesb').textContent = `Field notes ${notes.size}/${S.DISC_IDS.length}`;
+}
+let noteT = 0;
+function toastNote(id) {
+  const d = S.DISC[id], el = $('note'); el.innerHTML = `<small>FIELD NOTE</small><b>${d.name}</b><i>${d.text}</i>`;
+  el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
+}
+
+// ---------- juice ----------
+function burst(x, y, n, col, sp, life) { if (calm()) n = Math.ceil(n / 3); for (let i = 0; i < n && parts.length < 300; i++) { const a = Math.random() * 6.28, v = sp * (.4 + Math.random()); parts.push({x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, l: life * (.6 + Math.random() * .4), m: life, c: col}); } }
+function ring(x, y, r1, col, life, w) { if (rings.length < 40) rings.push({x, y, r1, c: col, l: life, m: life, w: w || 1}); }
+function handle(e) {
+  switch (e.type) {
+    case 'spawn': ring(e.x, e.y, 5, '94,242,192', .35); burst(e.x, e.y, 4, '94,242,192', 12, .4); blip(520 + Math.random() * 60, 880, .08, .12, 'triangle'); break;
+    case 'deliver': { if (performance.now() - lastDel > 90) { lastDel = performance.now(); blip(900 + e.v * 120, 900 + e.v * 120, .03, .04, 'square'); } burst(e.x, e.y, 1, '255,255,255', 8, .25); break; }
+    case 'blightkill': burst(e.x, e.y, 8, '255,77,134', 24, .5); blip(300, 80, .15, .12, 'sawtooth'); break;
+    case 'age': burst(e.x, e.y, 2, '138,147,173', 5, .5); break;
+    case 'crowd': ring(e.x, e.y, 8, '255,176,63', .5); break;
+    case 'outbreak': ring(e.x, e.y, 9, '255,77,134', .6); break;
+    case 'hubthreat': if (!calm()) trauma = Math.min(1, trauma + .3); blip(110, 70, .3, .15, 'sine'); break;
+    case 'boom': ring(e.x, e.y, 30, '94,242,192', .7, 3); ring(e.x, e.y, 50, '255,255,255', .9, 2); burst(e.x, e.y, 30, '94,242,192', 40, .8); if (!calm()) flash = .22; SFX.play('win'); break;
+    case 'disc': if (!notes.has(e.v)) { notes.add(e.v); K.set(KEY_NOTES, [...notes]); renderNotes(); toastNote(e.v); SFX.play('up'); } break;
+    case 'over': SFX.play('die'); break;
+  }
+}
+
+// ---------- hud / strip ----------
+let lastStrip = '';
+function strip() {
+  const pop = s.probes.length; let m;
+  if (s.over) m = 'Every probe is dead. The colony ends here.';
+  else if (s.blightCount > 0 && s.t - s.hubThreatT < 4) m = '<b>Blight is at the hub.</b> Paint ward between it and home.';
+  else if (s.ink < 4 && s.painting) m = 'Ink is out. It refills when you let go.';
+  else if (s.blightCount > 0 && s.t > 20 && s.found.feast && s.t - (s.found.feast) < 25) m = 'Blight is feeding on your trails.';
+  else if (s.blightCount > 12) m = `Blight covers ${s.blightCount} cells. It spreads fastest along strong lure.`;
+  else if (s.empty >= 3) m = `<b>${s.empty} nodes are empty.</b> They regrow only if left alone for 10s. Lure probes to fresh ore.`;
+  else if (s.nodes.some(n => n.crowd > 5)) m = 'Too many probes on one node. They slow each other down.';
+  else if (s.t < 20) m = 'Probes wander and sniff for ore. Paint lure toward it. Blight arrives at 0:20.';
+  else if (s.score === 0) m = 'No ore yet. Paint a lure line from the hub to an ore node.';
+  else m = `${pop} probes live ${Math.round(P.life)}s. Each new one costs ${S.cost(pop).toFixed(1)} ore.`;
+  if (m !== lastStrip) { lastStrip = m; $('strip').innerHTML = m; }
+}
+const P = S.P;
+function hud() {
+  $('score').textContent = Math.floor(s.score); $('pop').textContent = s.probes.length; $('peak').textContent = 'peak ' + s.peak;
+  $('cost').textContent = Math.floor(s.hub.bank) + '/' + S.cost(Math.max(1, s.probes.length)).toFixed(1);
+  $('nb').style.width = (S.spawnProgress(s) * 100).toFixed(0) + '%';
+  $('ib').style.width = s.ink.toFixed(0) + '%';
+  const ink = $('ink'); ink.classList.toggle('ward', !!(s.painting === 2 || (!s.painting && wardMode))); ink.classList.toggle('low', s.ink < 12);
+  $('mode').textContent = (s.painting === 2 || wardMode) ? 'ward' : 'lure';
+  $('clock').textContent = K.time(s.t);
+}
+
+// ---------- render ----------
+let scale = 1;
+function resize() { const dpr = Math.min(window.devicePixelRatio || 1, 2), r = cv.getBoundingClientRect(); const w = Math.max(200, Math.round(r.width * dpr)); if (cv.width !== w) { cv.width = w; cv.height = Math.round(w / 1.6); } scale = cv.width / W; }
+addEventListener('resize', resize);
+function render(dt) {
+  resize();
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = '#0d1119'; ctx.fillRect(0, 0, cv.width, cv.height);
+  const d = simg.data, b = bimg.data, n = S.GW * S.GH;
+  for (let i = 0; i < n; i++) {
+    const l = Math.min(1, s.lure[i] / S.LMAX), w = Math.min(1, s.ward[i] / S.WMAX), q = i * 4;
+    const la = Math.pow(l, .6) * 235, wa = Math.pow(w, .7) * 200;
+    // lure teal, ward amber blended
+    const t = la + wa || 1;
+    d[q] = (94 * la + 255 * wa) / t; d[q + 1] = (242 * la + 176 * wa) / t; d[q + 2] = (192 * la + 63 * wa) / t; d[q + 3] = Math.max(la, wa);
+    const k = s.blight[i] > 0; b[q] = 255; b[q + 1] = 77; b[q + 2] = 134; b[q + 3] = k ? 190 : 0;
+  }
+  sctx.putImageData(simg, 0, 0); bctx.putImageData(bimg, 0, 0);
+  ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high'; ctx.drawImage(sc, 0, 0, cv.width, cv.height);
+  ctx.imageSmoothingEnabled = false; ctx.drawImage(bl, 0, 0, cv.width, cv.height);
+  ctx.setTransform(scale, 0, 0, scale, 0, 0);
+  // ore nodes
+  for (const nd of s.nodes) {
+    const f = nd.amt / P.nodeMax, r = 2 + 2.6 * f;
+    ctx.strokeStyle = 'rgba(233,237,247,.35)'; ctx.lineWidth = .35; ctx.beginPath(); ctx.arc(nd.x, nd.y, 4.8, 0, 6.283); ctx.stroke();
+    if (nd.amt >= 1) { ctx.fillStyle = nd.crowd > P.crowdN ? '#ffb03f' : '#e9edf7'; ctx.beginPath(); ctx.arc(nd.x, nd.y, r, 0, 6.283); ctx.fill(); }
+    else if (s.t - nd.last >= P.fallow) { ctx.strokeStyle = 'rgba(94,242,192,.5)'; ctx.beginPath(); ctx.arc(nd.x, nd.y, 1.2, 0, 6.283); ctx.stroke(); }
+  }
+  // hub
+  const hp = 1 + .08 * Math.sin(s.t * 3), prog = S.spawnProgress(s);
+  ctx.strokeStyle = 'rgba(233,237,247,.25)'; ctx.lineWidth = .6; ctx.beginPath(); ctx.arc(s.hub.x, s.hub.y, 5.2, 0, 6.283); ctx.stroke();
+  ctx.strokeStyle = '#5ef2c0'; ctx.lineWidth = .9; ctx.beginPath(); ctx.arc(s.hub.x, s.hub.y, 5.2, -1.5708, -1.5708 + 6.283 * prog); ctx.stroke();
+  ctx.fillStyle = '#5ef2c0'; ctx.beginPath(); ctx.arc(s.hub.x, s.hub.y, 2.4 * hp, 0, 6.283); ctx.fill();
+  // probes
+  for (const p of s.probes) {
+    const old = p.age / p.life > .85;
+    ctx.fillStyle = p.load > 0 ? '#ffffff' : old ? '#6c7592' : '#5ef2c0';
+    ctx.beginPath(); ctx.arc(p.x, p.y, p.load > 0 ? 1.15 : .85, 0, 6.283); ctx.fill();
+    if (p.hv >= 0) { ctx.strokeStyle = 'rgba(255,255,255,.5)'; ctx.lineWidth = .25; ctx.beginPath(); ctx.arc(p.x, p.y, 1.8, 0, 6.283); ctx.stroke(); }
+  }
+  // fx
+  for (const r of rings) { const u = 1 - r.l / r.m; ctx.strokeStyle = `rgba(${r.c},${(1 - u) * .8})`; ctx.lineWidth = r.w * .5; ctx.beginPath(); ctx.arc(r.x, r.y, 1 + (r.r1 - 1) * (1 - (1 - u) * (1 - u)), 0, 6.283); ctx.stroke(); r.l -= dt; }
+  rings = rings.filter(r => r.l > 0);
+  for (const q of parts) { ctx.fillStyle = `rgba(${q.c},${Math.max(0, q.l / q.m)})`; ctx.fillRect(q.x - .35, q.y - .35, .7, .7); q.x += q.vx * dt; q.y += q.vy * dt; q.vx *= .94; q.vy *= .94; q.l -= dt; }
+  parts = parts.filter(q => q.l > 0);
+  // cursor
+  const pm = s.painting || curMode() || (wardMode ? 2 : 1), col = pm === 2 ? '255,176,63' : '94,242,192';
+  ctx.strokeStyle = `rgba(${col},${s.painting ? .95 : .5})`; ctx.lineWidth = s.painting ? .6 : .35; ctx.beginPath(); ctx.arc(cur.x, cur.y, P.paintR, 0, 6.283); ctx.stroke();
+  if (s.painting) { ctx.fillStyle = `rgba(${col},.12)`; ctx.fill(); }
+  if (flash > 0) { ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = `rgba(255,255,255,${flash})`; ctx.fillRect(0, 0, cv.width, cv.height); flash = Math.max(0, flash - dt * .8); }
+  if (trauma > 0 && !calm()) { const m = trauma * trauma * 7; stage.style.transform = `translate(${(Math.random() - .5) * 2 * m}px,${(Math.random() - .5) * 2 * m}px)`; trauma = Math.max(0, trauma - dt * 1.3); if (!trauma) stage.style.transform = ''; }
+}
+
+// ---------- loop ----------
+function endRun() {
+  ended = true; const sc = Math.floor(s.score), nb = K.best(KEY_BEST, sc), best = K.get(KEY_BEST, 0);
+  $('escore').textContent = sc;
+  $('edet').textContent = `Peak ${s.peak} probes, ${K.time(s.t)} survived. ${nb && sc > 0 ? 'New best!' : 'Best ' + best + '.'} Seed ${(seed >>> 0).toString(36).toUpperCase()}.`;
+  setTimeout(() => { if (ended && !$('enddlg').open) $('enddlg').showModal(); }, 700);
+}
+function frame(now) {
+  const dt = Math.min(.1, (now - prev) / 1000); prev = now; sndFrame = 0;
+  if (!paused && !hidden && !s.over) {
+    acc += dt; let n = 0;
+    while (acc >= DT && n < 5) {
+      const dx = (keys.has('arrowright') ? 1 : 0) - (keys.has('arrowleft') ? 1 : 0), dy = (keys.has('arrowdown') ? 1 : 0) - (keys.has('arrowup') ? 1 : 0);
+      if (dx || dy) { cur.x = Math.max(0, Math.min(W, cur.x + dx * 70 * DT)); cur.y = Math.max(0, Math.min(H, cur.y + dy * 70 * DT)); }
+      S.step(s, {x: cur.x, y: cur.y, paint: curMode()}); acc -= DT; n++;
+      for (const e of s.ev.splice(0)) handle(e);
+      s.newDisc.length = 0;
+    }
+    if (n === 5) acc = 0;
+    // paint tick: pitch rises with ink spent
+    if (s.painting && now - lastTick > 85) { lastTick = now; const spent = 1 - s.ink / P.inkMax; blip(260 + spent * 700, 280 + spent * 740, .05, s.painting === 2 ? .07 : .06, s.painting === 2 ? 'triangle' : 'sine'); }
+  }
+  if (s.over && !ended) { for (const e of s.ev.splice(0)) handle(e); endRun(); }
+  render(paused ? 0 : dt); hud(); strip();
+  requestAnimationFrame(frame);
+}
+SFX.mount();
+renderNotes(); newRun();
+// test hook for automated checks
+window.__sw = {get s() { return s; }, cur};
+requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

@@ -69,3 +69,22 @@ Owner ratings existed (fun: discovery, tension, being fooled, open systems; meh:
 
 **QA** (separate subagent, headless Chromium, 1280x800 and 390x844 touch): pass. No console errors or 404s, noindex, mute, no horizontal scroll, hold equals drag on touch, keys, Codex 6/15 in one run (10 in another) and persists across reload, plant commission completed on desktop and glass on phone, reduced motion, about 60 fps heavy pour, `node test.js` 22 checks. One cosmetic fix applied after QA (progress text capped at the target), not re-run in a browser.
 **Not verified:** audio output, real iOS/Android, multi-touch, lava+plant, acid+stone, acid+plant and mud sprout reactions in browser (tests only), rain/quench/steam/ash/sludge commissions in browser, completion toast, landscape and rotation. Known UX: on a phone the palette sits below the canvas, so changing material means scrolling.
+
+## 2026-12-17 (fourth run: Swarmwright)
+
+Owner ratings favour discovery and open systems; the pick leans to a system toy. Scout evidence was thin (Reddit, Poki and CrazyGames ranks unreachable; itch.io list order and roundups only).
+
+**Candidates**
+1. Automation-as-puzzle idle (The Farmer Was Replaced, Steam incremental wave): build rules, watch emergent behaviour. Gamesradar/roundups, no ranks.
+2. Von Neumann self-replicating probes (itch.io New & Popular web, #12): replication creates its own bottlenecks. https://itch.io/games/new-and-popular/platform-web
+3. Roguelike plus old puzzle ruleset (Dragonsweeper top-rated #13, Minato #2): too close to Seam.
+4. Sort-and-decree management (Sort the Court!, top-rated #9, 11,220 ratings): shared meters; weaker systems.
+
+**Why Swarmwright (from 1 and 2):** richest interacting system, no menus of content, runs reset on a new seed.
+**Interacting parts:** (1) probes follow lure scent and lay trail when loaded, so successful routes reinforce; (2) ore nodes regrow only when untouched for 10s, so over-trailing starves them; (3) crowding slows harvest at a node; (4) blight spreads faster along strong lure, so highways feed it; (5) ward scent repels probes and blocks blight; (6) replication cost rises with population, probes live ~90s.
+**Core action with nothing unlocked:** painting scent with a rechargeable ink bar; everything available from the start. **Resets/self-made goals:** each run is a new seed (daily seed too), score and best, 8 Field Notes to discover.
+**Emergent moments (builder, headless, unpainted):** stale "ghost trails" outliving drained nodes pull idle probes into clusters (Mill note fired in several seeds with no painting); cheap rebuilds at low population produced Phoenix recoveries in 3 of 20 runs. Neither was designed directly.
+**Tuning (builder, scripted painter, 10 seeds):** no paint ~650s survival, ~1680 ore; roads only ~330s (blight punishes highways, Feast 20/20); roads plus wards ~860s, ~2780 ore.
+
+**QA** (separate subagent, headless Chromium, 1280x800 and 390x844 touch): pass. No console errors, noindex, mute persists, no horizontal scroll, drag/right-click/Ward button/two-finger ward/keyboard, hold equals tap, pause on hidden tab (simulated), reduced motion, end dialog, best persists across reload, daily seed stable, mechanics (lure, ward, blight bias, fallow regrowth, replication) confirmed headless; `node test.js` 60 checks.
+**Not verified / known:** audio output, feel judged by a person, Field Notes unlock and persistence in the browser, real hidden tab, real devices, a full human minute of play. Minor: Sound button is 38px tall on phone (kit button). QA noted that with no input the colony outscored one crude scripted lure line and never died in 10 idle minutes, so painting may not be rewarding enough early; worth the owner's judgement.
