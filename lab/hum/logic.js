@@ -502,7 +502,7 @@ function overgrown(c, p) {
   const h = lobby(c, p), r = c.rnd, g = c.grnd;
   const holes = c.holes ||= Array.from({length: 1 + (g() * 3 | 0)}, () => [32 + g() * 192, 32 + g() * 192, M * (g() < .3 ? 6 + g() * 4 : 1.5 + g() * 3)]);
   const inHole = (x, z) => holes.some(([hx, hz, hr]) => Math.hypot(x + 2 - hx, z + 2 - hz) < hr * (.8 + .3 * hash(c.seed + 79, x >> 2, z >> 2)));
-  const dist = (x, z) => Math.min(...holes.map(([hx, hz, hr]) => Math.max(0, Math.hypot(x - hx, z - hz) - hr))) / M;
+  const dist = (x, z) => { let d = Infinity; for (const [hx, hz, hr] of holes) d = Math.min(d, Math.hypot(x - hx, z - hz) - hr); return Math.max(0, d) / M; };
   for (const b of p.boxes) if (b[6] === B.wallpaper && b[4] >= p.lo && dist((b[0] + b[2]) / 2 / DU, (b[1] + b[3]) / 2 / DU) < 6) b[6] = B["vine wallpaper"];
   for (let x = 0; x < S; x += 4) for (let z = 0; z < S; z += 4) if (inHole(x, z)) {
     bx(p, x, z, x + 4, z + 4, c.k > 0 ? 0 : FY, FY + 31, 0);
@@ -747,13 +747,14 @@ function applyEdit(c, [x0, z0, x1, z1, y0, y1, id]) {
 function edit(W, x, s, z, box) { applyEdit(cell(W, x, s, z), box); (W.vox[x + "," + s + "," + z] ||= []).push(box); }
 
 // Lay cells into view slots around the player's cell, nearest first. Slot (ox,oy,oz) covers [ox*C, ox*C+C) metres, and so on.
-function layout(W, x, s, z, r = R, rv = RV) {
+// r: how far out; rv: how many storeys up and down; r2: storeys beyond the first above and below only reach this far out.
+function layout(W, x, s, z, r = R, rv = RV, r2 = r) {
   const first = {x, s, z, ox: 0, oy: 0, oz: 0}, slots = new Map([["0,0,0", first]]), q = [first];
   for (let i = 0; i < q.length; i++) {
     const t = q[i];
     for (let d = 0; d < 6; d++) {
       const ox = t.ox + D6[d][0], oy = t.oy + D6[d][1], oz = t.oz + D6[d][2], k = ox + "," + oy + "," + oz;
-      if (Math.abs(ox) > r || Math.abs(oz) > r || Math.abs(oy) > rv || slots.has(k)) continue;
+      if (Math.abs(ox) > r || Math.abs(oz) > r || Math.abs(oy) > rv || (Math.abs(oy) > 1 && Math.max(Math.abs(ox), Math.abs(oz)) > r2) || slots.has(k)) continue;
       const [nx, ns, nz] = link(W.seed, t.x, t.s, t.z, d), n = {x: nx, s: ns, z: nz, ox, oy, oz};
       slots.set(k, n); q.push(n);
     }

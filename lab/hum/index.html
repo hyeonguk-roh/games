@@ -247,7 +247,7 @@ const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(72, 1, .03
 camera.rotation.order = "YXZ";
 const SCALES = NAMES.map(n => T[n].s);
 const UNI = {tex: {value: arrayTex}, scales: {value: SCALES}, fogColor: {value: new THREE.Color("#b3a465")}, fogFar: {value: 42}, lantern: {value: 0}, flash: {value: 0},
-  time: {value: 0}, flick: {value: 1}, res: {value: new THREE.Vector2(1, 1)}};
+  time: {value: 0}, flick: {value: 1}, dim: {value: 1}, dread: {value: 0}, skyA: {value: LAYER.sky}, skyB: {value: LAYER.skylight}, res: {value: new THREE.Vector2(1, 1)}};
 // Vertices are compact: position in whole voxels, normal as bytes, light halved into a byte. flags: 1 glow, 2 flicker, +4 caustics.
 const VS = `
 uniform float scales[${NAMES.length}];
@@ -261,12 +261,32 @@ void main() {
 }`;
 const FS = `
 precision highp float; precision highp sampler2DArray;
-uniform sampler2DArray tex; uniform vec3 fogColor; uniform float fogFar, lantern, flash, time, flick, alpha; uniform vec2 res;
+uniform sampler2DArray tex; uniform vec3 fogColor; uniform float fogFar, lantern, flash, time, flick, alpha, dim, dread, skyA, skyB; uniform vec2 res;
 in vec3 vLit; in vec3 vN; in vec3 vL; in vec3 vPos; in float vLayer; in float vScale; in float vFlags; in float vDepth;
 out vec4 outColor;
 float h(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float h3(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
+float n2(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
+  return mix(mix(h(i), h(i + vec2(1., 0.)), f.x), mix(h(i + vec2(0., 1.)), h(i + vec2(1., 1.)), f.x), f.y); }
+// Skylights and open shafts look out at a real sky: blue overhead, pale at the horizon, a sun, clouds drifting.
+vec3 skyCol(vec3 d) {
+  float up = clamp(d.y, 0., 1.);
+  vec3 c = mix(vec3(.78, .86, .93), vec3(.22, .44, .82), pow(up, .55));
+  float s = max(dot(d, normalize(vec3(.4, .75, -.5))), 0.);
+  c += vec3(1., .92, .75) * (pow(s, 900.) * 8. + pow(s, 24.) * .35 + pow(s, 4.) * .08);
+  if (d.y > .01) {
+    vec2 uv = d.xz / (d.y + .15) * 3.5 + vec2(time * .03, time * .012);
+    float cl = n2(uv) * .5 + n2(uv * 2.3 + 7.) * .3 + n2(uv * 5.1 + 3.) * .2;
+    c = mix(c, vec3(.86 + .2 * s) - (1. - cl) * .12, smoothstep(.42, .68, cl) * smoothstep(.0, .15, d.y) * .9);
+  }
+  return c;
+}
 void main() {
+  if (abs(vLayer - skyA) < .5 || abs(vLayer - skyB) < .5) {
+    vec3 sc = skyCol(normalize(vPos - cameraPosition));
+    sc *= 1.0 - (.32 + dread * .6) * pow(length(gl_FragCoord.xy / res - .5) * 1.3, 2.4);
+    outColor = vec4(sc, alpha); return;
+  }
   vec3 n = normalize(vN), a = abs(n), q = vL / ${U};
   vec3 vc = floor(q - n * .5);                                         // the voxel this face belongs to
   vec2 t = a.y > .5 ? q.xz : a.x > .5 ? q.zy : q.xy, tc = (a.y > .5 ? vc.xz : a.x > .5 ? vc.zy : vc.xy) + .5;
@@ -282,9 +302,9 @@ void main() {
   c *= .94 + .12 * h3(vc);
   float f = floor(vFlags + .5), caus = step(3.5, f), em = mod(f, 4.0);
   vec3 col;
-  if (em > .5) col = c * (em > 1.5 ? flick : 1.0) * 1.15;
+  if (em > .5) col = c * (em > 1.5 ? flick : 1.0) * 1.15 * mix(1., dim, .8);
   else {
-    vec3 L = vLit + lantern * (1.0 - smoothstep(.5, 7.0, vDepth)) + flash * vec3(1., .8, .55);
+    vec3 L = (vLit + lantern * (1.0 - smoothstep(.5, 7.0, vDepth))) * dim + flash * vec3(1., .8, .55) * (1. - smoothstep(2., 10., vDepth));   // a shot lights what's near
     if (caus > .5) {
       float k = sin(vPos.x * 3.1 + time * 1.3) * sin(vPos.z * 2.7 - time * 1.1) + sin((vPos.x + vPos.z) * 2.3 + time * .9) + sin(vPos.y * 4.0 - time);
       L += .07 * max(0.0, k);
@@ -296,8 +316,8 @@ void main() {
   float fd = clamp((vDepth - fogFar * .2) / (fogFar * .8), 0., 1.);
   col = mix(col, fogColor, fd * fd * (3. - 2. * fd) * .97 + step(fogFar, vDepth) * .03);   // clear near, closing in toward the edge
   vec2 sq = gl_FragCoord.xy / res;
-  col *= 1.0 - .32 * pow(length(sq - .5) * 1.3, 2.4);
-  col += (h(gl_FragCoord.xy + fract(time * 7.0) * 97.0) - .5) * .04;
+  col *= 1.0 - (.32 + dread * .6) * pow(length(sq - .5) * 1.3, 2.4);
+  col += (h(gl_FragCoord.xy + fract(time * 7.0) * 97.0) - .5) * (.04 + dread * .07);
   outColor = vec4(col, alpha);
 }`;
 const mat = alpha => new THREE.ShaderMaterial({glslVersion: THREE.GLSL3, vertexShader: VS, fragmentShader: FS,
@@ -319,12 +339,11 @@ function geometry(o, sphere = CELL_SPHERE) {
 }
 
 // ================= the view: a mesh pair per slot; geometry per cell, built by workers =================
-// Cells are meshed in worker threads, nearest first, so the game never stalls on building. A cell more than NEAR slots away
-// is meshed without shadows (it sits in the haze) and upgraded when you come close. Rooms past the fog aren't drawn.
-const GEOS = new Map(), slotMesh = new Map(), dirty = new Set(), ver = new Map(), inflight = new Map(), NEAR = 3;
-let slots, pending = [], warm = [];
+// Cells are meshed in worker threads, nearest first, so the game never stalls on building. Rooms past the fog aren't drawn.
+const GEOS = new Map(), slotMesh = new Map(), dirty = new Set(), ver = new Map(), inflight = new Map();
+let slots, pending = [], warm = [], trash = [];
 const key = s => s.x + "," + s.s + "," + s.z;
-const need = s => Math.max(Math.abs(s.ox), Math.abs(s.oz)) <= NEAR && Math.abs(s.oy) <= 1 ? 1 : 0;
+const need = () => 1;   // every room is meshed with shadows: a cheap pass that upgraded later made lighting pop as you walked up
 const stale = s => { const g = GEOS.get(key(s)); return !g || dirty.has(key(s)) || g.q < need(s); };
 const dist2 = s => s.ox ** 2 + s.oz ** 2 + 4 * s.oy ** 2;
 const queue = () => pending = [...slots.values()].filter(stale).sort((a, b) => dist2(a) - dist2(b));
@@ -338,10 +357,12 @@ function editW(x, s, z, box) { edit(W, x, s, z, box); for (const w of workers) w
 // How far you see: each place's haze distance, stretched, times viewK (which drops if frames run long; see frame()).
 // The layout only reaches as far as the haze, so dark places also cost less.
 let viewK = 1, rNow = R;
+const ahead = new Map();                                       // layouts for the rooms next door, so stepping in costs nothing
 const viewFar = b => Math.min(b.far * 1.4 * viewK, (rNow - 1) * C);
 function relayout() {
   rNow = Math.min(14, Math.max(7, Math.ceil(BIOMES[biome(W.seed, ...cur)].far * 1.4 * viewK / C) + 2));
-  slots = layout(W, cur[0], cur[1], cur[2], rNow);
+  slots = ahead.get(cur.join() + "|" + rNow) || layout(W, cur[0], cur[1], cur[2], rNow, 2, 9);
+  ahead.clear();
   for (const [k, s] of slots) {
     let m = slotMesh.get(k);
     if (!m) { m = {a: new THREE.Mesh(undefined, solidMat), w: new THREE.Mesh(undefined, clearMat)}; m.w.renderOrder = 1; m.a.matrixAutoUpdate = m.w.matrixAutoUpdate = m.a.matrixWorldAutoUpdate = m.w.matrixWorldAutoUpdate = false; scene.add(m.a, m.w); slotMesh.set(k, m); }
@@ -351,7 +372,8 @@ function relayout() {
   for (const [k, m] of slotMesh) if (!slots.has(k)) { scene.remove(m.a, m.w); slotMesh.delete(k); }
   queue();
   warm = [...slots.values()].filter(s => dist2(s) <= 12).sort((a, b) => dist2(a) - dist2(b));   // rooms you could walk into soon
-  if (GEOS.size > slots.size * 1.4 + 200) { const live = new Set([...slots.values()].map(key)); for (const [k, g] of GEOS) if (!live.has(k)) { g.g[0]?.dispose(); g.g[1]?.dispose(); GEOS.delete(k); } }
+  trash = [];                                                  // old rooms are let go a few per frame, not 2000 at once
+  if (GEOS.size > slots.size * 1.4 + 200) { const live = new Set([...slots.values()].map(key)); for (const k of GEOS.keys()) if (!live.has(k)) trash.push(k); }
   const b = BIOMES[biome(W.seed, ...cur)];
   $("where").innerHTML = `<b>${b.name.toUpperCase()}</b><br><small>storey ${cur[1]} · sector ${fl(cur[0] / CH)} · ${fl(cur[2] / CH)}</small>`;
 }
@@ -362,9 +384,18 @@ function attach(m) {
   if (g?.[0]) m.a.geometry = g[0];
   if (g?.[1]) m.w.geometry = g[1];
 }
+// three.js sends a geometry to the GPU the first time it's drawn: turn round and dozens go at once. So each room is drawn
+// once, off screen into a 1×1 target, as it arrives (a few per frame); by the time you look at it, it's already there.
+const upScene = new THREE.Scene(), upMesh = new THREE.Mesh(undefined, solidMat), upCam = new THREE.Camera(), upTarget = new THREE.WebGLRenderTarget(1, 1);
+upMesh.frustumCulled = false; upScene.add(upMesh);
+function upload(G, mat) {
+  if (!G) return;
+  upMesh.geometry = G; upMesh.material = mat; renderer.setRenderTarget(upTarget); renderer.render(upScene, upCam); renderer.setRenderTarget(null);
+}
 function store(k, out, q, v) {
   const old = GEOS.get(k);
   GEOS.set(k, {g: out.map(o => geometry(o)), q});
+  upload(GEOS.get(k).g[0], solidMat); upload(GEOS.get(k).g[1], clearMat);
   if (ver.get(k) === v) dirty.delete(k);
   for (const m of slotMesh.values()) if (m.cell === k) attach(m);
   if (old) { old.g[0]?.dispose(); old.g[1]?.dispose(); }
@@ -373,10 +404,16 @@ function meshed(w, {k, v, out}) {
   w.busy--;
   const r = inflight.get(k);
   if (!r || r.v !== v) return;                                 // out of date: a newer request is on its way
-  inflight.delete(k); store(k, out, r.q, r.v);
+  arrived.push([k, out, r.q, r.v]);
 }
+const arrived = [];                                            // finished rooms, handed to the GPU a few per frame so a burst doesn't stall one
 function pump(budget) {                                        // keep every worker fed (two jobs each), or mesh here within budget
   const t = performance.now();
+  for (let n = 0; trash.length && n < 40; n++) { const k = trash.pop(), g = GEOS.get(k); if (g) { g.g[0]?.dispose(); g.g[1]?.dispose(); GEOS.delete(k); } }
+  for (let n = 0; arrived.length && n < 6 && (n < 1 || performance.now() - t < budget * .6); n++) {
+    const [k, out, q, v] = arrived.shift();
+    if (inflight.get(k)?.v === v) { inflight.delete(k); store(k, out, q, v); }
+  }
   while (pending.length) {
     const s = pending[0], k = key(s);
     if (!stale(s) || inflight.has(k)) { pending.shift(); continue; }
@@ -395,6 +432,10 @@ function pump(budget) {                                        // keep every wor
   // The game itself (walking, aiming, breaking) reads nearby rooms here on the main thread; lay those out ahead of time in spare
   // moments, so stepping into a new sector doesn't stall while its plan is drawn up.
   while (warm.length && performance.now() - t < budget) { const s = warm.shift(); cell(W, s.x, s.s, s.z); }
+  for (let d = 0; d < 6 && performance.now() - t < budget; d++) {
+    const n = link(W.seed, cur[0], cur[1], cur[2], d), k = n.join() + "|" + rNow;
+    if (!ahead.has(k)) { ahead.set(k, layout(W, n[0], n[1], n[2], rNow, 2, 9)); break; }
+  }
   $("load").textContent = pending.length > 40 ? `the rooms are still arriving · ${pending.length}` : "";
 }
 // Edited cells go to the front of the queue; their 26 neighbours (shared faces, shadows, light through new holes) follow.
@@ -690,9 +731,20 @@ const gunshot = k => { burst(.05, 9000, .5 * k); burst(.3 * k, 1100, .9); tone(1
 const ricochet = () => tone(2400 + Math.random() * 1600, 900, .18, "sine", .05, 6000);
 const CRY = {
   hollow: () => { tone(72, 44, 1.8, "sawtooth", .22, 500); tone(75, 46, 1.8, "sawtooth", .18, 500); },
-  crawler: () => { for (let i = 0; i < 7; i++) setTimeout(() => burst(.025, 5000, .3), i * 45); tone(900, 2400, .3, "square", .04, 3000); },
+  bender: () => { for (let i = 0; i < 9; i++) setTimeout(() => burst(.025, 5000, .3), i * 45 + Math.random() * 30); tone(900, 2400, .4, "square", .04, 3000); tone(1400, 600, .7, "sawtooth", .03, 5000, .3); },
+  faceless: () => {},
   mass: () => { tone(48, 30, 1.4, "square", .3, 220); burst(1, 160, .4); },
 };
+const stinger = () => { for (const f of [233, 247, 262, 277, 311]) tone(f, f * .96, 1.7, "sawtooth", .07, 2400); tone(1800, 2700, 1.3, "sine", .05, 8000); burst(.6, 3000, .4); };
+function breath(k) {                                           // something breathing, close, behind you
+  if (!ac) return;
+  const dur = 1.4, b = ac.createBuffer(1, ac.sampleRate * dur, ac.sampleRate), d = b.getChannelData(0);
+  for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  const s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(), t = ac.currentTime;
+  s.buffer = b; f.type = "bandpass"; f.frequency.value = 850; f.Q.value = 1.3;
+  g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.13 * k + .01, t + .6); g.gain.exponentialRampToValueAtTime(.0001, t + dur);
+  s.connect(f); f.connect(g); g.connect(master); s.start();
+}
 const squelch = () => { burst(.45, 1400, .5); tone(260, 50, .6, "sawtooth", .15, 900); };
 const ouch = () => { tone(95, 45, .35, "sine", .7); burst(.15, 600, .4); };
 function ambience() {                                         // something, somewhere else in the building
@@ -840,50 +892,85 @@ function buildFlow() {
   const start = FN / 2 + FN / 2 * FN; free[start] = 1;
   F = {x0, z0, d: flow(free, FN, start)};
 }
+// Four things live here. Each one breaks a rule of how bodies should behave:
+// hollow: moves only while you aren't looking at it. bender: a person walking on hands and feet, face up, head upside down, in
+// twitching bursts. mass: a heap with human eyes that all turn to follow you. faceless: stands still facing the wall in a
+// suit, until it notices you; its head turns all the way round before its body does.
 const KINDS = {
-  hollow: {hp: 110, run: 3.7, walk: 1.2, w: .26, h: 2.3, head: 1.9, dmg: 24, reach: 1.5, cd: 1.1, smash: 1, mass: 1, ichor: B.ichor, col: [.45, .02, .03]},
-  crawler: {hp: 45, run: 5.6, walk: 2, w: .36, h: .7, head: .4, dmg: 10, reach: 1.15, cd: .55, smash: 0, mass: .6, ichor: B["green ichor"], col: [.3, .85, .12]},
-  mass: {hp: 450, run: 1.9, walk: 1, w: .75, h: 2.1, head: 9, dmg: 42, reach: 2, cd: 1.6, smash: 2, mass: 5, ichor: B["violet ichor"], col: [.55, .1, .7]},
+  hollow: {hp: 140, run: 6.2, walk: 1.2, w: .26, h: 2.55, head: 2.2, dmg: 30, reach: 1.5, cd: 1.1, smash: 1, mass: 1, ichor: B.ichor, col: [.4, .02, .03]},
+  bender: {hp: 60, run: 7, walk: 2.2, w: .4, h: .95, head: .5, dmg: 14, reach: 1.2, cd: .6, smash: 0, mass: .7, ichor: B["green ichor"], col: [.3, .85, .12]},
+  mass: {hp: 500, run: 1.9, walk: 1, w: .75, h: 2.1, head: 9, dmg: 42, reach: 2, cd: 1.6, smash: 2, mass: 5, ichor: B["violet ichor"], col: [.55, .1, .7]},
+  faceless: {hp: 90, run: 6.8, walk: 0, w: .25, h: 1.85, head: 1.55, dmg: 35, reach: 1.3, cd: 1.2, smash: 0, mass: 1, ichor: B.ichor, col: [.5, 0, 0]},
 };
-const mobs = [], ambient = new THREE.AmbientLight(0xffffff, .3), camLight = new THREE.PointLight(0xfff0d8, 0, 16, 1);
+const mobs = [], ambient = new THREE.HemisphereLight(0xfff2dc, 0x1a1410, .3), camLight = new THREE.PointLight(0xfff0d8, 0, 16, 1);
 scene.add(ambient, camLight);
 scene.fog = new THREE.Fog(0, 1, 40);
+const BLACK = MB(0x000000), WHITE = MB(0xffffff), SCLERA = MS(0xe8e2d0, {roughness: .25}), IRIS = MB(0x2e2210);
 function buildMob(kind) {
-  const g = new THREE.Group(), e = {kind, T: KINDS[kind], g, arms: [], legs: [], mats: []};
+  const g = new THREE.Group(), e = {kind, T: KINDS[kind], g, arms: [], legs: [], mats: [], eyes: []};
   const skin = (c, o) => { const m = MS(c, {roughness: .9, ...o}); e.mats.push(m); return m; };
-  const limb = (w, len, mat, x, y, z) => { const pv = new THREE.Group(); pv.position.set(x, y, z); const m = new THREE.Mesh(new THREE.BoxGeometry(w, len, w), mat); m.position.y = -len / 2; pv.add(m); g.add(pv); return pv; };
-  const eye = (r, c, x, y, z) => { const m = new THREE.Mesh(new THREE.SphereGeometry(r, 8, 6), MB(c)); m.position.set(x, y, z); g.add(m); };
-  if (kind === "hollow") {                                     // too tall, too thin, arms to its knees, and it smiles
-    const s = skin(0x0e0c10);
-    bp(g, .34, .8, .17, s, 0, 1.45, 0); bp(g, .26, .2, .15, s, 0, 1, 0); bp(g, .06, .2, .06, s, 0, 1.92, 0); bp(g, .2, .34, .22, s, 0, 2.13, 0);
-    eye(.022, 0xffffff, -.05, 2.18, .115); eye(.022, 0xffffff, .05, 2.18, .115); bp(g, .13, .014, .01, MB(0xb00018), 0, 2.04, .112);
-    e.arms = [limb(.055, 1.3, s, -.22, 1.82, 0), limb(.055, 1.3, s, .22, 1.82, 0)]; e.legs = [limb(.08, 1, s, -.08, 1, 0), limb(.08, 1, s, .08, 1, 0)];
-  } else if (kind === "crawler") {                             // pale, six-legged, four green eyes, fast
-    const s = skin(0xcfc4b4);
-    bp(g, .36, .2, .8, s, 0, .48, 0); const hd = new THREE.Mesh(new THREE.SphereGeometry(.15, 10, 8), s); hd.position.set(0, .5, .46); g.add(hd);
-    for (const [x, y] of [[-.05, .56], [.05, .56], [-.09, .5], [.09, .5]]) eye(.018, 0xa6ff3a, x, y, .6);
-    bp(g, .13, .03, .04, MB(0x400000), 0, .42, .6);
-    for (const z of [-.28, 0, .28]) for (const sd of [-1, 1]) { const l = limb(.035, .62, s, .18 * sd, .5, z); l.rotation.z = -.95 * sd; e.legs.push(l); }
-  } else {                                                     // a heap of flesh with too many yellow eyes; walls don't stop it
-    const s = skin(0x3a1230, {flatShading: true});
+  const limb = (w, len, mat, x, y, z, parent = g) => { const pv = new THREE.Group(); pv.position.set(x, y, z); const m = new THREE.Mesh(new THREE.BoxGeometry(w, len, w), mat); m.position.y = -len / 2; pv.add(m); parent.add(pv); return pv; };
+  const ball = (r, mat, x, y, z, parent = g) => { const m = new THREE.Mesh(new THREE.SphereGeometry(r, 12, 9), mat); m.position.set(x, y, z); parent.add(m); return m; };
+  const head = y => { const h = new THREE.Group(); h.position.y = y; g.add(h); e.head = h; return h; };
+  if (kind === "hollow") {
+    const s = skin(0x0b0a0d);
+    bp(g, .3, .85, .15, s, 0, 1.55, 0); bp(g, .22, .2, .14, s, 0, 1.05, 0);
+    e.neck = new THREE.Group(); e.neck.position.y = 1.98; g.add(e.neck); bp(e.neck, .05, .32, .05, s, 0, .16, 0);
+    const h = head(2.3); bp(h, .19, .3, .2, s, 0, .12, 0);
+    for (const x of [-.05, .05]) { bp(h, .05, .045, .01, BLACK, x, .17, .101); ball(.007, WHITE, x, .17, .108, h); }   // pinprick pupils in holes
+    bp(h, .17, .05, .01, BLACK, 0, .03, .101);                                                                       // a grin too wide
+    for (let i = 0; i < 10; i++) bp(h, .011, .022, .006, WHITE, -.072 + i * .016, i % 2 ? .015 : .045, .107);
+    e.arms = [limb(.045, 1.45, s, -.19, 1.92, 0), limb(.045, 1.45, s, .19, 1.92, 0)];
+    for (const a of e.arms) for (let i = 0; i < 4; i++) bp(a, .01, .24, .01, s, -.015 + i * .01, -1.56, .01);        // long fingers
+    e.legs = [limb(.07, 1.1, s, -.07, 1.1, 0), limb(.07, 1.1, s, .07, 1.1, 0)];
+  } else if (kind === "bender") {
+    const s = skin(0xd8cfc4);
+    bp(g, .34, .14, .62, s, 0, .8, 0);                                                     // a torso, face up, carried on hands and feet
+    const h = head(.72); h.position.z = .36; bp(h, .17, .22, .19, s, 0, 0, 0);
+    for (const x of [-.045, .045]) { ball(.024, BLACK, x, -.045, .094, h); ball(.006, WHITE, x, -.045, .11, h); }   // upside down: eyes below the mouth
+    bp(h, .06, .1, .01, BLACK, 0, .05, .096); bp(h, .035, .04, .01, MB(0x6a0000), 0, .065, .099);
+    for (const [x, z] of [[-.2, .26], [.2, .26], [-.2, -.26], [.2, -.26]]) {
+      const up = limb(.045, .46, s, x, .82, z); up.rotation.z = x < 0 ? -.6 : .6;
+      const low = new THREE.Group(); low.position.y = -.46; up.add(low);
+      const m = new THREE.Mesh(new THREE.BoxGeometry(.04, .46, .04), s); m.position.y = -.23; low.add(m); low.rotation.z = x < 0 ? .9 : -.9;
+      e.legs.push(up);
+    }
+  } else if (kind === "mass") {
+    const s = skin(0x4a1a2c, {flatShading: true});
     const b = new THREE.Mesh(new THREE.IcosahedronGeometry(.8, 1), s); b.position.y = 1.1; b.scale.set(1, 1.15, .9); g.add(b); e.body = b;
     for (let i = 0; i < 6; i++) { const m = new THREE.Mesh(new THREE.IcosahedronGeometry(.25 + Math.random() * .2, 0), s); m.position.set(R3(1.1)[0], 1.1 + R3(1.2)[1], R3(.8)[2]); g.add(m); }
-    for (let i = 0; i < 16; i++) { const a = Math.random() * 2.4 - 1.2, ph = Math.random() * 1.5 - .6; eye(.025 + Math.random() * .035, 0xffcf30, Math.sin(a) * .8 * Math.cos(ph), 1.1 + Math.sin(ph) * .92, Math.cos(a) * .72 * Math.cos(ph)); }
+    for (let i = 0; i < 18; i++) {                                                          // human eyes, every one of them on you
+      const a = Math.random() * 2.6 - 1.3, ph = Math.random() * 1.5 - .6, r = .035 + Math.random() * .045, eg = new THREE.Group();
+      eg.position.set(Math.sin(a) * .8 * Math.cos(ph), 1.1 + Math.sin(ph) * .92, Math.cos(a) * .72 * Math.cos(ph)); g.add(eg);
+      ball(r, SCLERA, 0, 0, 0, eg); ball(r * .55, IRIS, 0, 0, r * .62, eg); ball(r * .26, BLACK, 0, 0, r * .9, eg); e.eyes.push(eg);
+    }
     e.arms = [limb(.2, 1.1, s, -.8, 1.5, 0), limb(.2, 1.1, s, .8, 1.5, 0)];
+  } else {
+    const suit = skin(0x16181c), pale = skin(0xe9e4dc, {roughness: .35});
+    bp(g, .4, .62, .22, suit, 0, 1.22, 0); bp(g, .36, .25, .2, suit, 0, .86, 0); bp(g, .1, .3, .02, SCLERA, 0, 1.36, .112);
+    bp(g, .07, .1, .07, pale, 0, 1.58, 0);
+    const h = head(1.62); ball(.12, pale, 0, .13, 0, h).scale.set(.85, 1.15, .95);         // no face at all
+    e.mouth = bp(h, .014, .17, .01, BLACK, 0, .1, .112); e.mouth.scale.y = .01;
+    e.arms = [limb(.07, .72, suit, -.24, 1.5, 0), limb(.07, .72, suit, .24, 1.5, 0)];
+    for (const a of e.arms) bp(a, .06, .13, .05, pale, 0, -.78, 0);
+    e.legs = [limb(.1, .82, suit, -.09, .82, 0), limb(.1, .82, suit, .09, .82, 0)];
   }
   scene.add(g);
   return e;
 }
 function removeMob(e) { scene.remove(e.g); e.g.traverse(o => o.geometry?.dispose()); mobs.splice(mobs.indexOf(e), 1); }
-function spawnMob(force) {                                          // somewhere you can get to but aren't looking, 12–35 m away by foot
+function spawnMob(force) {
   if (!F) return;
+  const r = Math.random(), kind = force || (ST.rooms > 15 && r < .13 ? "mass" : r < .35 ? "bender" : r < .62 ? "hollow" : "faceless");
   for (let tries = 0; tries < 80; tries++) {
     const i = Math.random() * FN * FN | 0, d = F.d[i];
     if (d < 24 || d > 70) continue;
     const x = (F.x0 + i % FN + .5) * FW * U, z = (F.z0 + (i / FN | 0) + .5) * FW * U, tx = x - p[0], tz = z - p[2];
-    if ((tx * dir.x + tz * dir.z) / Math.hypot(tx, tz) > .3 && d < 50) continue;
-    const r = Math.random(), e = buildMob(force || (ST.rooms > 15 && r < .14 ? "mass" : r < .55 ? "crawler" : "hollow"));
-    Object.assign(e, {p: [x, p[1] + .05, z], v: [0, 0, 0], hp: e.T.hp, ground: false, cd: 0, seeT: 0, stuck: 0, phase: 0, wd: Math.random() * 6, hunting: false, lo: [0, 0, 0], hi: [0, 0, 0], stepT: 0, lunge: 0, hitT: 0});
+    if (kind !== "faceless" && (tx * dir.x + tz * dir.z) / Math.hypot(tx, tz) > .3 && d < 50) continue;   // the faceless one may stand where you can see it
+    const e = buildMob(kind);
+    Object.assign(e, {p: [x, p[1] + .05, z], v: [0, 0, 0], hp: e.T.hp, ground: false, cd: 0, seeT: 0, stuck: 0, phase: 0, wd: Math.random() * 6, hunting: false,
+      lo: [0, 0, 0], hi: [0, 0, 0], stepT: 0, lunge: 0, hitT: 0, unseen: 9, wake: 0, lookT: 0, tilt: 0, burst: 0, moving: true});
+    e.g.rotation.y = Math.random() * 6.3;
     mobs.push(e); return;
   }
 }
@@ -891,7 +978,13 @@ function sees(e) {
   const o = [e.p[0] / U, (e.p[1] + e.T.h * .9) / U, e.p[2] / U], d = [p[0] / U - o[0], (p[1] + EYE) / U - o[1], p[2] / U - o[2]], l = Math.hypot(...d);
   return !raycast(vget, o, d.map(v => v / l), l - 1);
 }
+function inView(e) {
+  const tx = e.p[0] - camera.position.x, ty = e.p[1] + e.T.h * .6 - camera.position.y, tz = e.p[2] - camera.position.z, l = Math.hypot(tx, ty, tz) || 1;
+  return (tx * dir.x + ty * dir.y + tz * dir.z) / l > .6;
+}
 const noise = range => { for (const e of mobs) if (!e.hunting && Math.hypot(e.p[0] - p[0], e.p[2] - p[2]) < range) e.hunting = true; };
+let stingT = 0;
+const sting = () => { if (performance.now() < stingT) return; stingT = performance.now() + 6000; stinger(); shake = Math.max(shake, .06); };
 function damage(e, n, d, at) {
   e.hp -= n; e.hitT = .12; e.hunting = true;
   if (d) { e.v[0] += d.x * n * .04 / e.T.mass; e.v[2] += d.z * n * .04 / e.T.mass; }
@@ -920,23 +1013,40 @@ function die() {
   $("deadstats").textContent = `${ST.kills} killed · ${ST.rooms} rooms explored`; $("dead").style.display = ""; $("menu").style.display = "none";
   document.exitPointerLock(); tone(80, 30, 3, "sawtooth", .3, 300);
 }
+const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
+let behind = 99;                                               // the nearest hunter you aren't looking at
 function stepMobs(dt) {
-  let near = 99;
+  let near = 99; behind = 99;
   for (const e of [...mobs]) {
     const T = e.T;
     if (e.dead) {                                              // fall over, sink into the floor, gone
       e.deadT += dt;
-      if (e.kind === "crawler") e.g.rotation.z += (Math.PI - e.g.rotation.z) * Math.min(1, dt * 6); else e.g.rotation.x += (-Math.PI / 2 - e.g.rotation.x) * Math.min(1, dt * 5);
+      if (e.kind === "bender") e.g.rotation.z += (Math.PI - e.g.rotation.z) * Math.min(1, dt * 6); else e.g.rotation.x += (-Math.PI / 2 - e.g.rotation.x) * Math.min(1, dt * 5);
       if (e.deadT > 2.5) e.g.position.y -= dt * .3;
       if (e.deadT > 6) removeMob(e);
       continue;
     }
     const dx = p[0] - e.p[0], dz = p[2] - e.p[2], dy = p[1] - e.p[1], dist = Math.hypot(dx, dz);
     if (dist > 45 || Math.abs(dy) > 12) { removeMob(e); continue; }
-    if ((e.seeT -= dt) <= 0) { e.seeT = .3; if (dist < 24 && sees(e)) { if (!e.hunting) CRY[e.kind](); e.hunting = true; } }
-    let mx, mz, sp = T.walk;
-    if (e.hunting) {
-      sp = T.run;
+    if ((e.seeT -= dt) <= 0) {
+      e.seeT = .12 + Math.random() * .1; e.sees = dist < 26 && sees(e);
+      if (e.sees && !e.hunting && e.kind !== "faceless") { e.hunting = true; CRY[e.kind](); }
+    }
+    const watched = !!e.sees && inView(e);
+    if (watched) { if (e.unseen > 1.5 && dist < 9 && e.hunting && e.kind !== "faceless") sting(); e.unseen = 0; } else e.unseen += dt;
+    let freeze = !e.hunting && e.kind === "faceless";
+    if (e.kind === "faceless") {                               // notices you; turns its head round; then runs
+      if (!e.hunting && ((e.sees && dist < 7) || (watched && (e.lookT += dt) > 1.8))) e.hunting = true;
+      if (e.hunting && e.wake < 1.4) { e.wake += dt; freeze = true; if (e.wake >= 1.4) { sting(); tone(90, 30, 1, "sawtooth", .25, 600); } }
+    }
+    if (e.kind === "hollow" && e.hunting && watched) freeze = true;
+    if (e.kind === "bender" && e.hunting) {
+      if ((e.burst -= dt) <= 0) { e.moving = !e.moving; e.burst = e.moving ? .25 + Math.random() * .35 : .1 + Math.random() * .3; if (!e.moving && dist < 14) burst(.03, 3500, .25 * (1 - dist / 14)); }
+      freeze = !e.moving;
+    }
+    let mx = 0, mz = 0;
+    const sp = e.hunting ? T.run : T.walk;
+    if (!freeze && e.hunting) {
       let tx = dx, tz = dz;
       const gx = fl(e.p[0] / U / FW) - (F ? F.x0 : 0), gz = fl(e.p[2] / U / FW) - (F ? F.z0 : 0), i = gx + gz * FN;
       if (F && Math.abs(dy) < 1.5 && dist > 2.5 && gx >= 0 && gx < FN && gz >= 0 && gz < FN && F.d[i] > 0) {   // downhill on the flow field
@@ -949,38 +1059,58 @@ function stepMobs(dt) {
         if (bi >= 0) { tx = (F.x0 + bi % FN + .5) * FW * U - e.p[0]; tz = (F.z0 + (bi / FN | 0) + .5) * FW * U - e.p[2]; }
       }
       const l = Math.hypot(tx, tz) || 1; mx = tx / l; mz = tz / l;
-      if (e.kind === "crawler" && dist > 3) { const w = Math.sin(e.phase * .7) * .6, ax = mx + mz * w, az = mz - mx * w, l2 = Math.hypot(ax, az); mx = ax / l2; mz = az / l2; }
-    } else { e.wd += (Math.random() - .5) * dt * 2 + (e.stuck > .5 ? 2 : 0); mx = Math.sin(e.wd); mz = Math.cos(e.wd); }
-    for (const o of mobs) if (o !== e && !o.dead) {
+      if (dist < T.w + .45) mx = mz = 0;                       // close enough: stand over you
+    } else if (!freeze && e.kind !== "faceless") { e.wd += (Math.random() - .5) * dt * 2 + (e.stuck > .5 ? 2 : 0); mx = Math.sin(e.wd); mz = Math.cos(e.wd); }
+    if (!freeze) for (const o of mobs) if (o !== e && !o.dead) {
       const ax = e.p[0] - o.p[0], az = e.p[2] - o.p[2], l = Math.hypot(ax, az), m = T.w + o.T.w + .2;
       if (l < m && l > 1e-3) { mx += ax / l * (m - l) * 3; mz += az / l * (m - l) * 3; }
     }
-    if (e.hunting && dist < T.w + .45) mx = mz = 0;                // close enough: stand over you, don't climb into you
-    const k = Math.min(1, dt * (e.ground ? 10 : 1));
-    e.v[0] += (mx * sp - e.v[0]) * k; e.v[2] += (mz * sp - e.v[2]) * k; e.v[1] = Math.max(-30, e.v[1] - 20 * dt);
+    if (freeze) e.v[0] = e.v[2] = 0;
+    else { const k = Math.min(1, dt * (e.ground ? 10 : 1)); e.v[0] += (mx * sp - e.v[0]) * k; e.v[2] += (mz * sp - e.v[2]) * k; }
+    e.v[1] = Math.max(-30, e.v[1] - 20 * dt);
     const ox = e.p[0], oz = e.p[2];
     e.ground = move(colAt, e.p, e.v, dt, e.ground);
     const moved = Math.hypot(e.p[0] - ox, e.p[2] - oz) / dt;
-    e.stuck = moved < sp * .3 ? e.stuck + dt : 0;
+    e.stuck = !freeze && (mx || mz) && moved < sp * .3 ? e.stuck + dt : 0;
     if (e.stuck > .3 && e.ground && e.kind !== "mass") e.v[1] = 5.5;
     if (e.stuck > .8 && T.smash && e.hunting) {                // tear through whatever is in the way
       e.stuck = 0;
       blast((e.p[0] + mx * (T.w + .3)) / U, (e.p[1] + 1) / U, (e.p[2] + mz * (T.w + .3)) / U, T.smash === 2 ? 10 : 5, T.smash, .6);
       thud(.8); if (dist < 10) shake = Math.max(shake, .15 * (1 - dist / 10));
     }
-    e.phase += moved * dt * (e.kind === "crawler" ? 9 : 3.2);
-    const want = e.hunting ? Math.atan2(dx, dz) : Math.atan2(mx, mz), dyaw = Math.atan2(Math.sin(want - e.g.rotation.y), Math.cos(want - e.g.rotation.y));
-    e.g.rotation.y += dyaw * Math.min(1, dt * 8);
-    const sw = Math.sin(e.phase);
-    e.legs.forEach((l, i) => l.rotation.x = sw * (i & 1 ? 1 : -1) * .55);
-    e.arms.forEach((a, i) => a.rotation.x = (e.kind === "hollow" && e.hunting ? -1.2 : 0) + sw * (i ? -.3 : .3) - e.lunge * .8);
-    if (e.body) e.body.scale.y = 1.15 + Math.sin(performance.now() / 300 + e.wd) * .06;
+    e.phase += moved * dt * (e.kind === "bender" ? 11 : e.kind === "faceless" ? 4.5 : 3.2);
+    if (!freeze) { const want = e.hunting ? Math.atan2(dx, dz) : Math.atan2(mx, mz); e.g.rotation.y += wrap(want - e.g.rotation.y) * Math.min(1, dt * 8); }
+    const sw = Math.sin(e.phase), twitch = Math.random() < dt * 3;
+    if (e.kind === "hollow") {                                 // frozen while watched: only the head moves, a little more each time you look
+      if (freeze) e.tilt = Math.min(1.3, e.tilt + dt * .3);
+      e.head.rotation.z = e.tilt + (twitch && freeze ? (Math.random() - .5) * .8 : 0);
+      const stretch = dist < 4 ? (4 - dist) / 4 : 0;
+      e.neck.scale.y += (1 + stretch * 1.8 - e.neck.scale.y) * Math.min(1, dt * 3); e.head.position.y = 1.98 + .32 * e.neck.scale.y;
+      if (!freeze) { e.legs.forEach((l, i) => l.rotation.x = sw * (i ? .25 : -.25)); e.arms.forEach((a, i) => a.rotation.x = -.15 + sw * (i ? -.1 : .1) - e.lunge); }
+    } else if (e.kind === "bender") {
+      e.head.lookAt(camera.position); if (freeze && twitch) e.head.rotateZ((Math.random() - .5) * 1.4);
+      e.legs.forEach((l, i) => l.rotation.x = freeze ? l.rotation.x + (twitch ? (Math.random() - .5) * .4 : 0) : Math.sin(e.phase + i * 1.7) * .7);
+    } else if (e.kind === "mass") {
+      for (const eg of e.eyes) { eg.lookAt(camera.position); if (Math.random() < dt * .25) eg.blink = .15; eg.blink = Math.max(0, (eg.blink || 0) - dt); eg.scale.y = eg.blink > 0 ? .1 : 1; }
+      e.body.scale.y = 1.15 + Math.sin(performance.now() / 600 + e.wd) * .09; e.body.scale.x = 1 - Math.sin(performance.now() / 600 + e.wd) * .05;
+      e.arms.forEach((a, i) => a.rotation.x = sw * (i ? -.3 : .3) - e.lunge * .8);
+      if (e.hunting && dist < 18 && Math.random() < dt * .25) tone(52 + Math.random() * 8, 38, 1.6, "sawtooth", .18 * (1 - dist / 18), 260);
+    } else {
+      const want = e.hunting && e.wake > .35 ? wrap(Math.atan2(dx, dz) - e.g.rotation.y) : 0;      // the head turns before the body does
+      e.head.rotation.y += (want - e.head.rotation.y) * Math.min(1, dt * (e.wake < 1.4 ? 5 : 8));
+      e.mouth.scale.y += ((e.wake >= 1.4 ? 1 : .01) - e.mouth.scale.y) * Math.min(1, dt * 4);
+      e.legs.forEach((l, i) => l.rotation.x = freeze ? 0 : sw * (i ? .9 : -.9));                   // legs run; the arms never move
+    }
     e.cd -= dt; e.lunge = Math.max(0, e.lunge - dt * 4);
-    if (dist < T.reach && Math.abs(dy) < 1.5 && e.cd <= 0 && !dead) { e.cd = T.cd; e.lunge = 1; hurt(T.dmg, dx / (dist || 1), dz / (dist || 1), T.mass); }
-    if (e.hunting && dist < 16 && (e.stepT -= dt * moved) <= 0) { e.stepT = e.kind === "crawler" ? .3 : 1.2; burst(e.kind === "crawler" ? .02 : .1, e.kind === "crawler" ? 4000 : e.kind === "mass" ? 120 : 220, (e.kind === "crawler" ? .12 : .3) * (1 - dist / 16)); }
-    if (e.hunting) near = Math.min(near, Math.hypot(dx, dy, dz));
+    if (dist < T.reach && Math.abs(dy) < 1.5 && e.cd <= 0 && !dead && (!freeze || e.kind === "bender")) { e.cd = T.cd; e.lunge = 1; hurt(T.dmg, dx / (dist || 1), dz / (dist || 1), T.mass); }
+    if (e.hunting && !freeze && dist < 16 && (e.stepT -= dt * moved) <= 0) {
+      e.stepT = e.kind === "bender" ? .3 : e.kind === "faceless" ? .55 : 1.2; const k = 1 - dist / 16;
+      if (e.kind === "bender") burst(.02, 4000, .14 * k); else if (e.kind === "hollow") { if (!watched) burst(.09, 160, .22 * k); } else burst(.1, e.kind === "mass" ? 120 : 260, .3 * k);
+    }
+    if (e.hunting) { near = Math.min(near, Math.hypot(dx, dy, dz)); if (!watched) behind = Math.min(behind, dist); }
     e.hitT = Math.max(0, e.hitT - dt); for (const m of e.mats) m.emissive.setRGB(e.hitT * 5, 0, 0);
-    e.g.position.set(...e.p);
+    e.g.position.set(e.p[0], e.p[1], e.p[2]);
+    if (e.kind === "bender" && freeze) e.g.position.x += (Math.random() - .5) * .015;
     e.lo = [e.p[0] - T.w, e.p[1], e.p[2] - T.w]; e.hi = [e.p[0] + T.w, e.p[1] + T.h, e.p[2] + T.w];
   }
   return near;
@@ -1115,7 +1245,7 @@ document.addEventListener("pointerlockchange", () => {
 
 // ================= loop =================
 const v = [0, 0, 0], dir = new THREE.Vector3(), fogTarget = new THREE.Color();
-let hudT = 0, slow = 0, visT = 0, last = performance.now(), ground = false, stepT = 0, bob = 0, saveAt = 0, flickT = 0;
+let dimT = 0, hbT = 0, brT = 0, hudT = 0, slow = 0, visT = 0, last = performance.now(), ground = false, stepT = 0, bob = 0, saveAt = 0, flickT = 0;
 const STOREY = SH * U;
 function frame(now) {
   const dt = Math.min(.05, (now - last) / 1000); last = now;
@@ -1152,6 +1282,12 @@ function frame(now) {
   weapons(dt, now); stepPickups(dt, now);
   const near = stepMobs(playing ? dt : 0), prox = Math.max(0, 1 - near / 14);
   for (const l of tracers) l.material.opacity *= Math.exp(-dt * 30);
+  // When something hunting is close the lights falter, the edges of sight close in, your heart is loud, and if it's
+  // behind you, you hear it breathe.
+  if ((dimT -= dt) <= 0) { if (Math.random() < prox * .6) { UNI.dim.value = .12 + Math.random() * .5; dimT = .04 + Math.random() * .12; } else { UNI.dim.value = 1; dimT = .1 + Math.random() * .4; } }
+  UNI.dread.value += (prox - UNI.dread.value) * Math.min(1, dt * 2);
+  if (playing && prox > .25 && (hbT -= dt) <= 0) { hbT = 1.15 - prox * .6; tone(58, 40, .14, "sine", .35 * prox, 300); tone(52, 36, .14, "sine", .28 * prox, 300, .2); }
+  if (playing && behind < 6 && (brT -= dt) <= 0) { brT = 2.2 + Math.random(); breath(1 - behind / 6); }
 
   // the place's mood follows you
   const b = BIOMES[biome(W.seed, ...cur)], k = Math.min(1, dt * 1.2);
@@ -1214,7 +1350,7 @@ function frame(now) {
 }
 onbeforeunload = save;
 relayout(); lootAround(); seenRooms.add(cur.join());
-window.hum = {mobs, ST, spawnMob, look: (y, q) => { yaw = y; pitch = q; }, p};   // for poking at it from the console
+window.hum = {mobs, ST, spawnMob, UNI, look: (y, q) => { yaw = y; pitch = q; }, p};   // for poking at it from the console
 if (ST.hp <= 0) ST.hp = 100;
 if (fresh) {                                                   // start somewhere you can stand
   for (let r = 0, done = false; r < 20 && !done; r++) for (let a = -r; a <= r && !done; a++) for (const [dx, dz] of [[a, -r], [a, r], [-r, a], [r, a]]) {
