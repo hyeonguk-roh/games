@@ -133,4 +133,16 @@ assert.strictEqual(idAt(cell(W, 0, 0, 0).cols[4 + 4 * CW], 11), B.brick);
   assert.strictEqual(M.rayBox([0, 0, 0], [1, 0, 0], [2, -1, -1], [3, 1, 1]), 2);
   assert.strictEqual(M.rayBox([0, 0, 0], [-1, 0, 0], [2, -1, -1], [3, 1, 1]), -1);
 }
+{ // the view remembers: after a step east, every slot that was on screen still shows the same room
+  const W2 = {seed: 7, vox: {}}, a = M.layout(W2, 0, 0, 0, 8, 1), e = a.get("1,0,0"), m = new Map();
+  for (const s of a.values()) m.set((s.ox - 1) + "," + s.oy + "," + s.oz, [s.x, s.s, s.z]);
+  const b = M.layout(W2, e.x, e.s, e.z, 8, 1, 8, m);
+  for (const [k, s] of b) if (m.has(k)) assert.deepStrictEqual([s.x, s.s, s.z], m.get(k), "slot " + k + " changed");
+}
+{ // garages have cars: several paints, lights at both ends, wheels
+  const gi = BIOMES.findIndex(b => b.name === "Parking Garage"), ids = new Set();
+  for (let a = -12; a < 12 && ids.size < 4; a++) for (let b = -12; b < 12; b++) if (sectorBiome(7, a, 0, b) === gi) { for (const q of M.sectorPlan(7, a, 0, b).boxes) ids.add(q[6]); }
+  const paints = ["car red", "car blue", "car white", "car black", "car silver", "car green", "car yellow", "car teal"].filter(n => ids.has(B[n]));
+  assert(paints.length >= 3, "car paints " + paints); for (const n of ["headlight", "taillight", "tyre", "chrome", "seat"]) assert(ids.has(B[n]), n);
+}
 console.log("hum ok");

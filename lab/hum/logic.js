@@ -33,10 +33,13 @@ const WARM = [1, .96, .86], SODIUM = [1, .7, .35], SUN = [1, .97, .9];
  ["parking line"], ["pillar band"], ["car"], ["car glass"], ["tyre"], ["sodium lamp", {tex: "bulb", glow: 1, emit: [...SODIUM, 1]}],
  ["red light", {glow: 1, emit: [1, .12, .1, .7]}], ["cyan light", {glow: 1, emit: [.15, .85, 1, .7]}], ["magenta light", {glow: 1, emit: [1, .2, .8, .7]}], ["green light", {glow: 1, emit: [.3, 1, .4, .7]}],
  ["ichor"], ["green ichor"], ["violet ichor"], ["bark"], ["sheets"],
+ ["car red"], ["car blue"], ["car white"], ["car black"], ["car silver"], ["car green"], ["car yellow"], ["car teal"],
+ ["chrome"], ["headlight", {glow: 1}], ["taillight", {glow: 1}], ["plate"], ["seat"], ["grille"],
 ].forEach(([n, o]) => def(n, o));
 // How hard things are to break: 0 anything does it, 1 a hammer (drywall, wood), 2 a pipe bomb (block, brick, tile, metal), 3 a demolition charge (slabs).
 for (const [h, ns] of [[0, "sheets,red light,cyan light,magenta light,green light,ceiling,stained ceiling,vent,troffer,flicker troffer,dead troffer,outlet,fern,vine,leaves,dry fronds,moss,bottle,screen,dark screen,glass,car glass,skylight,sky,fabric,sconce,chandelier,bulb,white bulb,violet bulb,exit sign,strip light,shop sign,sodium lamp,hanger"],
-  [2, "bark,brick,tile,accent tile,concrete wall,stair paint,pipe,olive pipe,red pipe,rust,shelf,terrazzo,stair,duct,pillar band,car,birch,locker,planter,brass"],
+  [0, "headlight,taillight"],
+  [2, "car red,car blue,car white,car black,car silver,car green,car yellow,car teal,chrome,grille,bark,brick,tile,accent tile,concrete wall,stair paint,pipe,olive pipe,red pipe,rust,shelf,terrazzo,stair,duct,pillar band,car,birch,locker,planter,brass"],
   [3, "concrete,concrete floor,stained concrete,dirty floor"], [9, "water"]])
   for (const n of ns.split(",")) BLOCKS[B[n]].hard = h;
 const ZONE = [null, "red light", "cyan light", "magenta light", "green light"];   // colour zones: some 8 m patches of ceiling glow another colour
@@ -641,7 +644,7 @@ function garage(c, p) {
   }
   for (const zc of [32, 96, 160, 224]) for (let x = 4; x + 20 <= S; x += 20) {
     line(p, 1, x, zc - 20, zc + 20, 0, 1, FY - 1, FY, B["parking line"]);
-    if (r() < .28 && ![32, 96, 160, 224].some(cx => Math.abs(x + 10 - cx) < 12)) { car(p, x + 3, zc - 18); if (r() < .15) loot(p, x + 10, FY + 14, zc); }
+    if (r() < .28 && ![32, 96, 160, 224].some(cx => Math.abs(x + 10 - cx) < 12)) car(p, x + 3, zc - 20, r() < .15);
   }
   if (c.k === 0) p.late.push(() => { for (let k = 0; k < GS - 1; k++) {   // ramps up to the next two decks, in voxels
     const b = k * SH;
@@ -650,9 +653,64 @@ function garage(c, p) {
   } });
   return h;
 }
-function car(p, x, z) {                                                // 1.75 × 4.5 m
-  for (const [a, b] of [[0, 5], [0, 27], [12, 5], [12, 27]]) bx(p, x + a, z + b, x + a + 2, z + b + 5, FY, FY + 3, B.tyre);
-  bx(p, x, z, x + 14, z + 36, FY + 2, FY + 8, B.car); bx(p, x + 1, z + 9, x + 13, z + 26, FY + 8, FY + 12, B["car glass"]); bx(p, x + 1, z + 11, x + 13, z + 24, FY + 12, FY + 13, B.car);
+// Cars, in voxels: six bodies, eight paints, wheels in arches, a raked windscreen, pillars, seats, lights, plate, mirrors.
+// Some were left long enough to rust, or had their glass put in. Facing either way down the bay. Width 18, length ≤ 50.
+const PAINTS = ["car red", "car blue", "car white", "car black", "car silver", "car green", "car yellow", "car teal"];
+const CARS = {   // L length, lo/belt/roof heights, cabin from a to b (from the front), rake of the glass, wheels' radius
+  sedan: {L: 46, lo: 3, belt: 9, roof: 14, a: 14, b: 34, rake: 1.6, wr: 3.5},
+  hatch: {L: 40, lo: 3, belt: 9, roof: 15, a: 12, b: 38, rake: 1.4, wr: 3.5},
+  suv: {L: 47, lo: 4, belt: 11, roof: 18, a: 12, b: 45, rake: 1.2, wr: 4.5},
+  van: {L: 49, lo: 4, belt: 11, roof: 21, a: 7, b: 48, rake: .8, wr: 4},
+  pickup: {L: 50, lo: 4, belt: 11, roof: 17, a: 13, b: 28, rake: 1.2, wr: 4.5, bed: true},
+  sports: {L: 44, lo: 2, belt: 7, roof: 11, a: 17, b: 31, rake: 2.2, wr: 3.5},
+};
+function car(p, x, z, withLoot) {
+  const X = vx(x), Z = vx(z), Y = vy(p, FY), h = hash(p.seed || 0, X + p.sx * 997, Z + p.y0 * 31 + p.sz * 7919), r = rng(h * 4e9 | 0);
+  const names = Object.keys(CARS), M = CARS[names[r() * names.length | 0]], paint = B[PAINTS[r() * PAINTS.length | 0]];
+  const back = r() < .5, rust = r() < .2, smashed = r() < .15, Wd = 18, {L} = M;
+  // put a voxel at (i across, y up, k along from the front)
+  const put = (i0, i1, y0, y1, k0, k1, id) => { const z0 = back ? Z + k0 : Z + L - k1, z1 = back ? Z + k1 : Z + L - k0; vb(p, X + i0, z0, X + i1, z1, Y + y0, Y + y1, id); };
+  const skin = (i, y, k) => rust && hash(h * 1e6 | 0, i * 31 + y, k) < .18 ? B.rust : paint;
+  const wheels = [7 + M.wr * .6 | 0, L - 8 - M.wr * .4 | 0], wy = M.wr;
+  const arch = (y, k) => wheels.some(w => (k + .5 - w) ** 2 + (y + .5 - wy) ** 2 < (M.wr + 1.2) ** 2);
+  for (let k = 0; k < L; k++) {
+    const nose = k < 2 || k >= L - 2, cab = k >= M.a && k < M.b;
+    for (let y = M.lo; y < M.belt; y++) for (let i = 0; i < Wd; i++) {          // the lower body: rounded corners, wheel arches
+      const edge = i === 0 || i === Wd - 1;
+      if (nose && edge) continue;
+      if (edge && arch(y, k)) continue;
+      if ((i < 4 || i >= Wd - 4) && arch(y, k) && y < wy + M.wr) continue;
+      put(i, i + 1, y, y + 1, k, k + 1, skin(i, y, k));
+    }
+    // the cabin: glass between pillars, raked front and back, a painted roof
+    for (let y = M.belt; y < M.roof; y++) {
+      const t = y - M.belt, fa = M.a + t * M.rake * .6, fb = M.b - t * (M.bed ? .2 : M.rake * .45);
+      if (k + .5 < fa || k + .5 > fb) continue;
+      const top = y === M.roof - 1, pillar = k + .5 - fa < 1.4 || fb - (k + .5) < 1.4 || Math.abs(k - (M.a + M.b) / 2) < 1;
+      for (let i = 1; i < Wd - 1; i++) {
+        const side = i === 1 || i === Wd - 2;
+        if (top) put(i, i + 1, y, y + 1, k, k + 1, skin(i, y, k));
+        else if (side || k + .5 - fa < 1.4 || fb - (k + .5) < 1.4) put(i, i + 1, y, y + 1, k, k + 1, pillar && side ? skin(i, y, k) : smashed && hash(h * 7e5 | 0, i + y * 40, k) < .5 ? 0 : B["car glass"]);
+      }
+    }
+  }
+  for (let i = 2; i < Wd - 2; i++) for (let k = M.a + 3; k < M.b - 2; k++) put(i, i + 1, M.belt, M.belt + 1, k, k + 1, 0);   // a cabin to sit in
+  for (const k of [M.a + 4, Math.min(M.b - 5, M.a + 12)]) for (const [i0, i1] of [[3, 8], [10, 15]]) {
+    put(i0, i1, M.belt - 2, M.belt + 1, k, k + 4, B.seat); put(i0, i1, M.belt + 1, M.belt + 5, k + 3, k + 4, B.seat);
+  }
+  if (M.bed) { put(2, Wd - 2, M.lo + 3, M.belt, M.b + 1, L - 2, 0); put(1, Wd - 1, M.lo + 2, M.lo + 3, M.b + 1, L - 2, B.grille); }   // an open bed
+  for (const w of wheels) for (const side of [0, Wd - 3]) for (let y = 0; y < 2 * M.wr; y++) for (let k = Math.floor(w - M.wr); k < w + M.wr; k++) {
+    const d = (k + .5 - w) ** 2 + (y + .5 - wy) ** 2;
+    if (d > M.wr * M.wr) continue;
+    put(side, side + 3, y, y + 1, k, k + 1, B.tyre);
+    if (d < (M.wr * .5) ** 2) put(side ? Wd - 1 : 0, side ? Wd : 1, y, y + 1, k, k + 1, B.chrome);   // the rim on the outside
+  }
+  put(0, Wd, M.lo, M.lo + 2, 0, 1, B.grille); put(0, Wd, M.lo, M.lo + 2, L - 1, L, B.grille);         // bumpers
+  put(5, 13, M.lo + 2, M.belt - 1, 0, 1, B.grille);                                                   // grille
+  for (const [i0, i1] of [[1, 5], [13, 17]]) { put(i0, i1, M.belt - 2, M.belt, 0, 1, B.headlight); put(i0, i1, M.belt - 2, M.belt, L - 1, L, B.taillight); }
+  put(6, 12, M.lo + 2, M.lo + 4, L - 1, L, B.plate);
+  for (const i of [-1, Wd]) put(i, i + 1, M.belt + 1, M.belt + 2, M.a + 2, M.a + 4, paint);        // mirrors
+  if (withLoot) p.loot.push([X + 9, Y + M.roof + 1, Z + (L >> 1)]);                                 // something left on the roof
 }
 // A switchback stair through every storey, 4.8 × 7 m, risers 20 cm. In voxels; b is the storey's base. Each storey also draws the
 // top of the flight below, which pokes up through its slab.
@@ -748,14 +806,14 @@ function edit(W, x, s, z, box) { applyEdit(cell(W, x, s, z), box); (W.vox[x + ",
 
 // Lay cells into view slots around the player's cell, nearest first. Slot (ox,oy,oz) covers [ox*C, ox*C+C) metres, and so on.
 // r: how far out; rv: how many storeys up and down; r2: storeys beyond the first above and below only reach this far out.
-function layout(W, x, s, z, r = R, rv = RV, r2 = r) {
+function layout(W, x, s, z, r = R, rv = RV, r2 = r, prior = null) {
   const first = {x, s, z, ox: 0, oy: 0, oz: 0}, slots = new Map([["0,0,0", first]]), q = [first];
   for (let i = 0; i < q.length; i++) {
     const t = q[i];
     for (let d = 0; d < 6; d++) {
       const ox = t.ox + D6[d][0], oy = t.oy + D6[d][1], oz = t.oz + D6[d][2], k = ox + "," + oy + "," + oz;
       if (Math.abs(ox) > r || Math.abs(oz) > r || Math.abs(oy) > rv || (Math.abs(oy) > 1 && Math.max(Math.abs(ox), Math.abs(oz)) > r2) || slots.has(k)) continue;
-      const [nx, ns, nz] = link(W.seed, t.x, t.s, t.z, d), n = {x: nx, s: ns, z: nz, ox, oy, oz};
+      const [nx, ns, nz] = prior?.get(k) || link(W.seed, t.x, t.s, t.z, d), n = {x: nx, s: ns, z: nz, ox, oy, oz};
       slots.set(k, n); q.push(n);
     }
   }
