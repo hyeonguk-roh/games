@@ -1,212 +1,226 @@
 [
- {
-  "slug": "behind",
-  "title": "Behind",
-  "pitch": "A dark house, five lamps, and something that only moves when you do.",
-  "tags": [
-   "horror",
-   "first-person"
-  ],
-  "added": "2026-12-15",
-  "by": "owner session",
-  "accent": "#ff6b6b"
- },
- {
-  "slug": "hum",
-  "title": "Hum",
-  "pitch": "Endless liminal spaces that don't add up, and something in them that hunts you. Shoot it, shoot the walls, search the rooms.",
-  "tags": [
-   "liminal",
-   "explore"
-  ],
-  "added": "2026-12-15",
-  "by": "owner session",
-  "accent": "#ffd43b"
- },
- {
-  "slug": "loop",
-  "title": "Loop",
-  "pitch": "Every compulsion mechanic, and nothing else. How long until you notice?",
-  "tags": [
-   "idle",
-   "experiment"
-  ],
-  "added": "2026-12-15",
-  "by": "owner session",
-  "accent": "#69db7c"
- },
- {
-  "slug": "tinkerwild",
-  "title": "Tinkerwild",
-  "pitch": "Bolt together anything from 49 parts and drive, drill or rocket it to the Moon.",
-  "tags": [
-   "sandbox",
-   "physics"
-  ],
-  "added": "2026-12-15",
-  "by": "owner session",
-  "accent": "#74c0fc"
- },
- {
-  "slug": "fibber",
-  "title": "Fibber",
-  "pitch": "Eight tiny grids, one or two tiles per grid are lying. Die, read the epitaph, spot the liar.",
-  "tags": [
-   "puzzle",
-   "troll",
-   "grid"
-  ],
-  "added": "2026-12-16",
-  "by": "lab agency",
-  "accent": "#ffb020",
-  "trend": "Troll-trap platformer feeling (betrayal then instant retry), Poki Trending #1 - https://poki.com/"
- },
- {
-  "slug": "slab",
-  "title": "Slab",
-  "pitch": "Calm 8x8 block puzzle where back-to-back clears climb a pentatonic ladder.",
-  "tags": [
-   "puzzle",
-   "calm",
-   "combo"
-  ],
-  "added": "2026-12-16",
-  "by": "lab agency",
-  "accent": "#4dd6c1",
-  "trend": "Block-drop line-clear puzzles, Poki Trending #4 - https://poki.com/"
- },
- {
-  "slug": "hairpin",
-  "title": "Hairpin",
-  "pitch": "One tap flips your heading on a narrowing track. Live for the near-miss.",
-  "tags": [
-   "one-touch",
-   "arcade",
-   "reflex"
-  ],
-  "added": "2026-12-16",
-  "by": "lab agency",
-  "accent": "#ff5c8a",
-  "trend": "One-touch drift/driving (Drift Boss, Drive Mad), Poki Trending #5 - https://poki.com/"
- },
- {
-  "slug": "seam",
-  "title": "Seam",
-  "pitch": "Five boards of hidden cracks. Every tile gives two clues, one near and one two steps out. Pure logic, three hearts.",
-  "tags": [
-   "logic",
-   "deduction",
-   "roguelite"
-  ],
-  "added": "2026-12-16",
-  "by": "lab agency",
-  "accent": "#ffb703",
-  "trend": "Minato, roguelike minesweeper (itch.io New & Popular web) - https://itch.io/games/new-and-popular/platform-web"
- },
- {
-  "slug": "plink",
-  "title": "Plink",
-  "pitch": "Aim, drop, and ride the pitch ladder: every peg a ball touches adds to its multiplier. Endless rounds with growing goals; stack perks to keep up, and spend stars between runs on 16 perks, 5 ball types and 4 boards, then climb ascension levels.",
-  "tags": [
-   "physics",
-   "pachinko",
-   "toy"
-  ],
-  "added": "2026-12-16",
-  "by": "lab agency",
-  "accent": "#4cc9f0",
-  "trend": "Every Castle Needs a Wizard, pachinko roguelite (itch.io New & Popular web) - https://itch.io/games/new-and-popular/platform-web"
- },
- {
-  "slug": "offbeat",
-  "title": "Offbeat",
-  "pitch": "Three lanes, a synthesized loop, and every note you hit plays the melody. No fail state, just a streak.",
-  "tags": [
-   "rhythm",
-   "music",
-   "calm"
-  ],
-  "added": "2026-12-16",
-  "by": "lab agency",
-  "accent": "#ff6b9d",
-  "trend": "Friday Night Funkin' / Geometry Dash rhythm lane (itch.io top-rated web, CrazyGames popular; all-time rather than this week) - https://itch.io/games/top-rated/platform-web"
- },
- {
-  "slug": "arsenal",
-  "title": "Arsenal",
-  "pitch": "Arena tank shooter with 50 original tanks over three tiers. Every upgrade is a new way to fight: charge shots, cloaking, shields, self-aiming guns, walls, remote mines, turrets, black holes, minions, drain beams. Soft pastel look.",
-  "tags": [
-   "arena shooter",
-   "tank tree"
-  ],
-  "added": "2026-12-16",
-  "by": "owner session",
-  "accent": "#69db7c"
- },
- {
-  "slug": "pegworks",
-  "title": "Pegworks",
-  "pitch": "An idle incremental on a peg board. Drop balls by hand from a recharging bar, heat pegs, buy droppers that earn while you're away, chase missions and lucky golden balls, then rebuild for stars.",
-  "tags": [
-   "incremental",
-   "idle",
-   "physics"
-  ],
-  "added": "2026-12-16",
-  "by": "owner session",
-  "accent": "#7ae7c7"
- },
- {
-  "slug": "onepeg",
-  "title": "One Peg",
-  "pitch": "Start with one peg and one ball. Collect bumpers, gold pegs, splitters, sticky pegs and special balls from packs and lucky landings, then build your own board.",
-  "tags": [
-   "physics",
-   "prototype"
-  ],
-  "added": "2026-12-16",
-  "by": "owner session",
-  "accent": "#7ae7c7"
- },
- {
-  "slug": "reagent",
-  "title": "Reagent",
-  "pitch": "Pour sand, water, oil, seed, acid, fire and lava onto a grid and watch them react. Every new reaction you provoke is logged in a Codex of 15; optional commissions give you goals.",
-  "tags": [
-   "sandbox",
-   "chemistry",
-   "discovery"
-  ],
-  "added": "2026-12-16",
-  "by": "lab agency",
-  "accent": "#ff9f43",
-  "trend": "Falling-sand material sandboxes (CrazyGames new list, itch.io physics tag) https://www.crazygames.com/new"
- },
- {
-  "slug": "swarmwright",
-  "title": "Swarmwright",
-  "pitch": "A colony of self-replicating probes you steer only by painting scent. Your trails make highways, starve ore, and feed the blight; wards hold it back.",
-  "tags": [
-   "systems",
-   "swarm",
-   "toy"
-  ],
-  "added": "2026-12-17",
-  "by": "lab agency",
-  "accent": "#7be0ff",
-  "trend": "Self-replicating probe incrementals (Von Neumann, itch.io New & Popular web #12) - https://itch.io/games/new-and-popular/platform-web"
- },
- {
-  "slug": "riveted",
-  "title": "Riveted",
-  "pitch": "Build a war machine part by part on a grid, then fight with it. Enemy fire breaks off parts, anything cut off from your core falls away, and reactors blow up their neighbours. Win to unlock parts and raise your budget.",
-  "tags": [
-   "builder",
-   "arena",
-   "shooter"
-  ],
-  "added": "2026-12-17",
-  "by": "owner session",
-  "accent": "#7cc79a"
- }
+  {
+    "slug": "behind",
+    "title": "Behind",
+    "pitch": "A dark house, five lamps, and something that only moves when you do.",
+    "tags": [
+      "horror",
+      "first-person"
+    ],
+    "added": "2026-12-15",
+    "by": "owner session",
+    "accent": "#ff6b6b"
+  },
+  {
+    "slug": "hum",
+    "title": "Hum",
+    "pitch": "Endless liminal spaces that don't add up, and something in them that hunts you. Shoot it, shoot the walls, search the rooms.",
+    "tags": [
+      "liminal",
+      "explore"
+    ],
+    "added": "2026-12-15",
+    "by": "owner session",
+    "accent": "#ffd43b"
+  },
+  {
+    "slug": "loop",
+    "title": "Loop",
+    "pitch": "Every compulsion mechanic, and nothing else. How long until you notice?",
+    "tags": [
+      "idle",
+      "experiment"
+    ],
+    "added": "2026-12-15",
+    "by": "owner session",
+    "accent": "#69db7c"
+  },
+  {
+    "slug": "tinkerwild",
+    "title": "Tinkerwild",
+    "pitch": "Bolt together anything from 49 parts and drive, drill or rocket it to the Moon.",
+    "tags": [
+      "sandbox",
+      "physics"
+    ],
+    "added": "2026-12-15",
+    "by": "owner session",
+    "accent": "#74c0fc"
+  },
+  {
+    "slug": "fibber",
+    "title": "Fibber",
+    "pitch": "Eight tiny grids, one or two tiles per grid are lying. Die, read the epitaph, spot the liar.",
+    "tags": [
+      "puzzle",
+      "troll",
+      "grid"
+    ],
+    "added": "2026-12-16",
+    "by": "lab agency",
+    "accent": "#ffb020",
+    "trend": "Troll-trap platformer feeling (betrayal then instant retry), Poki Trending #1 - https://poki.com/"
+  },
+  {
+    "slug": "slab",
+    "title": "Slab",
+    "pitch": "Calm 8x8 block puzzle where back-to-back clears climb a pentatonic ladder.",
+    "tags": [
+      "puzzle",
+      "calm",
+      "combo"
+    ],
+    "added": "2026-12-16",
+    "by": "lab agency",
+    "accent": "#4dd6c1",
+    "trend": "Block-drop line-clear puzzles, Poki Trending #4 - https://poki.com/"
+  },
+  {
+    "slug": "hairpin",
+    "title": "Hairpin",
+    "pitch": "One tap flips your heading on a narrowing track. Live for the near-miss.",
+    "tags": [
+      "one-touch",
+      "arcade",
+      "reflex"
+    ],
+    "added": "2026-12-16",
+    "by": "lab agency",
+    "accent": "#ff5c8a",
+    "trend": "One-touch drift/driving (Drift Boss, Drive Mad), Poki Trending #5 - https://poki.com/"
+  },
+  {
+    "slug": "seam",
+    "title": "Seam",
+    "pitch": "Five boards of hidden cracks. Every tile gives two clues, one near and one two steps out. Pure logic, three hearts.",
+    "tags": [
+      "logic",
+      "deduction",
+      "roguelite"
+    ],
+    "added": "2026-12-16",
+    "by": "lab agency",
+    "accent": "#ffb703",
+    "trend": "Minato, roguelike minesweeper (itch.io New & Popular web) - https://itch.io/games/new-and-popular/platform-web"
+  },
+  {
+    "slug": "plink",
+    "title": "Plink",
+    "pitch": "Aim, drop, and ride the pitch ladder: every peg a ball touches adds to its multiplier. Endless rounds with growing goals; stack perks to keep up, and spend stars between runs on 16 perks, 5 ball types and 4 boards, then climb ascension levels.",
+    "tags": [
+      "physics",
+      "pachinko",
+      "toy"
+    ],
+    "added": "2026-12-16",
+    "by": "lab agency",
+    "accent": "#4cc9f0",
+    "trend": "Every Castle Needs a Wizard, pachinko roguelite (itch.io New & Popular web) - https://itch.io/games/new-and-popular/platform-web"
+  },
+  {
+    "slug": "offbeat",
+    "title": "Offbeat",
+    "pitch": "Three lanes, a synthesized loop, and every note you hit plays the melody. No fail state, just a streak.",
+    "tags": [
+      "rhythm",
+      "music",
+      "calm"
+    ],
+    "added": "2026-12-16",
+    "by": "lab agency",
+    "accent": "#ff6b9d",
+    "trend": "Friday Night Funkin' / Geometry Dash rhythm lane (itch.io top-rated web, CrazyGames popular; all-time rather than this week) - https://itch.io/games/top-rated/platform-web"
+  },
+  {
+    "slug": "arsenal",
+    "title": "Arsenal",
+    "pitch": "Arena tank shooter with 50 original tanks over three tiers. Every upgrade is a new way to fight: charge shots, cloaking, shields, self-aiming guns, walls, remote mines, turrets, black holes, minions, drain beams. Soft pastel look.",
+    "tags": [
+      "arena shooter",
+      "tank tree"
+    ],
+    "added": "2026-12-16",
+    "by": "owner session",
+    "accent": "#69db7c"
+  },
+  {
+    "slug": "pegworks",
+    "title": "Pegworks",
+    "pitch": "An idle incremental on a peg board. Drop balls by hand from a recharging bar, heat pegs, buy droppers that earn while you're away, chase missions and lucky golden balls, then rebuild for stars.",
+    "tags": [
+      "incremental",
+      "idle",
+      "physics"
+    ],
+    "added": "2026-12-16",
+    "by": "owner session",
+    "accent": "#7ae7c7"
+  },
+  {
+    "slug": "onepeg",
+    "title": "One Peg",
+    "pitch": "Start with one peg and one ball. Collect bumpers, gold pegs, splitters, sticky pegs and special balls from packs and lucky landings, then build your own board.",
+    "tags": [
+      "physics",
+      "prototype"
+    ],
+    "added": "2026-12-16",
+    "by": "owner session",
+    "accent": "#7ae7c7"
+  },
+  {
+    "slug": "reagent",
+    "title": "Reagent",
+    "pitch": "Pour sand, water, oil, seed, acid, fire and lava onto a grid and watch them react. Every new reaction you provoke is logged in a Codex of 15; optional commissions give you goals.",
+    "tags": [
+      "sandbox",
+      "chemistry",
+      "discovery"
+    ],
+    "added": "2026-12-16",
+    "by": "lab agency",
+    "accent": "#ff9f43",
+    "trend": "Falling-sand material sandboxes (CrazyGames new list, itch.io physics tag) https://www.crazygames.com/new"
+  },
+  {
+    "slug": "swarmwright",
+    "title": "Swarmwright",
+    "pitch": "A colony of self-replicating probes you steer only by painting scent. Your trails make highways, starve ore, and feed the blight; wards hold it back.",
+    "tags": [
+      "systems",
+      "swarm",
+      "toy"
+    ],
+    "added": "2026-12-17",
+    "by": "lab agency",
+    "accent": "#7be0ff",
+    "trend": "Self-replicating probe incrementals (Von Neumann, itch.io New & Popular web #12) - https://itch.io/games/new-and-popular/platform-web"
+  },
+  {
+    "slug": "riveted",
+    "title": "Riveted",
+    "pitch": "Build a war machine part by part on a grid, then fight with it. Enemy fire breaks off parts, anything cut off from your core falls away, and reactors blow up their neighbours. Win to unlock parts and raise your budget.",
+    "tags": [
+      "builder",
+      "arena",
+      "shooter"
+    ],
+    "added": "2026-12-17",
+    "by": "owner session",
+    "accent": "#7cc79a"
+  },
+  {
+    "slug": "cleave",
+    "title": "Cleave",
+    "pitch": "Carve a block of living ice toward a dashed shape. Cuts send stress along the grain, meltwater pools in your cavities, and a cold snap refreezes it: healing over-cuts, or wedging slits apart.",
+    "tags": [
+      "systems",
+      "carving",
+      "physics"
+    ],
+    "added": "2026-12-18",
+    "by": "lab agency",
+    "accent": "#7fd6f0",
+    "trend": "Marugori, irreversible subtractive shaping (https://foundplay.io/best-new-games)"
+  }
 ]

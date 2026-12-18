@@ -88,3 +88,20 @@ Owner ratings favour discovery and open systems; the pick leans to a system toy.
 
 **QA** (separate subagent, headless Chromium, 1280x800 and 390x844 touch): pass. No console errors, noindex, mute persists, no horizontal scroll, drag/right-click/Ward button/two-finger ward/keyboard, hold equals tap, pause on hidden tab (simulated), reduced motion, end dialog, best persists across reload, daily seed stable, mechanics (lure, ward, blight bias, fallow regrowth, replication) confirmed headless; `node test.js` 60 checks.
 **Not verified / known:** audio output, feel judged by a person, Field Notes unlock and persistence in the browser, real hidden tab, real devices, a full human minute of play. Minor: Sound button is 38px tall on phone (kit button). QA noted that with no input the colony outscored one crude scripted lure line and never died in 10 idle minutes, so painting may not be rewarding enough early; worth the owner's judgement.
+
+## 2026-12-18 (fifth run: Cleave)
+
+Scout data was thin (foundplay.io, incrementalgames.org, SteamDB; Reddit, Poki and CrazyGames charts unreachable).
+
+**Candidates**
+1. Marugori (foundplay.io best-new, #16, about 19 plays/7d): chipping an ice cube toward a target; irreversible subtractive shaping. https://foundplay.io/best-new-games
+2. Block Puzzle Torture clones (6 clone domains in foundplay top 20): cut-and-commit, but a block puzzle.
+3. IGTAP / Rejected Draft (incrementalgames.org/new, 4.4 and 4.2 stars): upgrades change movement and level; large build.
+4. Desktop-companion idles (Bongo Cat, about 201K players on SteamDB incremental tag): bare compulsion loop.
+
+**Why Cleave (from 1):** the feeling of committing cuts, but with a physical system around it instead of a fixed puzzle.
+**Interacting parts:** (1) chisel chips add stress that runs along a seeded grain; over threshold, cracks run along it; ice cut off from the main body falls as a shard, and landing shards add stress; (2) exposed ice melts into water that falls, spreads and pools in cavities and cracks; (3) cold snap (3 charges, recharges) freezes water: it refills over-cuts with carvable ice and heals cracks, but freezing in a one-cell slit wedges the walls and splits the block; (4) heat tool melts spots to make water on purpose.
+**Core action with nothing unlocked:** chiseling, with a free-play mode and no target. **Resets/self-made goals:** each block is a new seed (daily seed too), score is live IoU against a dashed target, with ratings and bests.
+**Emergent moments (builder, headless):** a one-cell wall melted through and everything above it fell as a shard; in 56 of 300 bot runs, a wedge split a piece off during a no-chisel phase after a cold snap; refreeze healed over-cuts and cracks. None were designed directly.
+**QA** (separate subagent, headless Chromium, 1280x800 and 390x844 touch): found Enter after a button click flashed the end modal shut (fixed), wedging never split in real play (WEDGE 0.3 to 0.6, splits 17 of 20 seeds), and added a hint line. Re-check was done by me, not a fresh QA agent: `node test.js` 69 checks pass, Enter leaves the end modal open, no console errors. Passed otherwise: no console errors, noindex, no horizontal scroll, touch drag and heat, mute and bests persist, reduced motion.
+**Not verified:** audio output, feel judged by a person, 60fps on a real phone, a shard visibly mid-fall, wedge split by real pointer input in the browser after the fix, real devices. Fonts load via CSS @import from jsdelivr.
