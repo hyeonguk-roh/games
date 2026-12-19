@@ -1,0 +1,125 @@
+#field,#pack,#escaped{display:none}
+body.run.playing #field{display:block;position:fixed;bottom:44px;left:18px;pointer-events:none;text-shadow:0 1px 4px #000;background:#100f0bc9;border-left:2px solid #d5bf84;padding:9px 14px;max-width:min(380px,45vw);font:12px/1.6 monospace;color:#eae4c9}
+#field b,#pack b,#escaped b{color:#e7c98b;letter-spacing:.13em}
+#field span{color:#acd6cd}
+#field em{color:#ff9c78;font-style:normal}
+body.run #roof,body.run #dev,body.run #stats,body.run #freeHelp,body:not(.run) #missionHelp{display:none}
+body.run #hp{bottom:24px}
+#pack.open,#escaped.open{display:grid;z-index:12;background:#080905df}
+#pack .box,#escaped .box{border:1px solid #544e39;background:#15150ff5;max-width:530px;text-align:left;padding:25px;box-sizing:border-box}
+#pack h2,#escaped h2{font:36px Georgia;margin:10px 0 6px;color:#fcf1cc}
+#pack button{font:13px/1.4 monospace;letter-spacing:0;text-align:left;padding:8px;margin:2px}
+#pack button:disabled{opacity:.42;cursor:default}
+#pack p{font-size:13px;color:#dad6bc}
+#bench{display:grid;grid-template-columns:1fr 1fr;gap:2px}
+#bench button{display:grid;background:#333222;color:#fff2c6}
+#bench button:hover:not(:disabled){background:#524928}
+#bench small{color:#d7b779;font-size:11px}
+#inventory{padding:12px;background:#0b0c08;color:#badbcf;font:13px/1.65 monospace}
+#menu #mode{color:#f9d48a}
+#menu .box{max-height:100vh;overflow:auto}
+@media(max-height:680px){#pack .box{padding:10px}#pack p{margin:3px 0}#bench button{padding:4px}#menu h1{font-size:70px;margin:8px 0}}
+
+#pack .box{max-height:96vh;overflow:auto}
+#pack h2{font-size:26px}
+#pack button{padding:6px 8px}
+#pack #receipt:empty{display:none}
+#pack #packClose{margin-top:10px}
+#field{max-width:calc(100vw - 54px)}
+body.run #hint{bottom:159px}
+@media(max-width:1360px){
+ body.run.playing #field{bottom:115px;max-width:calc(100vw - 70px)}
+ body.run #info{bottom:222px}
+ body.run #hint{top:calc(50% + 18px);bottom:auto}
+}
+@media(max-height:540px) and (max-width:1360px){
+ body.run.playing #field{bottom:auto;top:12px;font-size:11px;padding:6px 10px}
+ body.run #where{display:none}
+ body.run #info{bottom:118px}
+ body.run #hint{top:calc(50% + 15px)}
+}
+@media(max-width:760px){body.run #hp{bottom:92px}}
+body:not(.run) #brief{display:none}
+#menu #brief{font:14px/1.5 "Courier New",monospace;max-width:330px;margin:-12px 0 20px;color:#f0e6c8}
+@media(max-height:680px){#menu #brief{margin:6px 0 12px}}
+#pack .box{max-height:92vh;overflow:auto;width:min(94vw,540px)}#pack #journal{color:#9ad6cb}#pack #packClose{color:#f9d48a}#pack small{white-space:normal}
+#pack .box{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:24px;width:min(96vw,920px);max-width:920px;max-height:95vh;padding:20px}
+#pack aside{border-left:1px solid #544e39;padding-left:20px}
+#pack h2{font-size:27px}
+#pack p{line-height:1.45;margin:8px 0}
+#pack #chart{display:grid;grid-template-columns:repeat(3,1fr);gap:3px;margin:20px 0 12px}
+#chart div{display:grid;align-content:center;text-align:center;gap:7px;background:#22231c;color:#a39e87;min-height:76px;border:1px solid #39382d;padding:3px;font-size:11px}
+#chart strong{font-weight:normal}
+#chart .visited{background:#273632;color:#bfeadd}
+#chart .here{background:#494128;border-color:#efd49a;color:#ffedbf}
+#chart span{font-weight:bold;font-size:14px}
+#pack #bearings{color:#edcf8f;border-top:1px solid #544e39;padding-top:15px;margin-top:15px}
+#pack #receipt{color:#afe6c2}
+@media(max-width:740px){#pack .box{grid-template-columns:1fr}#pack aside{border:0;padding:0}}
+#pack #packClose{color:#201d14;background:#e3cc8b}#pack #packClose:hover{background:#fff0b9}#pack #bench button:disabled{opacity:.6}
+
+/* The belt and inventory use the same ordered list of owned tools. */
+#bar [hidden],#pack [hidden]{display:none}
+#bar div{width:clamp(36px,9vw,65px)}
+#bar:has(div:nth-child(8):not([hidden])) output{font-size:10px}
+#pack #vitals{font:12px monospace;color:#afe6c2;white-space:pre-wrap;margin:14px 0}
+#pack .tabs{display:flex;border-bottom:1px solid #514932}
+#pack .tabs button{background:none;border:0;border-bottom:2px solid transparent;padding:10px 18px;margin:0;color:#b8b195;text-transform:uppercase;font:bold 12px monospace;letter-spacing:.1em}
+#pack .tabs [aria-selected=true]{border-color:#ffde8a;color:#ffde8a;background:#35301e}
+#inventory{display:grid;grid-template-columns:repeat(auto-fit,minmax(104px,1fr));padding:0;gap:6px;background:none}
+#pack .item{background:#24251c;border:1px solid #464432;color:#e4dcba;margin:0;display:grid;justify-items:center;align-content:center;gap:4px;padding:10px 4px;text-align:center}
+#pack .item[aria-pressed=true]{background:#44391e;border-color:#e7c98b;color:#ffe5a9}
+#pack .item:hover,#pack .item:focus-visible{background:#554827;border-color:#ffe5a9}
+#inventory svg{width:40px;height:30px}
+#inventory strong{text-transform:capitalize;font: bold 12px monospace}
+#inventory small{color:#bbbea4}
+#pack #parts,#pack #stash{background:#0f100b;border-left:2px solid #8ba99b;padding:10px;color:#b4d6c8;text-transform:capitalize}
+#pack #bench button:enabled{border-left:2px solid #afe6c2}
+@media(max-width:1080px){body.run.playing #field{bottom:110px;font-size:10px;padding:5px}}
+@media(max-width:540px){#bar div{width:9vw}#bar svg{width:70%;margin:0}#bar output{font-size:8px;max-width:100%;overflow:hidden}}
+#beltEdit{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:4px}
+#pack #beltEdit button{margin:0;padding:0;min-width:0;position:relative;height:50px;display:grid;align-content:end;justify-items:center;background:#11120d;border:1px solid #514932;color:#ecdcb4}
+#beltEdit small{position:absolute;top:3px;left:5px;font:11px monospace}
+#beltEdit svg{width:78%;height:30px;pointer-events:none}
+#pack #beltEdit [aria-pressed=true]{border-color:#efd49a;background:#44391e}
+#discard{margin:9px 0 13px;padding:8px;border:1px dashed #986750;text-align:center;color:#eabe98;font:12px monospace}
+#pack .accept{outline:2px solid #a0edd3;outline-offset:-2px;background:#263c31!important}
+#pack .dragging #discard{color:#ffd0b3;border-color:#efab87}
+#pack [draggable=true]{cursor:grab}
+#pack [draggable=true] *{pointer-events:none}
+#pack #stash button{background:#242c22;color:#c8e6cf;font-size:12px;margin:2px}
+#pack #stash{padding:4px}
+
+/* Workshop */
+#pack #parts{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;background:none;border:0;padding:0}
+#pack #parts button,#pack #matrix button,#pack #result{display:grid;position:relative;justify-items:center;align-content:center;gap:5px;background:#24251c;color:#e6dfc5;border:1px solid #504d38;margin:0;text-align:center}
+#pack #parts button{padding:8px 1px;font-size:12px;text-transform:capitalize}
+#pack #parts button[aria-pressed=true],#pack #bench button[aria-pressed=true]{background:#463b22;border-color:#f4d589}
+#craftPage svg,#book svg{width:30px;height:30px;pointer-events:none}
+#pack [data-part=scrap] svg{color:#c0c7bf}
+#pack [data-part=wire] svg{color:#e4984f}
+#pack [data-part=meat] svg{color:#ef8667}
+#pack [data-part=cloth] svg{color:#b8d7bd}
+#work{display:flex;align-items:center;justify-content:center;gap:clamp(8px,2vw,24px);padding:16px 0;background:#10120e;border:1px solid #39392a}
+#work>span{font-size:24px;color:#968765}
+#matrix{display:grid;grid-template-columns:repeat(3,clamp(43px,6vw,64px));gap:4px}
+#pack #matrix button{aspect-ratio:1;padding:0;box-shadow:inset 0 3px #151610}
+#pack #matrix button:hover{border-color:#eed693}
+#pack #matrix button.missing{background:#42271d;border:1px dashed #df9874}
+#matrix small{position:absolute;bottom:2px;right:5px;color:#fff3ce}
+#work>div:last-child{width:min(28vw,140px);text-align:center}
+#pack #result{min-height:109px;width:100%;border:1px solid #a1cfa9;background:#273c31;color:#d1f3d9}
+#pack #result:enabled:hover{background:#375d49}
+#pack #result svg{width:44px;height:38px}
+#craftHint{display:block;font-size:12px;margin-top:7px;color:#f1ca81}
+#pack #clearTray{margin:8px 0 0}
+#book #readyOnly{float:right;margin:0;padding:3px 8px}
+#pack #bench{display:grid;grid-template-columns:1fr;gap:4px;max-height:min(68vh,530px);overflow:auto;margin-top:18px;clear:both}
+#pack #bench button{display:grid;grid-template-columns:32px auto;align-items:center;gap:0 8px;border:1px solid #393727;color:#e8dfc7;margin:0;background:#22231a}
+#pack #bench button.ready{border-left:3px solid #91c7a4;background:#2a3727}
+#pack #bench button:hover{border-color:#c5ad71}
+#bench svg{grid-row:1/3;width:26px}
+#bench small{grid-column:2}
+#pack #worn{display:block;color:#edce93;margin-bottom:9px}
+#pack #worn:empty{display:none}
+@media(max-width:740px){#pack #bench{max-height:300px}#work{gap:7px}#pack #parts button{font-size:10px}}

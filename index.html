@@ -1,12 +1,54 @@
-<!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Little games</title>
-<meta name="description" content="Original browser games. New ones are on the way.">
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Little games — Hum</title>
+<meta name="description" content="Play Hum, a first-person survival game set in the Backrooms. Made by Hyeonguk Roh.">
+<meta property="og:image" content="https://hyeonguk-roh.github.io/games/hum-gameplay.jpg">
 <style>
-@import url("https://cdn.jsdelivr.net/npm/@fontsource/bricolage-grotesque@5.3.0/800.css");
-@import url("https://cdn.jsdelivr.net/npm/@fontsource/jetbrains-mono@5.2.8/400.css");
-body{margin:0;min-height:100vh;display:grid;place-content:center;gap:1rem;padding:2rem;text-align:center;background:#0d0e12;color:#eef0f6;font-family:"Bricolage Grotesque",system-ui,sans-serif}
-h1{font-size:clamp(2.5rem,9vw,5rem);font-weight:800;letter-spacing:-.04em;line-height:.95;margin:0}
-p{margin:0;color:#8a90a8;font:.8rem/1.5 "JetBrains Mono",ui-monospace,monospace;letter-spacing:.08em;text-transform:uppercase}
-</style></head>
-<body><h1>Little games</h1><p>New games are on the way.</p></body></html>
+*{box-sizing:border-box}
+body{background:#f6f3e9;color:#201f19;margin:0 auto;width:min(92%,1080px);font:18px Georgia,serif;padding:clamp(18px,4vh,48px) 0}
+header,footer,section{display:flex;align-items:center;justify-content:space-between;gap:18px}
+header{border-bottom:3px solid;padding-bottom:12px;margin-bottom:20px}
+strong{display:flex;align-items:center;gap:10px;font:bold italic clamp(26px,4vw,42px)/1 Georgia;letter-spacing:-.065em}
+svg{width:1em;height:1em}
+a{color:inherit;text-underline-offset:4px}
+small,footer{font:13px/1.5 'Courier New',monospace}
+figure{margin:0;background:#242117}
+figure a, img{display:block;width:100%}
+img{height:clamp(300px,55vh,590px);object-fit:cover}
+section{padding:20px 0 24px;gap:clamp(20px,4vw,50px)}
+h1{font:900 clamp(70px,9vw,112px)/.9 Arial,sans-serif;letter-spacing:-.09em;margin:0 .08em 0 0}
+p{line-height:1.4;max-width:470px;margin:0 auto 0 0}
+.play{background:#b72e13;color:#fffaf0;text-decoration:none;font:bold 20px Arial,sans-serif;white-space:nowrap;padding:18px 28px}
+.play:hover,.play:focus-visible{background:#211e16}
+footer{border-top:1px solid;padding-top:12px;flex-wrap:wrap;gap:6px}
+@media(max-width:760px){
+ section{display:grid;grid-template-columns:1fr auto;gap:16px}
+ p{grid-row:2;grid-column:1/-1}
+ .play{font-size:17px;padding:14px 18px}
+ img{height:clamp(220px,42vh,380px);object-position:59% center}
+ small{font-size:11px}
+}
+</style>
+</head>
+<body>
+<header>
+<strong><svg viewBox="0 0 32 32" aria-hidden="true" fill="currentColor">
+<path d="M3 21h26v8H3zM6 17h20v3H6zM14 19 9 7l3-1 5 12z"/>
+<path fill="#b72e13" d="M6 2h7v2h2v7h-2v2H6v-2H4V4h2zm14 12h6v3h-6z"/>
+<path fill="#fff" d="M7 4h3v2H7zM6 23h12v1H6z"/></svg>Little games</strong>
+<small>by <a href="https://github.com/hyeonguk-roh">Hyeonguk Roh</a></small>
+</header>
+<main>
+<figure><a href="hum/" aria-label="Play Hum"><img src="hum-gameplay.jpg" alt="In Hum, a phone hangs on the stained yellow wall beside a dark stairwell."></a></figure>
+<section>
+<h1>HUM</h1>
+<p>You're lost in the Backrooms. Find food, knock holes in walls and piece together a rescue transmitter. Try to stay alive until somebody answers.</p>
+<a class="play" href="hum/">Play Hum ↗</a>
+</section>
+</main>
+<footer><span>Single player · Mouse &amp; keyboard</span><span>Saves in this browser</span></footer>
+</body>
+</html>
