@@ -222,5 +222,19 @@
     "by": "lab agency",
     "accent": "#7fd6f0",
     "trend": "Marugori, irreversible subtractive shaping (https://foundplay.io/best-new-games)"
+  },
+  {
+    "slug": "rentday",
+    "title": "Rent Day",
+    "pitch": "A 5x4 board of glyphs that rewrite their neighbours. Hold two, spin, read the chain, and pay a climbing rent every six spins by building an engine of Bells, Embers, Seeds, Moths and Mirrors. Sandbox lets you play with every glyph.",
+    "tags": [
+      "engine-builder",
+      "roguelite",
+      "chains"
+    ],
+    "added": "2026-12-19",
+    "by": "lab agency",
+    "accent": "#ffb347",
+    "trend": "Debt-deadline reel-engine roguelikes (CloverPit lineage), mechanic only: https://en.wikipedia.org/wiki/CloverPit"
   }
 ]

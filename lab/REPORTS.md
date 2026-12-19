@@ -105,3 +105,21 @@ Scout data was thin (foundplay.io, incrementalgames.org, SteamDB; Reddit, Poki a
 **Emergent moments (builder, headless):** a one-cell wall melted through and everything above it fell as a shard; in 56 of 300 bot runs, a wedge split a piece off during a no-chisel phase after a cold snap; refreeze healed over-cuts and cracks. None were designed directly.
 **QA** (separate subagent, headless Chromium, 1280x800 and 390x844 touch): found Enter after a button click flashed the end modal shut (fixed), wedging never split in real play (WEDGE 0.3 to 0.6, splits 17 of 20 seeds), and added a hint line. Re-check was done by me, not a fresh QA agent: `node test.js` 69 checks pass, Enter leaves the end modal open, no console errors. Passed otherwise: no console errors, noindex, no horizontal scroll, touch drag and heat, mute and bests persist, reduced motion.
 **Not verified:** audio output, feel judged by a person, 60fps on a real phone, a shard visibly mid-fall, wedge split by real pointer input in the browser after the fix, real devices. Fonts load via CSS @import from jsdelivr.
+
+## 2026-12-19 (sixth run: Rent Day)
+
+Scout evidence was thin (Poki homepage snapshot, Wikipedia, itch.io top-rated without a date window, December incremental roundups; Reddit, CrazyGames and Steam charts unreachable). Owner ratings favour systems, discovery and tension.
+
+**Candidates**
+1. Debt-deadline reel-engine roguelikes (CloverPit lineage, secondary evidence: 680k demo downloads in 2025). https://en.wikipedia.org/wiki/CloverPit
+2. Level Devil (Poki trending top 5): troll platformer, already built as Fibber; the Monkey Mart shop-loop was noted instead.
+3. Dig-descend-sell-upgrade (Serenitrove, itch.io top rated #3, no time window).
+4. Incremental with micro-systems (One Mote, Steam Dec 17, roundups only).
+
+**Why Rent Day (from 1):** richest interacting system with resets and a deadline for tension. Rebuilt without any gambling look: abstract glyphs, no chance purchases, no money.
+**Interacting parts:** 10 glyphs on a 5x4 board that rewrite neighbours in a fixed, logged order. Bell doubles neighbours; Ember burns Seeds to Ash and itself out; Root turns Ash into Seeds; Seeds grow while held and ripen beside Lantern or Bell; Frost gives free holds; Moth eats the best neighbour into Ash; Magnet pulls pairs together; Mirror copies the strongest neighbour's rule.
+**Core action with nothing unlocked:** spin and hold two tiles; Sandbox has every glyph and no rent. **Resets:** each run starts from 10 Pebbles and builds a pool by picking or removing a glyph after each rent; rent 70 x 1.3^n every 6 spins; daily seed too.
+**Emergent moments (builder, headless):** Moth eats Ember, leaving Ash that Root drinks and replants as a Seed, all in one spin (215 points, 25 rules); Magnet clusters Bells so they double each other (235 points); Bell-Ember-Bell stacks Ember 7 to 56; Mirror-as-Ember burning Seeds. None scripted.
+**Tuning (bots):** no-thought bot (no holds, first offer) pays 3+ rents 98% and 6+ rents 10%, average 3.9; thoughtful bot reaches 8+ in 67% of 18 runs. Rent 1 is nearly free.
+**QA** (separate subagent, headless Chromium, 1280x800 and 390x844 touch): pass, no functional bugs. Spin cap held (30 Space repeats gave 1 spin), holds, rent cycle, offers, run-end dialog, persistence, daily seed, reduced motion, and every glyph interaction seen in the log; `node test.js` 117 checks. Polish: I added tap-highlight transparent after QA saw a possible blue flash (not re-run in a browser).
+**Not verified:** audio output, real devices, daily seed across days, exact points of isolated interactions in the browser (covered by tests), a human full run. Known: several phone controls are under 44px (sound, pool chips, sandbox brush, +/-), and log rows repeat the gain.

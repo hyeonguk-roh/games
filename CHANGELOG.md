@@ -16,3 +16,4 @@
 - 2026-12-16 Lab: added Reagent (falling-grid alchemy toy with 15 discoverable reactions and optional commissions) from the daily lab agency run. Reason: falling-sand sandboxes trending on CrazyGames/itch.io.
 - 2026-12-17 Lab: added Swarmwright (self-replicating probe colony steered by painted scent; blight feeds on trails, wards hold it back) from the daily lab agency run. Reason: self-replicating-probe incrementals trending on itch.io.
 - 2026-12-18 Lab: Cleave (carve living ice; stress, meltwater and cold snaps interact) added by the lab agency; QA fixed one bug, re-check partial.
+- 2026-12-19 Lab: added Rent Day (glyph-board engine builder; Bells, Embers, Seeds, Moths and Mirrors rewrite each other under a climbing rent) from the lab agency run. Reason: debt-deadline engine roguelikes trending; QA passed.

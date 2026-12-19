@@ -1,0 +1,386 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Rent Day</title>
+<link rel="stylesheet" href="../../kit/kit.css">
+<style>
+:root{--bg:#12131a;--card:#1c1e2b;--ink:#eceefa;--dim:#9aa0bd;--line:#2c3048;--a:#ffb347;--a-ink:#1a1206;--bad:#ff6b6b;--good:#7bd88f}
+body{overscroll-behavior:none;-webkit-user-select:none;user-select:none;background:var(--bg);color:var(--ink)}
+.wrap{padding-bottom:2rem}
+.top h1{font-weight:700;letter-spacing:-.03em}
+.top a{color:var(--dim)}
+.seg{display:flex;border:1px solid var(--line);border-radius:999px;overflow:hidden;margin:0 0 .6rem}
+.seg button{flex:1;border:0;background:none;color:var(--dim);padding:.4rem .5rem;font:500 .85rem Rubik,sans-serif;cursor:pointer;min-height:36px}
+.seg button[aria-pressed=true]{background:var(--a);color:var(--a-ink)}
+.stats{margin:0 0 .5rem}
+.stat{min-width:0;background:var(--card);border-color:var(--line)}
+.stat b{display:block;line-height:1.2}
+.bar{height:8px;border-radius:99px;background:var(--line);overflow:hidden;margin:0 0 .6rem}
+.bar i{display:block;height:100%;width:0;background:var(--a);transition:width .25s}
+.bar.ok i{background:var(--good)}
+.board{position:relative;display:grid;grid-template-columns:repeat(5,1fr);gap:6px;padding:10px;background:var(--card);border:1px solid var(--line);border-radius:16px;touch-action:manipulation;-webkit-tap-highlight-color:transparent;cursor:pointer}
+.board.pulse{animation:pulse .5s ease-out}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgb(255 179 71/.55)}100%{box-shadow:0 0 0 26px rgb(255 179 71/0)}}
+.t{-webkit-tap-highlight-color:transparent;position:relative;aspect-ratio:1/1.12;border:2px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);padding:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font:500 .62rem Rubik,sans-serif;cursor:pointer;touch-action:manipulation;min-width:0}
+.t .gl{display:flex;justify-content:center;width:100%}
+.t svg{width:46%;height:auto;display:block;overflow:visible}
+.t .n{max-width:100%;overflow:hidden;text-overflow:clip;white-space:nowrap;color:var(--dim);letter-spacing:.01em}
+.t .as{position:absolute;left:3px;top:2px;font-size:.5rem;color:var(--dim)}
+.t .sc{position:absolute;right:3px;top:2px;font:700 .72rem Rubik,sans-serif;color:var(--a);font-variant-numeric:tabular-nums}
+.t .bd{position:absolute;left:0;right:0;bottom:2px;text-align:center;font-size:.55rem;color:var(--dim)}
+.t.held{border-color:var(--a);box-shadow:0 0 0 2px var(--a) inset}
+.t.free{border-style:dashed;border-color:#7fd6ff}
+.t.lit{background:#2a2d42;transform:scale(1.07);z-index:2}
+.t.pop{animation:pop .16s ease-out}
+.t.pop2{animation:pop2 .24s ease-out}
+@keyframes pop{from{transform:scale(.7);opacity:.4}to{transform:none;opacity:1}}
+@keyframes pop2{0%{transform:scale(.6);opacity:.3}60%{transform:scale(1.12)}100%{transform:none;opacity:1}}
+.t:focus-visible{outline:3px solid var(--a);outline-offset:1px}
+.tag{position:absolute;left:3px;bottom:2px;font-size:.5rem;font-weight:700;color:var(--a);display:none}
+.t.held .tag,.t.free .tag{display:block}
+.t.free .tag{color:#7fd6ff}
+.t.held .bd,.t.free .bd{left:auto;right:3px;text-align:right}
+.spinrow{display:flex;gap:.5rem;align-items:stretch;margin:.7rem 0 .4rem}
+#spin{flex:1;position:relative;overflow:hidden;font:700 1.15rem Rubik,sans-serif;padding:.85rem 1rem;min-height:52px;color:var(--a-ink);background:var(--a)}
+#spin kbd{font:500 .7rem Rubik,sans-serif;opacity:.7;margin-left:.4rem}
+#spin .cd{position:absolute;left:0;bottom:0;height:4px;width:0;background:rgb(0 0 0/.35)}
+#gain{min-width:5.5rem;text-align:right;font:700 2rem/1 Rubik,sans-serif;font-variant-numeric:tabular-nums;align-self:center;color:var(--ink)}
+#gain small{display:block;font:500 .7rem Rubik,sans-serif;color:var(--dim)}
+#gain.big{color:var(--a)}
+#info{min-height:2.6em;color:var(--dim);font-size:.85rem;margin:0 0 .5rem}
+h3{margin:.8rem 0 .3rem;font-size:.8rem;font-weight:500;color:var(--dim);letter-spacing:.06em;text-transform:uppercase}
+#log{list-style:none;margin:0;padding:.3rem .5rem;background:var(--card);border:1px solid var(--line);border-radius:12px;max-height:11.5rem;overflow-y:auto;font-size:.85rem;min-height:3.2rem;-webkit-user-select:text;user-select:text}
+#log li{display:flex;gap:.5rem;align-items:baseline;padding:.12rem 0}
+#log li i{flex:none;width:.6rem;height:.6rem;border-radius:3px;display:inline-block;transform:translateY(1px)}
+#log li b{margin-left:auto;color:var(--a);font-variant-numeric:tabular-nums}
+#log li.base{color:var(--dim)}
+#log .empty{color:var(--dim)}
+details{margin:.6rem 0;color:var(--dim);font-size:.85rem}
+details summary{cursor:pointer}
+details ol{margin:.4rem 0 0 1.2rem;padding:0}
+.pool{display:flex;flex-wrap:wrap;gap:6px}
+.chip{display:flex;align-items:center;gap:4px;background:var(--card);border:1px solid var(--line);border-radius:999px;padding:3px 9px 3px 7px;font:500 .8rem Rubik,sans-serif;color:var(--ink);cursor:pointer}
+.chip svg{width:14px;height:14px}
+.chip[aria-pressed=true]{border-color:var(--a);box-shadow:0 0 0 1px var(--a) inset}
+.chip.sb{padding:2px 4px 2px 8px;cursor:default}
+.chip.sb button.nm{background:none;border:0;color:inherit;font:inherit;display:flex;gap:4px;align-items:center;cursor:pointer;padding:3px 0}
+.chip.sb button.pm{width:26px;height:26px;border-radius:50%;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:700 .9rem Rubik,sans-serif;cursor:pointer;padding:0}
+.row .btn{min-height:44px}
+dialog{background:var(--card);color:var(--ink);border:1px solid var(--line);max-height:92vh;overflow:auto}
+dialog h2{font-size:1.5rem}
+dialog p{margin:.25rem 0 .8rem}
+.offers{display:grid;gap:8px;margin:.6rem 0;text-align:left}
+.offer{display:flex;gap:.7rem;align-items:center;background:var(--bg);border:2px solid var(--line);color:var(--ink);border-radius:12px;padding:.6rem .7rem;cursor:pointer;font:inherit;text-align:left;min-height:56px}
+.offer:hover,.offer:focus-visible{border-color:var(--a)}
+.offer svg{width:32px;height:32px;flex:none}
+.offer b{display:block;font-size:1rem}
+.offer span{font-size:.78rem;color:var(--dim);line-height:1.3;display:block}
+.sum{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin:.4rem 0}
+.mini{display:grid;grid-template-columns:repeat(5,14px);gap:2px;justify-content:center;margin:.5rem auto}
+.mini i{width:14px;height:14px;border-radius:3px}
+.sumlog{text-align:left;font-size:.8rem;color:var(--dim);margin:.4rem 0;max-height:7rem;overflow:auto}
+.brush{color:var(--a)}
+@media (max-width:400px){.t{-webkit-tap-highlight-color:transparent;font-size:.56rem}.t .sc{font-size:.66rem}}
+@media (prefers-reduced-motion:reduce){.board.pulse,.t.pop,.t.pop2{animation:none}.t.lit{transform:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top"><h1>Rent Day</h1><a href="../">All games</a></div>
+  <div class="seg" id="modes" role="group" aria-label="Mode"><button data-m="random" aria-pressed="true">Run</button><button data-m="daily" aria-pressed="false">Daily</button><button data-m="sandbox" aria-pressed="false">Sandbox</button></div>
+  <div class="stats">
+    <div class="stat"><small id="kRent">Rent 1</small><b id="vRent">70</b></div>
+    <div class="stat"><small id="kPer">This rent</small><b id="vPer">0</b></div>
+    <div class="stat"><small>Spins left</small><b id="vLeft">6</b></div>
+    <div class="stat"><small id="kBest">Best</small><b id="vBest">0</b></div>
+  </div>
+  <div class="bar" id="bar"><i></i></div>
+  <div class="board" id="board" aria-label="Glyph board. Tap a glyph to hold it; tap the frame or press Space to spin."></div>
+  <div class="spinrow">
+    <button class="btn" id="spin">Spin<kbd>Space</kbd><span class="cd"></span></button>
+    <div id="gain" aria-live="polite"><span id="gv">0</span><small id="gs">last spin</small></div>
+  </div>
+  <div id="info"></div>
+  <h3>What happened</h3>
+  <ul id="log" aria-live="polite"><li class="empty">Spin to see each rule fire, in order.</li></ul>
+  <details><summary>Order of play each spin</summary><ol id="order"></ol></details>
+  <h3 id="poolH">Your glyphs</h3>
+  <div class="pool" id="pool"></div>
+</div>
+
+<dialog id="offerD">
+  <h2 id="oT">Rent paid</h2>
+  <p id="oS">Add a glyph to your pool, or thin it.</p>
+  <div class="offers" id="offers"></div>
+  <h3>Or remove one</h3>
+  <div class="pool" id="remove" style="justify-content:center"></div>
+</dialog>
+<dialog id="endD">
+  <h2>Rent unpaid</h2>
+  <p id="eS"></p>
+  <h3>Best chain</h3>
+  <div id="eMini" class="mini"></div>
+  <div class="sumlog" id="eLog"></div>
+  <h3>Your engine</h3>
+  <div class="sum" id="eEng"></div>
+  <p id="eBest"></p>
+  <div class="row"><button class="btn" id="eNew">New run</button><button class="btn ghost" id="eSand">Sandbox</button></div>
+</dialog>
+
+<script src="../../kit/sfx.js"></script>
+<script src="../../kit/kit.js"></script>
+<script src="logic.js"></script>
+<script>
+(() => {
+  "use strict";
+  const R = RentDay, G = R.GLYPHS, N = R.N, $ = id => document.getElementById(id);
+  const reduce = matchMedia("(prefers-reduced-motion:reduce)").matches;
+  const KEYB = "rentday:best";
+  SFX.mount();
+
+  // ---- glyph shapes (flat, abstract)
+  const SH = {
+    pebble: '<circle cx="12" cy="12" r="7"/>',
+    seed: '<path d="M12 2C19 10 19 20 12 22C5 20 5 10 12 2Z"/>',
+    bell: '<path d="M4 19C4 7 8 4 12 4S20 7 20 19Z"/><rect x="10" y="20" width="4" height="2.5" rx="1"/>',
+    ember: '<path d="M12 2L21 21H3Z"/>',
+    frost: '<path d="M12 1L22 12L12 23L2 12Z"/>',
+    moth: '<path d="M2 4L12 12L2 20ZM22 4L12 12L22 20Z"/>',
+    magnet: '<path d="M3 3h7v10a2 2 0 0 0 4 0V3h7v10a9 9 0 0 1-18 0Z"/>',
+    mirror: '<path d="M12 1L22 12L12 23Z"/><path d="M12 1L2 12L12 23" fill="none" stroke="currentColor" stroke-width="2"/>',
+    root: '<path d="M10.5 2h3v9l6 6-2 2-4-4v6h-3v-6l-4 4-2-2 6-6Z"/>',
+    ash: '<circle cx="12" cy="12" r="7.5" fill="none" stroke="currentColor" stroke-width="2.5" stroke-dasharray="3 3"/>',
+    lantern: '<path d="M8 2h8v3h2v15H6V5h2Z"/>',
+  };
+  const svg = (g, size) => `<svg viewBox="0 0 24 24" fill="${G[g].color}" style="color:${G[g].color}" aria-hidden="true"${size ? ` width="${size}" height="${size}"` : ""}>${SH[g]}</svg>`;
+
+  // ---- sound: own synth gated by the kit's mute state (pitch ladder on chain steps)
+  let ac = null, master = null;
+  const initA = () => { if (ac) return; const A = window.AudioContext || window.webkitAudioContext; if (!A) return; ac = new A(); master = ac.createGain(); master.gain.value = .3; master.connect(ac.destination); };
+  addEventListener("pointerdown", initA, { once: true }); addEventListener("keydown", initA, { once: true });
+  function tone(f, dur, type, vol, delay) {
+    if (SFX.muted || !ac) return; if (ac.state === "suspended") ac.resume();
+    const t = ac.currentTime + (delay || 0), o = ac.createOscillator(), v = ac.createGain();
+    o.type = type || "triangle"; o.frequency.setValueAtTime(f, t); v.gain.setValueAtTime(vol || .16, t); v.gain.exponentialRampToValueAtTime(.001, t + dur);
+    o.connect(v).connect(master); o.start(t); o.stop(t + dur + .02);
+  }
+  const PENT = [0, 2, 4, 7, 9];
+  const ladder = k => 262 * Math.pow(2, (PENT[k % 5] + 12 * Math.floor(k / 5)) / 12);
+  const sound = {
+    spin() { tone(180, .07, "triangle", .14); },
+    step(k) { tone(ladder(Math.min(k, 14)), .11, "triangle", .13); },
+    base() { tone(196, .1, "sine", .16); },
+    hold() { tone(660, .05, "square", .06); },
+    big() { tone(65, .5, "sine", .35); [0, 4, 7, 12].forEach((s, i) => tone(262 * Math.pow(2, s / 12), .25, "triangle", .12, .05 + i * .06)); },
+  };
+
+  // ---- state
+  let S = null, mode = "random", brush = null, timers = [], busy = false, gainAnim = 0;
+  const board = $("board"), tiles = [];
+  for (let i = 0; i < N; i++) {
+    const b = document.createElement("button"); b.type = "button"; b.className = "t"; b.dataset.i = i;
+    b.innerHTML = '<span class="as"></span><span class="sc"></span><span class="gl"></span><span class="n"></span><span class="bd"></span><span class="tag"></span>';
+    b.onclick = e => { e.stopPropagation(); onTile(i); };
+    board.append(b); tiles.push(b);
+  }
+  board.addEventListener("click", e => { if (e.target === board) doSpin(); });
+  $("order").innerHTML = R.ORDER.map(t => `<li>${t}</li>`).join("");
+
+  const lastBest = () => K.get(KEYB, { rents: 0, spin: 0, chain: 0 });
+  function newGame() {
+    clearTimers();
+    const seed = mode === "daily" ? R.dailySeed(K.day()) : mode === "sandbox" ? "sb" + Math.floor(Math.random() * 1e9) : "r" + Math.floor(Math.random() * 1e9).toString(36);
+    S = R.create({ seed, mode: mode === "sandbox" ? "sandbox" : "run" });
+    brush = null; busy = false; $("log").innerHTML = '<li class="empty">Spin to see each rule fire, in order.</li>'; setGain(0, "last spin");
+    $("offerD").close?.(); $("endD").close?.();
+    info(mode === "sandbox" ? "Sandbox: every glyph, no rent. Tap a glyph name below to paint with it, tap tiles to place, hold as many as you like." : mode === "daily" ? "Daily run: everyone gets today's seed. Hold up to 2 tiles, then Spin." : "Tap a tile to hold it (2 max), then Spin. Rent falls due every 6 spins.");
+    render();
+  }
+
+  const info = t => { $("info").textContent = t; };
+  function onTile(i) {
+    initA();
+    if (S.phase !== "play") return;
+    if (brush && S.mode === "sandbox") { R.place(S, i, brush); render(); info(G[brush].name + ": " + G[brush].rule); return; }
+    const t = S.board[i], was = S.held[i];
+    if (!R.toggleHold(S, i)) { info("Holds used (" + S.holdsMax + "). Tap a held tile to release it."); return; }
+    SFX.play("click"); sound.hold();
+    info(G[t.g].name + ": " + G[t.g].rule + (t.a !== t.g ? " (copying " + G[t.a].name + ")" : "") + (was ? "" : ""));
+    render();
+  }
+
+  // ---- spin
+  let cdStart = 0;
+  function doSpin() {
+    initA();
+    if (!S || S.phase !== "play") return;
+    const now = performance.now();
+    const r = R.spin(S, now);
+    if (!r.ok) return;
+    cdStart = now; clearTimers(); sound.spin();
+    const ref = S.mode === "run" ? S.rent / R.PERIOD : 25, tr = R.tier(r.score, ref);
+    renderBoard(r.last.fresh, tr);
+    play(r, tr);
+    renderStats();
+    $("spin").querySelector(".cd").style.transition = "none"; $("spin").querySelector(".cd").style.width = "100%";
+    requestAnimationFrame(() => { const c = $("spin").querySelector(".cd"); c.style.transition = `width ${R.SPIN_GAP}ms linear`; c.style.width = "0"; });
+  }
+  function clearTimers() { timers.forEach(clearTimeout); timers = []; cancelAnimationFrame(gainAnim); }
+  const later = (fn, ms) => { timers.push(setTimeout(fn, ms)); };
+
+  function logRow(e) {
+    const li = document.createElement("li"); if (e.base) li.className = "base";
+    li.innerHTML = `<i style="background:${G[e.kind] ? G[e.kind].color : "#888"}"></i><span></span><b>${e.gain ? "+" + e.gain : ""}</b>`;
+    li.children[1].textContent = e.txt; return li;
+  }
+  function play(r, tr) {
+    const log = $("log"); log.innerHTML = "";
+    const ev = r.events;
+    const fin = () => {
+      setGain(r.score, S.last.chain + " rules"); 
+      if (tr >= 2 && !reduce) { board.classList.remove("pulse"); void board.offsetWidth; board.classList.add("pulse"); }
+      if (tr >= 2) sound.big();
+      if (r.rent === "paid") later(() => openOffer(), 350);
+      else if (r.rent === "failed") later(() => { SFX.play("die"); openEnd(); }, 450);
+    };
+    if (!ev.length) { log.innerHTML = '<li class="empty">Nothing fired.</li>'; setGain(r.score, "last spin"); fin(); return; }
+    const gap = reduce ? 0 : Math.max(22, Math.min(80, 900 / ev.length));
+    let k = 0;
+    const step = j => {
+      const e = ev[j]; log.append(logRow(e)); log.scrollTop = log.scrollHeight;
+      if (e.base) sound.base(); else sound.step(k++);
+      if (!reduce) { e.at.forEach(i => { tiles[i].classList.add("lit"); setTimeout(() => tiles[i].classList.remove("lit"), 120); }); }
+    };
+    if (gap === 0) { ev.forEach((e, j) => { log.append(logRow(e)); if (!e.base) k++; }); sound.step(Math.min(k, 8)); fin(); return; }
+    ev.forEach((e, j) => later(() => step(j), j * gap));
+    // running total counts up with the chain
+    countUp(r.score, Math.min(900, ev.length * gap + 150));
+    later(fin, ev.length * gap + 40);
+  }
+  function setGain(v, label) { $("gv").textContent = v; $("gs").textContent = label; $("gain").classList.toggle("big", v >= 1 && S.mode === "run" && v >= S.rent / R.PERIOD * 1.6); }
+  function countUp(to, ms) {
+    cancelAnimationFrame(gainAnim); const t0 = performance.now();
+    const f = t => { const p = Math.min(1, (t - t0) / ms); $("gv").textContent = Math.round(to * (1 - Math.pow(1 - p, 3))); if (p < 1) gainAnim = requestAnimationFrame(f); };
+    gainAnim = requestAnimationFrame(f);
+  }
+
+  // ---- render
+  function render() { renderBoard(null, 0); renderStats(); renderPool(); }
+  function renderBoard(fresh, tr) {
+    const fp = S.phase === "play" ? R.freezePlan(S) : { kept: S.held, plan: [] };
+    const freeSet = new Set(fp.plan.map(p => p.tile));
+    for (let i = 0; i < N; i++) {
+      const t = S.board[i], el = tiles[i], g = G[t.g];
+      el.querySelector(".gl").innerHTML = svg(t.g);
+      el.querySelector(".n").textContent = g.name;
+      el.querySelector(".as").textContent = t.a !== t.g ? "as " + G[t.a].name : "";
+      const sc = S.last ? S.last.sc[i] : 0;
+      el.querySelector(".sc").textContent = sc ? "+" + sc : "";
+      let bd = "";
+      if (t.g === "seed") bd = "grows " + R.seedVal(t.age + 1); else if (t.a === "ember" && t.age >= 1) bd = "last spin";
+      el.querySelector(".bd").textContent = bd;
+      el.classList.toggle("held", !!S.held[i]);
+      el.classList.toggle("free", freeSet.has(i) && !S.held[i]);
+      el.querySelector(".tag").textContent = S.held[i] ? "HOLD" : freeSet.has(i) ? "FREE" : "";
+      el.setAttribute("aria-label", g.name + (S.held[i] ? ", held" : ""));
+      el.classList.remove("pop", "pop2");
+      if (fresh && fresh[i] && !reduce) { void el.offsetWidth; el.classList.add(tr >= 1 ? "pop2" : "pop"); }
+    }
+  }
+  function renderStats() {
+    const run = S.mode === "run", b = lastBest();
+    $("kRent").textContent = run ? "Rent " + S.rentIdx : "Sandbox";
+    $("vRent").textContent = run ? S.rent : "none";
+    $("kPer").textContent = run ? "This rent" : "Total"; $("vPer").textContent = run ? S.periodScore : S.total;
+    $("vLeft").textContent = run ? R.PERIOD - S.period : "∞";
+    $("kBest").textContent = run ? "Best rents" : "Best spin";
+    $("vBest").textContent = run ? b.rents : Math.max(S.best.score, 0);
+    const bar = $("bar"); bar.classList.toggle("ok", run && S.periodScore >= S.rent);
+    bar.firstElementChild.style.width = run ? Math.min(100, S.periodScore / S.rent * 100) + "%" : "0";
+    bar.style.display = run ? "" : "none";
+    document.querySelectorAll("#modes button").forEach(x => x.setAttribute("aria-pressed", String(x.dataset.m === mode)));
+  }
+  function renderPool() {
+    const p = $("pool"); p.innerHTML = "";
+    const c = R.poolCounts(S);
+    $("poolH").textContent = S.mode === "sandbox" ? "Pool and brush" : "Your glyphs (" + S.pool.length + ")";
+    const ids = R.IDS.filter(g => S.mode === "sandbox" || c[g]);
+    for (const g of ids) {
+      if (S.mode === "sandbox") {
+        const d = document.createElement("div"); d.className = "chip sb";
+        d.innerHTML = `<button class="nm" aria-pressed="${brush === g}">${svg(g)}<span>${G[g].name} ×${c[g] || 0}</span></button><button class="pm" aria-label="Remove one ${G[g].name}">−</button><button class="pm" aria-label="Add one ${G[g].name}">+</button>`;
+        if (brush === g) d.style.borderColor = "var(--a)";
+        const [nm, mi, pl] = d.children;
+        nm.onclick = () => { brush = brush === g ? null : g; info(brush ? "Brush: " + G[g].name + ". " + G[g].rule + " Tap a tile to place it." : G[g].rule); renderPool(); };
+        mi.onclick = () => { R.tweak(S, g, -1); renderPool(); }; pl.onclick = () => { R.tweak(S, g, 1); renderPool(); };
+        p.append(d);
+      } else {
+        const b = document.createElement("button"); b.className = "chip"; b.type = "button"; b.innerHTML = `${svg(g)}<span>${G[g].name} ×${c[g]}</span>`;
+        b.onclick = () => info(G[g].name + ": " + G[g].rule); p.append(b);
+      }
+    }
+  }
+
+  // ---- dialogs
+  function openOffer() {
+    $("oT").textContent = "Rent " + S.rentIdx + " paid";
+    $("oS").textContent = "Next rent: " + R.rentFor(S.rentIdx + 1) + ". Add one glyph to your pool, or thin it.";
+    const o = $("offers"); o.innerHTML = "";
+    for (const g of S.offers) {
+      const b = document.createElement("button"); b.className = "offer"; b.type = "button";
+      b.innerHTML = `${svg(g)}<div><b>${G[g].name}</b><span>${G[g].rule}</span></div>`;
+      b.onclick = () => choose({ add: g }); o.append(b);
+    }
+    const rm = $("remove"); rm.innerHTML = ""; const c = R.poolCounts(S);
+    for (const g of R.IDS) if (c[g] && S.pool.length > 4) {
+      const b = document.createElement("button"); b.className = "chip"; b.type = "button"; b.innerHTML = `${svg(g)}<span>${G[g].name} ×${c[g]}</span>`;
+      b.setAttribute("aria-label", "Remove one " + G[g].name); b.onclick = () => choose({ remove: g }); rm.append(b);
+    }
+    SFX.play("up");
+    $("offerD").showModal();
+  }
+  function choose(c) {
+    if (!R.pick(S, c)) return;
+    $("offerD").close(); SFX.play("buy"); render();
+    info("Pool " + S.pool.length + ". Rent " + S.rentIdx + " is " + S.rent + ".");
+    const b = lastBest(); if (S.paid > b.rents) K.set(KEYB, Object.assign(b, { rents: S.paid }));
+    renderStats();
+  }
+  function openEnd() {
+    const b = lastBest(), nb = { rents: Math.max(b.rents, S.paid), spin: Math.max(b.spin, S.best.score), chain: Math.max(b.chain, S.bestChain.chain) };
+    K.set(KEYB, nb);
+    $("eS").textContent = "Short by " + (S.rent - S.periodScore) + " on rent " + S.rentIdx + ". You paid " + S.paid + " rent" + (S.paid === 1 ? "" : "s") + ", " + S.total + " points in all. Best single spin " + S.best.score + ".";
+    const bc = S.bestChain, mini = $("eMini"); mini.innerHTML = "";
+    (bc.board || []).forEach(g => { const i = document.createElement("i"); i.style.background = G[g].color; mini.append(i); });
+    $("eLog").textContent = bc.chain ? "Spin " + bc.spin + ": " + bc.score + " points in " + bc.chain + " rules. " + bc.events.filter(e => !e.base).slice(0, 8).map(e => e.txt).join(" · ") : "No chains fired.";
+    const eng = $("eEng"); eng.innerHTML = ""; const c = R.poolCounts(S);
+    for (const g of R.IDS) if (c[g]) { const x = document.createElement("span"); x.className = "chip"; x.innerHTML = `${svg(g)}<span>${G[g].name} ×${c[g]}</span>`; eng.append(x); }
+    $("eBest").textContent = "Best ever: " + nb.rents + " rents paid, spin " + nb.spin + ", longest chain " + nb.chain + ".";
+    renderStats();
+    $("endD").showModal();
+  }
+  $("eNew").onclick = () => { $("endD").close(); setMode(mode === "sandbox" ? "random" : mode); };
+  $("eSand").onclick = () => { $("endD").close(); setMode("sandbox"); };
+
+  function setMode(m) { mode = m; newGame(); }
+  document.querySelectorAll("#modes button").forEach(b => b.onclick = () => setMode(b.dataset.m));
+  $("spin").onclick = () => doSpin();
+
+  // ---- keyboard: Space/Enter-on-body spins once per press (no auto-repeat); arrows move focus; Enter on a tile holds
+  addEventListener("keydown", e => {
+    if (e.code === "Space") { e.preventDefault(); if (!e.repeat && !document.querySelector("dialog[open]")) doSpin(); return; }
+    if (e.key === "Escape" && brush) { brush = null; renderPool(); return; }
+    const f = document.activeElement, i = f && f.classList && f.classList.contains("t") ? +f.dataset.i : -1;
+    const mv = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -R.COLS, ArrowDown: R.COLS }[e.key];
+    if (mv !== undefined) { e.preventDefault(); const j = i < 0 ? 0 : i + mv; if (j >= 0 && j < N && !(mv === -1 && i % R.COLS === 0) && !(mv === 1 && i % R.COLS === R.COLS - 1)) tiles[j].focus(); }
+  });
+  addEventListener("keyup", e => { if (e.code === "Space") e.preventDefault(); });
+
+  newGame();
+})();
+</script>
+</body>
+</html>
