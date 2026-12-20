@@ -236,5 +236,19 @@
     "by": "lab agency",
     "accent": "#ffb347",
     "trend": "Debt-deadline reel-engine roguelikes (CloverPit lineage), mechanic only: https://en.wikipedia.org/wiki/CloverPit"
+  },
+  {
+    "slug": "backlog",
+    "title": "Backlog",
+    "pitch": "Lay belts, sources, mixers, heaters and coolers. Heat speeds neighbours up and then jams them, so every layout is a balancing act. Fill the orders before the shift ends.",
+    "tags": [
+      "automation",
+      "systems",
+      "roguelite"
+    ],
+    "added": "2026-12-20",
+    "by": "lab agency",
+    "accent": "#ff9f43",
+    "trend": "Idle/automation hybrids surging on Steam (Bongo Cat 210k peak, 54 idle releases in a week) - https://www.dlcompare.com/gaming-news/bongo-cat-hits-210k-players-as-idle-games-take-over-steam"
   }
 ]

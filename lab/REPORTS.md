@@ -123,3 +123,21 @@ Scout evidence was thin (Poki homepage snapshot, Wikipedia, itch.io top-rated wi
 **Tuning (bots):** no-thought bot (no holds, first offer) pays 3+ rents 98% and 6+ rents 10%, average 3.9; thoughtful bot reaches 8+ in 67% of 18 runs. Rent 1 is nearly free.
 **QA** (separate subagent, headless Chromium, 1280x800 and 390x844 touch): pass, no functional bugs. Spin cap held (30 Space repeats gave 1 spin), holds, rent cycle, offers, run-end dialog, persistence, daily seed, reduced motion, and every glyph interaction seen in the log; `node test.js` 117 checks. Polish: I added tap-highlight transparent after QA saw a possible blue flash (not re-run in a browser).
 **Not verified:** audio output, real devices, daily seed across days, exact points of isolated interactions in the browser (covered by tests), a human full run. Known: several phone controls are under 44px (sound, pool chips, sandbox brush, +/-), and log rows repeat the gain.
+
+## 2026-12-20 (seventh run: Backlog)
+
+Scout evidence was thin and mostly secondary (WebFetch got 403s; Poki top-5 snapshot, Steam idle-trend roundups; no Reddit, itch.io or TikTok data).
+
+**Candidates**
+1. Level Devil-style lying levels (Poki top 5): too close to Fibber.
+2. Colony/territory swarm (Anthill Wars, Poki listing): too close to Swarmwright.
+3. Idle plus automation hybrids (Steam idle surge, Bongo Cat 210,857 peak, 54 idle releases in one week): the pick. https://www.dlcompare.com/gaming-news/bongo-cat-hits-210k-players-as-idle-games-take-over-steam
+4. Roguelite synergy-stacking (roguelikes about $500M on Steam in 2026, secondary).
+
+**Why Backlog (from 3):** the feeling of building a machine and tuning bottlenecks, without a bare click loop. Fits the fun ratings (open systems, tension).
+**Interacting parts:** belts back up when blocked and stall sources; sources feed mixers (R+Y=O, Y+B=G, R+B=P; same colour or mix makes junk); heaters double neighbour speed but add heat, which jams machines at 10 until 3; coolers drain heat; bins eat junk slowly; 8 contracts rewrite rules between shifts.
+**Core action with nothing unlocked:** placing and rewiring live, Sandbox has every tool, unlimited parts and step/speed. **Resets:** each run is seeded shifts with a limited parts budget; a contract pick after each shift makes a different machine; run ends after 2 failed shifts or 8; daily seed too.
+**Emergent moment (builder, headless):** a heater beside one source of an R+Y pair jams it about every 45 ticks, so its partner keeps feeding the mixer same-colour pairs: over 750 ticks the plain pair gave 186 orange and 0 junk, the heated pair 48 orange, 83 junk, 17 jams. Also: a heater boosting one mixer also heats its neighbour and both jam (green and purple 249 to 78). Not designed directly.
+**Tuning (bots):** naive three-line layout wins shift 1 in 40 of 40 seeds, averages about 2 shifts and never finishes; hand-designed shared-heater layout averaged 5.3 shifts, finished 8 in 6 of 30.
+**QA** (separate subagent, headless Chromium, 1280x800 and 390x844 touch): no console errors, noindex, mute persists, no horizontal scroll, all tools by mouse, touch and keyboard, sandbox, daily, shift cycle, best persistence, reduced motion, heater/jam/cooler/mixer/junk/bin/backpressure/order banner all seen in play; `node test.js` 1076 checks. Bugs found and fixed by the builder: key repeat acted as multiple taps, Space after Resume reopened Menu, small phone tap targets, a 0-score run showed New best, first arrow press did not move the cursor. My re-check after fixes (not a fresh QA agent): loads clean at both sizes with no errors or horizontal scroll, held Space no crash; the five fixes themselves were not individually re-driven in a browser.
+**Not verified:** audio output, feel judged by a person, real devices and iOS Safari, Cold Chain and Incinerator contracts in play, winning all 8 shifts by a human, the five fixes in a real page.
