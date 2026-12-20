@@ -123,3 +123,48 @@ body:not(.run) #brief{display:none}
 #pack #worn{display:block;color:#edce93;margin-bottom:9px}
 #pack #worn:empty{display:none}
 @media(max-width:740px){#pack #bench{max-height:300px}#work{gap:7px}#pack #parts button{font-size:10px}}
+
+/* Phone controls occupy a separate layer below the tappable belt. */
+#touch,.touch #menu [hidden],body.touch.run #quick [data-act=KeyV],body.touch:not(.run) #quick [data-act=KeyE]{display:none}
+.touch.playing #touch{display:block;position:fixed;inset:0;z-index:3;touch-action:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+.touch button,.touch summary{touch-action:manipulation}
+.touch #menu .box,.touch #pack .box{max-height:96dvh;overscroll-behavior:contain}
+.touch #menu .box{padding:16px 7vw}
+.touch #menu button,.touch summary{min-height:36px;box-sizing:border-box}
+.touch #pack .box{padding:14px;gap:12px}
+.touch #pack button{min-height:38px}
+.touch #pack #packClose{position:fixed;right:4vw;top:4dvh;z-index:2;margin:0;padding:8px 14px}
+.touch #pack h2{padding-right:72px}
+.touch #parts button{min-width:0;padding:4px}
+.touch #stick,.touch #actions,.touch #quick{position:absolute}
+.touch #quick{top:9px;right:10px;display:flex;gap:6px}
+.touch #actions{right:14px;bottom:72px;display:grid;grid-template-columns:54px 60px;gap:8px;align-items:center}
+.touch #touch button,.touch #stick{background:#17150e98;color:#fff3ca;border:1px solid #ffe9b48c;box-sizing:border-box;text-shadow:0 1px 3px #000}
+.touch #touch button{font:bold 12px monospace;height:44px;min-width:44px;padding:0 4px;border-radius:7px}
+.touch #touch [data-act=fire]{height:60px;background:#88552bc9;border:2px solid #ffdfa2;font-size:15px}
+.touch #touch button.pressed{background:#ffe2a9;color:#191508;text-shadow:none}
+.touch #stick{width:122px;height:122px;bottom:84px;left:20px;border-radius:50%;display:grid;place-items:center}
+.touch #stick i{width:44px;height:44px;border-radius:50%;background:#ffebbf9c;border:1px solid #fff1c3}
+body.touch.playing #bar{pointer-events:auto;z-index:4;bottom:5px;touch-action:manipulation;max-width:96vw;overflow-x:auto}
+.touch #bar div{width:clamp(40px,9vw,54px);height:44px;flex:none;padding-bottom:2px}
+.touch #bar svg{width:27px;height:21px;margin:0}
+.touch #bar div output{font-size:9px}
+.touch #bar small,.touch #bar .on:before,.touch #where,.touch #stats,.touch #roof{display:none}
+body.touch.run.playing #field{top:8px;bottom:auto;left:8px;font:11px/1.35 monospace;max-width:min(380px,calc(100vw - 191px));padding:4px 6px}
+body.touch #hp{bottom:62px;left:15px}
+body.touch #hint,body.touch #info{bottom:auto;top:calc(50% + 19px);font:11px monospace;text-align:center;max-width:calc(100vw - 305px)}
+body.touch #info{top:26%;left:50%;transform:translateX(-50%)}
+body.touch #echo{top:60px!important;right:8px!important;width:min(22vw,24vh)!important}
+@media(orientation:portrait){
+ body.touch #hint,body.touch #info{max-width:85vw}
+ body.touch #info{top:30%}
+ .touch #stick{left:12px}
+ .touch #actions{right:10px}
+}
+@media(max-height:360px){
+ .touch #actions{gap:4px;bottom:63px}
+ .touch #stick{bottom:68px}
+}
+.touch #pack #discard{display:block;background:#281c15;color:#ffd5a9;border:1px dashed #a57051;margin:9px 0}
+.touch #pack #readyOnly{margin-right:80px}
+@media(max-width:500px){.touch #beltEdit{grid-template-columns:repeat(5,minmax(0,1fr))}.touch #pack #readyOnly{margin-right:0}}

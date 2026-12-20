@@ -66,6 +66,11 @@ body.area.playing #where{opacity:.85}body.area.playing #stats{opacity:.69}
 @media(max-width:700px){#menu{background-image:linear-gradient(90deg,#080702f2,#08070277),url(cover.jpg)}}
 </style><link rel="stylesheet" href="survival.css"></head><body><small id="online" style="position:fixed;right:16px;top:14px;z-index:8;pointer-events:none"></small>
 <canvas id="echo" width="320" height="320" style="position:fixed;right:16px;top:48px;width:160px;pointer-events:none;display:none"></canvas><div id="hurt"></div><div id="cross"></div><div id="hitStatus" style="position:fixed;top:calc(50% - 44px);left:50%;transform:translateX(-50%);color:#ffe3ae;font:bold 12px monospace;text-shadow:0 1px 3px black;pointer-events:none"></div><div id="hint"></div><div id="hp"><i></i></div><div id="stats"></div><div id="where"></div><div id="rec"><i></i>REC</div><div id="info"></div><div id="load"></div><div id="bar"></div>
+<div id="touch">
+ <div id="stick" data-act="stick" aria-label="Move"><i></i></div>
+ <div id="quick"><button data-act="KeyQ">Scan</button><button data-act="KeyE">Pack</button><button data-act="KeyV">Fly</button><button data-act="pause" aria-label="Pause">Ⅱ</button></div>
+ <div id="actions"><button data-act="aim">Aim</button><button data-act="KeyR">Reload</button><button data-act="KeyC">Use</button><button data-act="fire">Fire</button><button data-act="ControlLeft">Dive</button><button data-act="Space">Jump</button></div>
+</div>
 <div id="field"></div>
 <div class="over" id="pack"><div class="box">
  <div class="supplies"><b>FIELD KIT &nbsp; / &nbsp; E</b><h2 id="packTitle"></h2><p id="notes"></p>
@@ -135,6 +140,7 @@ if(room){
     throw Error("Could not join room");
   }
 }
+const touchMode=matchMedia("(pointer:coarse)").matches||navigator.maxTouchPoints>0&&matchMedia("(hover:none)").matches;
 const survival=!!room||!params.has("sandbox");
 
 document.body.classList.toggle("run",survival);
@@ -410,7 +416,7 @@ const BL = BLOCKS.map(b => b && {layer: LAYER[b.tex], scale: T[b.tex].s});
 // Resolution adapts: it drops when frames run long and climbs back when there's room (see frame()).
 const renderer = new THREE.WebGLRenderer({antialias: true, powerPreference: "high-performance"});
 const capture=createLens(renderer);
-let pixelRatio = Math.min(devicePixelRatio, 1.5);
+let pixelRatio = Math.min(devicePixelRatio, touchMode?1:1.5);
 renderer.setPixelRatio(pixelRatio);
 document.body.prepend(renderer.domElement);
 const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(72, 1, .03, 80);
@@ -641,7 +647,7 @@ function workerFailed() {
   if (slots) queue();
 }
 function startWorkers(){try {
-  const n = Math.max(1, Math.min(6, (navigator.hardwareConcurrency || 4) - 1));
+  const n = Math.max(1, Math.min(touchMode?3:6, (navigator.hardwareConcurrency || 4) - 1));
   workers = Array.from({length: n}, () => { const w = new Worker("mesher.js"); w.busy = 0; w.onmessage = e => {if(workers.includes(w))meshed(w,e.data)}; w.onerror = () => {if(workers.includes(w))workerFailed()}; w.postMessage({t: "init", seed: W.seed, vox: W.vox, BL}); return w; });
 } catch { workers = []; }                                      // no workers (opened as a file?): mesh here instead
 }
@@ -672,7 +678,7 @@ const compacted = new Map();
 let voxDirty = false, voxSavedAt = 0;
 // How far you see: each place's haze distance, stretched, times viewK (which drops if frames run long; see frame()).
 // The layout only reaches as far as the haze, so dark places also cost less.
-let viewK = 1, rNow = R;
+let viewK = touchMode ? .7 : 1, rNow = R;
 const ahead = new Map();                                       // layouts for the rooms next door, so stepping in costs nothing
 const viewFar = b => Math.min(b.far * 1.4 * viewK, (rNow - 1) * C);
 // The view remembers: a room you could see stays that room as you walk up to it. Laying out afresh from each new centre
@@ -680,7 +686,7 @@ const viewFar = b => Math.min(b.far * 1.4 * viewK, (rNow - 1) * C);
 const shifted = (old, D) => { const m = new Map(); for (const s of old.values()) m.set((s.ox - D[0]) + "," + (s.oy - D[1]) + "," + (s.oz - D[2]), [s.x, s.s, s.z]); return m; };
 function relayout(d = -1) {
   waterFlow.clearCache();
-  rNow = Math.min(14, Math.max(7, Math.ceil(BIOMES[biome(W.seed, ...cur)].far * 1.4 * viewK / C) + 2));
+  rNow = Math.min(touchMode?9:14, Math.max(7, Math.ceil(BIOMES[biome(W.seed, ...cur)].far * 1.4 * viewK / C) + 2));
   const pre = d >= 0 && ahead.get(d);
   slots = pre && pre.r === rNow ? pre.slots : layout(W, cur[0], cur[1], cur[2], rNow, 2, 9, slots ? shifted(slots, d >= 0 ? D6[d] : [0, 0, 0]) : null);
   UNI.baseHeight.value=cur[1]*C;
@@ -1779,6 +1785,11 @@ function viewmodel(dt, now) {
     h[1] + (a[1] - h[1]) * k + Math.sin(bob-.6) * .006 * bb - stride.speed*.004*(1-k) - swayY * (1 - k * .7) - swapT * .09 - reloadK * .028,
     h[2] + (a[2] - h[2]) * k + recoil * .06);
   // Keep a grip in frame on narrow screens and during swaps and swings.
+  if(touchMode&&gunCam.aspect<1){
+    const offset=(1-gunCam.aspect)*(1-k);
+    g.position.z-=offset*.33;
+    g.position.y-=offset*.19;
+  }
   const halfHeight=-g.position.z*.554;
   g.position.x=Math.min(g.position.x,halfHeight*gunCam.aspect*.68);
   g.position.y=Math.max(g.position.y,-halfHeight*.78);
@@ -2696,7 +2707,7 @@ const belt=ITEMS.map((it,i)=>{
   const slot=document.createElement("div");
   slot.innerHTML='<small>'+(i+1)+'</small><svg viewBox="0 0 40 30" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd"/></svg><output></output>';
   slot.dataset.name=it.n.toUpperCase();
-  slot.onclick=()=>pick(i);
+  slot.onclick=()=>{if(playing)pick(i)};
   bar.append(slot);
   return {slot,shape:slot.querySelector("path"),count:slot.lastChild};
 });
@@ -2799,12 +2810,14 @@ function fallbackLook() {
   info("Mouse capture unavailable · arrow keys turn · Esc pauses");
 }
 function enter() {
+  if(touchMode){freeMouse=true;setPlaying(true);return}
   try { renderer.domElement.requestPointerLock()?.catch(fallbackLook); }
   catch { fallbackLook(); }
 }
 document.addEventListener("pointerlockerror", fallbackLook);
 const fullscreen = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen().then(enter).catch(enter);
-addEventListener("keydown", e => {
+addEventListener("keydown",handleKey);
+function handleKey(e){
   if(survival&&!dead&&!$("escaped").classList.contains("open")&&!e.repeat&&(e.code==="KeyE"||packing&&e.code==="Escape")&&(playing||packing)){
     if(packing)closePack();else if(!drive)openPack();
     return
@@ -2838,12 +2851,12 @@ addEventListener("keydown", e => {
   if (e.code === "KeyF") fullscreen();
   if (!survival && e.code === "KeyV" && !drive) { setDev("fly", !DEV.fly); info(DEV.fly ? "flying" : "walking"); }
   if (!survival && e.code === "KeyN" && !drive) { setDev("clip", !DEV.clip); info(DEV.clip ? "noclip" : "solid"); }
-});
+}
 addEventListener("keyup", e => keys[e.code] = false);
 addEventListener("blur", () => { if (playing && freeMouse) setPlaying(false); for (const k in keys) keys[k] = false; held0 = adsHeld = false; });
-addEventListener("mousemove", e => { if (playing) { yaw -= e.movementX * .0022 * (1 - ads * .4); pitch = Math.max(-1.5, Math.min(1.5, pitch - e.movementY * .0022 * (1 - ads * .4))); } });
-addEventListener("mousedown", e => { if (!playing) return; if (e.button === 0) held0 = true; use(e.button); });
-addEventListener("mouseup", e => { if (e.button === 0) held0 = false; if (e.button === 2) adsHeld = false; });
+addEventListener("mousemove", e => { if(touchMode)return; if (playing) { yaw -= e.movementX * .0022 * (1 - ads * .4); pitch = Math.max(-1.5, Math.min(1.5, pitch - e.movementY * .0022 * (1 - ads * .4))); } });
+addEventListener("mousedown", e => { if(touchMode)return; if (!playing) return; if (e.button === 0) held0 = true; use(e.button); });
+addEventListener("mouseup", e => { if(touchMode)return; if (e.button === 0) held0 = false; if (e.button === 2) adsHeld = false; });
 addEventListener("contextmenu", e => e.preventDefault());
 addEventListener("wheel",e=>{
  if(!playing||!e.deltaY)return;
@@ -2864,13 +2877,14 @@ document.addEventListener("pointerlockchange", () => {
   setPlaying(document.pointerLockElement === renderer.domElement);
 });
 function setPlaying(on) {
+  if(!on&&touchMode)resetTouch();
   playing = on;
   document.body.classList.toggle("playing",on);
   if (on) {revealArea();updateBelt();}
   $("menu").style.display = playing || dead || packing ? "none" : ""; $("play").textContent = "RESUME";
   if(survival){
    $("menu").querySelector(".tape").textContent="SURVIVAL / "+areaName().toUpperCase();
-   $("brief").textContent=goal()+" · E field kit"
+   $("brief").textContent=goal()+(touchMode?"":" · E field kit")
   }
   save();
   if (!playing) {
@@ -2953,10 +2967,11 @@ function frame(now) {
       v[1]+=(target-v[1])*(1-Math.exp(-dt*5));
     }
     else v[1] = Math.max(-30, v[1] - 20 * dt);
-    if (ground && keys.Space && !swim && !DEV.fly) {
+    if (ground && (keys.Space||jumpQueued) && !swim && !DEV.fly) {
       v[1]=5;
       if(survival)ST.run.stamina=Math.max(0,ST.run.stamina-5);
     }
+    jumpQueued=false;
     const fall = DEV.fly ? 0 : v[1];
     if(DEV.clip){for(let a=0;a<3;a++)p[a]+=v[a]*dt;ground=false}
     else {
@@ -3054,7 +3069,7 @@ function frame(now) {
   slow += (dt > .022 ? 1 : dt < .014 ? -1 : 0) * dt;
   // slow: first see less far (down to 60%), then drop resolution. Fast: resolution back first, then distance.
   if (slow > .5 || slow < -2) {
-    const top = Math.min(devicePixelRatio, 1.5);
+    const top = Math.min(devicePixelRatio, touchMode?1:1.5);
     if (slow > 0 && viewK > .6) viewK -= .1;
     else if (slow < 0 && pixelRatio >= top) viewK = Math.min(1, viewK + .05);
     else { const next = Math.max(.5, Math.min(top, pixelRatio + (slow > 0 ? -.15 : .1))); if (next !== pixelRatio) { pixelRatio = next; renderer.setPixelRatio(pixelRatio); resize(); } }
@@ -3085,6 +3100,9 @@ function frame(now) {
   if(survival){
     if(!drive&&run.pack.filter&&waterInReach())$("hint").textContent="C · filter pool water ("+run.pack.filter+" left)";
     positionGear();previewBlock();drawParcels(now)
+  }
+  if(touchMode){
+    const hint=$("hint");if(hint.textContent.startsWith("C ·"))hint.textContent=hint.textContent.replace("C ·","Use ·");
   }
   reception(dt);
   if (canAnswer()) $("hint").textContent=callTime?"":"C · listen";
@@ -3121,7 +3139,8 @@ function region(){return biome(W.seed,...cur)}
 function areaName(){return cur[1]>=GS?"Rooftops · "+BIOMES[region()].name:BIOMES[region()].name}
 function goal(){
  if(run.station&&!run.sent&&!defending())return "Signal paused · return within 8 m or retrieve it with C";
- return Frontier.objective(run,region());
+ const text=Frontier.objective(run,region());
+ return touchMode?text.replace("Q · record this biome","Scan here").replace("E ·","Pack ·"):text;
 }
 function unlocked(i){
  const it=ITEMS[i];
@@ -3495,6 +3514,10 @@ function drawBeltEditor(){
      draggable(b,i);
      b.onclick=()=>{pick(i);save();closePack()};
    }
+   if(touchMode)b.onclick=()=>{
+     if(ST.tool===emptyHand)return;
+     assignSlot(ST.tool,n);refreshBag("Moved to slot "+(n+1));
+   };
    target(b,Number.isInteger,id=>{assignSlot(id,n);refreshBag()});
    row.append(b);
  });
@@ -3705,7 +3728,7 @@ function drain(dt){
  if(dryDamage>=3){dryDamage=0;hurt(3,0,0,1,false)}
 }
 function fieldHUD(){
- const status="HP "+Math.ceil(ST.hp)+" · Food "+Math.ceil(run.food)+"% · Water "+Math.ceil(run.water)+"% · E pack"+" · Q scan";
+ const status="HP "+Math.ceil(ST.hp)+" · Food "+Math.ceil(run.food)+"% · Water "+Math.ceil(run.water)+"%"+(touchMode?"":" · E pack · Q scan");
  const extra=[run.stamina<99&&(run.winded?"Winded ":"Stamina ")+Math.ceil(run.stamina)+"%",run.air<Frontier.maxAir(run)-.1&&"Air "+Math.ceil(run.air)+"s",equipment()].filter(Boolean).join(" · ");
  const target=run.station&&!run.sent?run.station:run.home;
  const guide=target&&echoTime>5?"<br><span>"+(target===run.home?"Camp ":"Radio ")+directions(target)+"</span>":"";
@@ -3761,6 +3784,91 @@ if(survival){
  $("brief").textContent=fresh?"Scan five biomes with Q. Gather scrap and wire, then press E to build a rescue transmitter.":goal();
  $("play").textContent=fresh?"ENTER WORLD":"RESUME WORLD";
  $("menu").querySelector(".tape").textContent="SURVIVAL / "+areaName().toUpperCase();
+}
+
+// Capture each finger separately so movement, aiming and firing can overlap.
+let jumpQueued=false;
+const fingers=new Map();
+const stick=$("stick"),pad=$("touch");
+function resetTouch(){
+  fingers.clear();jumpQueued=false;
+  stick.firstElementChild.style.transform="";
+  for(const b of pad.querySelectorAll(".pressed"))b.classList.remove("pressed");
+  for(const code of ["KeyW","KeyS","KeyA","KeyD","ShiftLeft","Space","ControlLeft"])keys[code]=false;
+  held0=adsHeld=false;
+}
+function steer(x,y){
+  const rect=stick.getBoundingClientRect();
+  const dx=x-rect.left-rect.width/2,dy=y-rect.top-rect.height/2;
+  const d=Math.hypot(dx,dy),scale=Math.min(1,rect.width*.32/(d||1));
+  stick.firstElementChild.style.transform="translate("+dx*scale+"px,"+dy*scale+"px)";
+  const zone=Math.max(7,d*.38);
+  keys.KeyW=dy<-zone;keys.KeyS=dy>zone;
+  keys.KeyA=dx<-zone;keys.KeyD=dx>zone;
+  keys.ShiftLeft=d>rect.width*.46;
+}
+if(touchMode){
+  document.body.classList.add("touch");
+  $("full").hidden=!document.documentElement.requestFullscreen;
+  $("packClose").textContent="Return";
+  $("pack").querySelector(".supplies>b").textContent="FIELD KIT";
+  const drop=document.createElement("button");
+  drop.id="discard";drop.textContent="Drop held item";
+  drop.onclick=()=>dropItem(ST.tool);
+  $("discard").replaceWith(drop);
+  $("bagPage").querySelector("p").textContent="Tap a slot to move your held item. Tap gear to equip or a material to drop one.";
+  $("craftPage").querySelector("p").textContent="Tap a recipe or select a material and tap squares to fill them.";
+  $("menu").querySelector("details p").textContent="Move with the left stick. Push to the edge to sprint. Swipe to look, or drag Fire to track a target. Tap Aim to zoom. Hold Jump to swim up.";
+  $("missionHelp").textContent="Tap a tool to equip it. Use opens doors and collects items. Scan five biomes, then craft a transmitter in Pack and defend it for one minute.";
+  $("freeHelp").textContent="Tap Fly to toggle flight. Hold Jump to rise or Dive to descend.";
+  if(fresh)$("brief").textContent="Move with the left stick. Swipe to look. Push the stick to the edge to sprint.";
+  // Switch screens after the tap finishes so it cannot activate a control underneath.
+  pad.querySelector('[data-act="KeyE"]').onclick=()=>handleKey({code:"KeyE"});
+  pad.querySelector('[data-act="pause"]').onclick=()=>setPlaying(false);
+  pad.addEventListener("pointerdown",e=>{
+    if(!playing||dead||e.button!==0)return;
+    const b=e.target.closest("[data-act]"),a=b?.dataset.act||"look";
+    if(a==="pause"||a==="KeyE")return;
+    e.preventDefault();
+    if([...fingers.values()].some(f=>f.a===a))return;
+    pad.setPointerCapture(e.pointerId);
+    fingers.set(e.pointerId,{a,b,x:e.clientX,y:e.clientY});
+    if(a==="stick")steer(e.clientX,e.clientY);
+    else if(a==="aim"){
+      adsHeld=!adsHeld;b.classList.toggle("pressed",adsHeld);
+    }else if(a==="fire"){
+      held0=true;use(0);b.classList.add("pressed");
+    }else if(a!=="look"){
+      b.classList.add("pressed");
+      if(a==="Space")jumpQueued=true;
+      handleKey({code:a});
+    }
+  });
+  pad.addEventListener("pointermove",e=>{
+    const f=fingers.get(e.pointerId);
+    if(!f||!playing)return;
+    if(f.a==="stick")steer(e.clientX,e.clientY);
+    if(f.a==="look"||f.a==="fire"){
+      const speed=2.1/Math.max(320,Math.min(innerWidth,innerHeight))*(1-ads*.5);
+      yaw-=(e.clientX-f.x)*speed;
+      pitch=Math.max(-1.5,Math.min(1.5,pitch-(e.clientY-f.y)*speed));
+      f.x=e.clientX;f.y=e.clientY;
+    }
+  });
+  function release(e){
+    const f=fingers.get(e.pointerId);
+    if(!f)return;
+    fingers.delete(e.pointerId);
+    if(f.a!=="aim")f.b?.classList.remove("pressed");
+    if(f.a==="stick"){
+      stick.firstElementChild.style.transform="";
+      keys.KeyW=keys.KeyS=keys.KeyA=keys.KeyD=keys.ShiftLeft=false;
+    }else if(f.a==="fire")held0=false;
+    else if(f.a in keys)keys[f.a]=false;
+  }
+  for(const event of ["pointerup","pointercancel","lostpointercapture"])pad.addEventListener(event,release);
+  addEventListener("resize",resetTouch);
+  document.addEventListener("visibilitychange",()=>{if(document.hidden&&playing)setPlaying(false)});
 }
 
 syncBelt();
