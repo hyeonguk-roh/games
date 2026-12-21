@@ -1,0 +1,414 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Tidewrights</title>
+<link rel="stylesheet" href="../../kit/kit.css">
+<style>
+:root{--bg:#0f1620;--card:#18222f;--ink:#e8eef7;--dim:#93a3b8;--line:#28384b;--a:#4fd1c5;--a-ink:#05211e;--bad:#ff7b72;--good:#7ee2a0;--sea:#3d8bff;--pool:#2fb6a6}
+body{background:var(--bg);color:var(--ink);overscroll-behavior:none;-webkit-user-select:none;user-select:none;overflow-x:hidden}
+.wrap{max-width:66rem;padding:.5rem 1rem 1rem}
+.top a{color:var(--dim)}
+.top h1{font-size:1.4rem}
+.top{margin-bottom:.4rem}
+.stats{margin:0 0 .4rem;gap:.4rem}
+.stat{min-width:0;flex:1 1 4.2rem;background:var(--card);border-color:var(--line);padding:.25rem .6rem}
+.stat b{display:block;line-height:1.2;font-size:1.05rem}
+.stat.warn b{color:var(--bad)}
+.bar{height:5px;border-radius:99px;background:var(--line);overflow:hidden;margin:0 0 .5rem}
+.bar i{display:block;height:100%;width:0;background:var(--a)}
+.main{display:grid;grid-template-columns:minmax(0,1fr) 19.5rem;grid-template-areas:"board gp" "board ctl" "board pal" "board panels" "info .";grid-template-rows:auto auto auto 1fr auto;gap:.5rem 1rem;align-items:start}
+#gp{grid-area:gp}#bw{grid-area:board}#ctl{grid-area:ctl}#pal{grid-area:pal}#info{grid-area:info}#panels{grid-area:panels}
+#gauge{display:block;width:100%;height:96px;background:var(--card);border:1px solid var(--line);border-radius:12px}
+#bw{position:relative;border-radius:14px;touch-action:none;will-change:transform;display:flex;justify-content:center}
+#cv{display:block;border:1px solid var(--line);border-radius:14px;touch-action:none;cursor:crosshair;-webkit-tap-highlight-color:transparent;background:var(--card)}
+#cv:focus-visible{outline:3px solid var(--a);outline-offset:2px}
+#ctl{display:flex;flex-wrap:wrap;gap:.35rem}
+#ctl .btn{flex:1 1 auto;min-width:3.4rem;min-height:44px;padding:.4rem .6rem;font-size:.88rem}
+#ctl .btn[aria-pressed=true]{outline:2px solid var(--a);outline-offset:1px}
+.sp{display:flex;gap:.35rem;width:100%}.sp .btn{flex:1}
+#pal{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.tl{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;min-height:58px;background:var(--card);color:var(--ink);border:2px solid var(--line);border-radius:12px;font:500 .72rem Rubik,sans-serif;cursor:pointer;padding:4px 2px;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+.tl i{display:block;width:22px;height:22px;border-radius:6px}
+.tl kbd{position:absolute;left:5px;top:2px;font:500 .6rem Rubik,sans-serif;color:var(--dim)}
+.tl small{color:var(--dim);font-size:.65rem}
+.tl[aria-pressed=true]{border-color:var(--a);background:#1d3338}
+.tl:active{transform:scale(.96)}
+.tl:disabled{opacity:.4}
+.sfx-btn{min-height:44px;min-width:44px}
+#info{min-height:2.7rem;color:var(--dim);font-size:.88rem;margin:.25rem 0 0}
+#info b{color:var(--ink)}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:.55rem .7rem;margin-bottom:.5rem;font-size:.86rem}
+.panel h3{margin:0 0 .25rem;font-size:.72rem;font-weight:500;color:var(--dim);letter-spacing:.07em;text-transform:uppercase}
+.panel p{margin:.2rem 0;color:var(--dim)}.panel p b{color:var(--ink);font-weight:500}
+.lg{display:flex;gap:.5rem;align-items:flex-start;margin:.25rem 0;color:var(--dim);font-size:.8rem}.lg i{flex:none;width:16px;height:16px;border-radius:4px;margin-top:2px}
+.ch{display:inline-block;margin:2px 4px 2px 0;padding:1px 8px;border:1px solid var(--line);border-radius:99px;color:var(--ink)}
+dialog{background:var(--card);color:var(--ink)}
+dialog h2{margin:0 0 .4rem}
+dialog .opt{display:block;width:100%;text-align:left;margin:.45rem 0;min-height:56px}
+dialog .opt small{display:block;opacity:.8;font-weight:400}
+dialog p{margin:.3rem 0;color:var(--dim)}
+.toast{background:#0b1118;border:1px solid var(--line)}
+@media (max-width:760px){
+  .main{grid-template-columns:minmax(0,1fr);grid-template-areas:"gp" "board" "info" "pal" "ctl" "panels";grid-template-rows:none}
+  .wrap{padding:.4rem 12px 0}
+  .stat{padding:.2rem .45rem}.stat b{font-size:.95rem}
+  #gauge{height:74px}
+  #pal{grid-template-columns:repeat(7,1fr);gap:4px;position:sticky;bottom:0;background:var(--bg);padding:6px 0 max(6px,env(safe-area-inset-bottom));z-index:3;box-shadow:0 -8px 12px var(--bg)}
+  .tl{min-height:56px;padding:4px 0;font-size:.62rem}.tl kbd{display:none}.tl small{font-size:.58rem}
+  .tl i{width:20px;height:20px}
+  #info{min-height:2.4rem;margin:.2rem 0}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top"><h1>Tidewrights</h1><a href="../../index.html">All games</a></div>
+  <div class="stats" id="hud"></div>
+  <div class="bar" aria-hidden="true"><i id="lbar"></i></div>
+  <div class="main">
+    <div id="gp"><canvas id="gauge" aria-label="Tide gauge and forecast"></canvas></div>
+    <div id="bw"><canvas id="cv" tabindex="0" aria-label="Island grid. Arrow keys move the cursor, Enter places the selected part, R rotates a sluice, Delete removes, Space pauses, 1 to 6 pick parts."></canvas></div>
+    <div id="info" aria-live="polite"></div>
+    <div id="pal" role="group" aria-label="Parts"></div>
+    <div id="ctl">
+      <div class="sp" id="spd" role="group" aria-label="Tide speed"></div>
+      <button class="btn ghost" id="bSurge" type="button" hidden>Storm</button>
+      <button class="btn ghost" id="bNew" type="button" hidden>New island</button>
+      <button class="btn ghost" id="bClear" type="button" hidden>Clear</button>
+      <button class="btn ghost" id="bMotion" type="button" aria-pressed="true">Motion on</button>
+      <button class="btn ghost" id="bMenu" type="button">Menu</button>
+    </div>
+    <div id="panels">
+      <div class="panel"><h3 id="hintH">How it works</h3>
+        <p id="hint"></p>
+      </div>
+      <div class="panel" id="legend"><h3>Reading the map</h3>
+        <div class="lg"><i style="background:#3d8bff"></i>Sea water: connected to the sea edge, rises and falls with the tide</div>
+        <div class="lg"><i style="background:#2fb6a6"></i>Trapped pool: cut off by walls or ground, only evaporates (or pumps)</div>
+        <div class="lg"><i style="background:#6f7a5e"></i>Dry ground. The number is its height: the tide floods ground lower than the tide level</div>
+        <div class="lg"><i style="background:none;border:2px solid #ff7b72"></i>Red outline: this wall or hut is below the coming high tide</div>
+      </div>
+      <div class="panel" id="chP" hidden><h3>Charters</h3><div id="chs"></div></div>
+    </div>
+  </div>
+</div>
+<dialog id="dlg"><div id="dbody"></div></dialog>
+
+<script src="../../kit/kit.js"></script>
+<script src="../../kit/sfx.js"></script>
+<script src="logic.js"></script>
+<script>
+"use strict";
+const T = Tide, $ = id => document.getElementById(id), W = T.W, H = T.H, N = T.N;
+const cv = $("cv"), ctx = cv.getContext("2d"), gcv = $("gauge"), gctx = gcv.getContext("2d"), dlg = $("dlg");
+const LS = { get: (k, d) => { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch { return d; } }, set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
+const PART = {
+  wall:   { key: "1", name: "Wall",   col: "#9aa6c4", tip: "Blocks the flood up to its number (ground + 2). A surge above that breaks it." },
+  pan:    { key: "2", name: "Pan",    col: "#f1f4ff", tip: "Soaks brine while flooded, turns it to salt when dry. Touching pans share brine, so space them out." },
+  pump:   { key: "3", name: "Pump",   col: "#ffb454", tip: "Drains the pool it sits in and keeps nearby ground 1 drier. Costs salt each second." },
+  hut:    { key: "4", name: "Hut",    col: "#ff8a80", tip: "+50% to touching pans. Must stay above the high tide or it is lost. Raises the levy." },
+  mill:   { key: "5", name: "Mill",   col: "#c792ea", tip: "Earns salt while water rises or falls on its tile, so put it on the shoreline." },
+  sluice: { key: "6", name: "Sluice", col: "#4fd1c5", tip: "Lets the tide in one way only. Face it inland to trap a basin on the rising tide. Tap again or R to turn." },
+};
+const SEA = "#3d8bff", POOL = "#2fb6a6";
+const GROUND = ["#243543", "#2f4150", "#3d5159", "#55655a", "#6f7a5e", "#8b8d68"];
+let mode = "sandbox", S = null, tool = "wall", speed = 1, daily = false, dayN = 0;
+let hover = -1, kc = 0, kbd = false, trauma = 0, lastNow = 0, toastAt = 0;
+let portrait = false, cs = 40, cols = W, rows = H;
+const vd = new Array(N).fill(0), pops = new Array(N).fill(0), spin = new Array(N).fill(0), floaters = [], parts = [], rings = [];
+const RMq = matchMedia("(prefers-reduced-motion: reduce)");
+let motion = LS.get("tw-motion", null); if (motion === null) motion = !RMq.matches; const RM = () => !motion;
+
+// ---------- sound (kit sfx plus a few extra tones of our own)
+const A = (() => { let c = null, m = null;
+  const init = () => { if (c) return; const C = window.AudioContext || window.webkitAudioContext; if (!C) return; c = new C(); m = c.createGain(); m.gain.value = .3; m.connect(c.destination); };
+  addEventListener("pointerdown", init, { once: true }); addEventListener("keydown", init, { once: true });
+  return { tone(f0, f1, dur, type = "sine", vol = .2, delay = 0) { if (SFX.muted || !c) return; if (c.state === "suspended") c.resume(); const t = c.currentTime + delay, o = c.createOscillator(), g = c.createGain();
+    o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + dur); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.001, t + dur); o.connect(g).connect(m); o.start(t); o.stop(t + dur + .02); } }; })();
+const sfx = n => { try { SFX.play(n); } catch {} };
+const gate = {}; const once = (k, gap, f) => { const t = performance.now(); if (t - (gate[k] || 0) < gap) return; gate[k] = t; f(); };
+const chord = (base, big) => [1, 1.25, 1.5, 2].forEach((r, i) => A.tone(base * r, base * r, big ? .5 : .3, "triangle", .16, i * .06));
+
+// ---------- layout
+function layout() {
+  portrait = matchMedia("(max-width:760px)").matches;
+  cols = portrait ? H : W; rows = portrait ? W : H;
+  const bw = $("bw"), avail = Math.max(240, (portrait ? document.documentElement.clientWidth - 24 : bw.parentElement.clientWidth - 19.5 * 16 - 16) - 2);
+  const maxH = portrait ? 9999 : Math.max(300, innerHeight - 235);
+  cs = Math.max(30, Math.floor(Math.min(avail / cols, maxH / rows)));
+  const dpr = devicePixelRatio || 1; cv.style.width = cs * cols + "px"; cv.style.height = cs * rows + "px"; cv.width = cs * cols * dpr; cv.height = cs * rows * dpr;
+  const gw = gcv.clientWidth || 300, gh = gcv.clientHeight || 90; gcv.width = gw * dpr; gcv.height = gh * dpr;
+}
+const toDisp = i => { const x = i % W, y = (i / W) | 0; return portrait ? [y, x] : [x, y]; };
+const fromDisp = (c, r) => portrait ? (c < 0 || r < 0 || c >= H || r >= W ? -1 : c * W + r) : (c < 0 || r < 0 || c >= W || r >= H ? -1 : r * W + c);
+const dispDir = d => portrait ? [3, 2, 1, 0][d] : d;
+const dvec = [[0, -1], [1, 0], [0, 1], [-1, 0]];
+
+// ---------- game setup
+const bestKey = () => daily ? "tw-best-day-" + dayN : "tw-best";
+function start(m, seed) {
+  mode = m === "sandbox" ? "sandbox" : "run"; daily = m === "daily"; dayN = K.day();
+  if (m === "daily") seed = dayN * 7919 + 13; else if (seed == null) seed = Math.floor(Math.random() * 1e9);
+  S = T.newState({ seed, mode }); speed = mode === "sandbox" ? 1 : 1; vd.fill(0); floaters.length = parts.length = rings.length = 0;
+  for (let i = 0; i < N; i++) vd[i] = T.depthOf(S, i);
+  if (mode === "run") tool = "pan"; else tool = "wall";
+  toastAt = 0; lastDir = 1; buildUI(); refreshHud(); closeDlg();
+}
+function buildUI() {
+  const sb = mode === "sandbox";
+  $("bSurge").hidden = $("bNew").hidden = $("bClear").hidden = !sb;
+  $("chP").hidden = sb; $("lbar").parentElement.hidden = sb;
+  $("hud").innerHTML = sb
+    ? `<div class="stat"><small>Tide</small><b id="sTide">-</b></div><div class="stat"><small>Next high</small><b id="sPeak">-</b></div><div class="stat"><small>Mode</small><b>Sandbox</b></div>`
+    : `<div class="stat"><small>Salt</small><b id="sSalt">-</b></div><div class="stat" id="stBp"><small>Build pts</small><b id="sBp">-</b></div><div class="stat" id="stLevy"><small>Levy</small><b id="sLevy">-</b></div><div class="stat"><small>Paid / best</small><b id="sScore">-</b></div>`;
+  const sp = $("spd"); sp.innerHTML = "";
+  (sb ? [[0, "Pause"], [.5, "½×"], [1, "1×"], [2, "2×"], [4, "4×"]] : [[0, "Pause"], [1, "1×"], [2, "2×"], [4, "4×"]]).forEach(([v, l]) => {
+    const b = document.createElement("button"); b.className = "btn ghost"; b.type = "button"; b.textContent = l; b.dataset.v = v; b.setAttribute("aria-pressed", String(v === speed));
+    b.onclick = () => setSpeed(v); sp.append(b); });
+  const pal = $("pal"); pal.innerHTML = "";
+  for (const p of T.PARTS) { const b = document.createElement("button"); b.className = "tl"; b.type = "button"; b.dataset.p = p;
+    b.innerHTML = `<kbd>${PART[p].key}</kbd><i style="background:${PART[p].col}"></i>${PART[p].name}<small>${sb ? "free" : T.COST[p] + " pt"}</small>`; b.onclick = () => pick(p); pal.append(b); }
+  const e = document.createElement("button"); e.className = "tl"; e.type = "button"; e.dataset.p = "erase"; e.innerHTML = `<kbd>0</kbd><i style="border:2px dashed var(--bad)"></i>Erase<small>refund</small>`; e.onclick = () => pick("erase"); pal.append(e);
+  pick(tool); $("hint").innerHTML = sb
+    ? "Pick a part, tap or drag on the island. Water floods in from the <b>sea edge</b> and rises and falls with the tide gauge. <b>Walls</b> hold it back, <b>pans</b> turn drying brine into salt, a <b>sluice</b> lets water pass one way. Speed up the tide above."
+    : "Pay the <b>levy</b> every 3 tides or the run ends. <b>Pans</b> make salt while wet then dry. <b>Huts</b> boost touching pans but must stay dry. Build points refill as you earn salt. Each levy paid lets you pick a charter.";
+  $("hintH").textContent = sb ? "Sandbox: everything free" : daily ? "Daily island " + dayN : "Run: new island";
+  $("bMotion").textContent = motion ? "Motion on" : "Motion off"; $("bMotion").setAttribute("aria-pressed", String(motion));
+  layout();
+}
+function setSpeed(v) { speed = v; for (const b of $("spd").children) b.setAttribute("aria-pressed", String(+b.dataset.v === v)); sfx("tick"); }
+function pick(p) { tool = p; for (const b of $("pal").children) b.setAttribute("aria-pressed", String(b.dataset.p === p)); }
+
+// ---------- actions
+function act(i, drag) {
+  if (!S || i < 0 || S.phase !== "play") return false;
+  let r;
+  if (tool === "erase") { if (!S.part[i]) return false; const p = S.part[i]; T.remove(S, i); pops[i] = 1; once("pop", 40, () => sfx("pop")); fxBits(i, PART[p].col, 4); refreshHud(); return true; }
+  if (S.part[i] === tool) {
+    if (tool === "sluice") { T.rotate(S, i); pops[i] = 1; once("rot", 40, () => A.tone(500, 700, .06, "triangle", .12)); return true; }
+    if (!drag) { T.remove(S, i); pops[i] = 1; once("pop", 40, () => sfx("pop")); refreshHud(); return true; }
+    return false;
+  }
+  r = T.place(S, i, tool, tool === "sluice" ? lastDir : undefined);
+  if (!r.ok) { if (r.reason === "points") note("Not enough build points. Salt refills them."); else if (r.reason === "wet") note("Huts need dry ground."); else if (r.reason === "low") note("<b>Too low for a hut.</b> The coming high tide is " + T.nextPeak(S).toFixed(1) + " and would flood ground " + S.h[i] + ". Build huts on ground " + Math.ceil(T.nextPeak(S)) + " or higher, or keep them behind a pump."); once("no", 120, () => A.tone(160, 120, .1, "square", .08)); return false; }
+  pops[i] = 1; spin[i] = 0; once("place", 35, () => { sfx("click"); A.tone(180 + T.COST[tool] * 40, 120, .08, "sine", .12); }); fxBits(i, PART[tool].col, 3); refreshHud(); return true;
+}
+let lastDir = 1;
+function note(t) { const el = $("info"); el.innerHTML = t; toastAt = performance.now(); }
+
+// ---------- pointer
+let down = false, dragMode = 0, lastTile = -1, lastActT = 0;
+const tileAt = e => { const r = cv.getBoundingClientRect(); return fromDisp(Math.floor((e.clientX - r.left) / cs), Math.floor((e.clientY - r.top) / cs)); };
+cv.addEventListener("contextmenu", e => { e.preventDefault(); const i = tileAt(e); if (S && i >= 0 && S.part[i]) { T.remove(S, i); pops[i] = 1; sfx("pop"); refreshHud(); } });
+cv.addEventListener("pointerdown", e => {
+  if (e.button === 2) return; e.preventDefault(); cv.focus({ preventScroll: true }); cv.setPointerCapture(e.pointerId);
+  const now = performance.now(); if (now - lastActT < 70) return; lastActT = now; // a click-spam can't beat a human tap rate
+  down = true; kbd = false; const i = tileAt(e); hover = i; lastTile = i; dragMode = i >= 0 && S.part[i] === tool && tool !== "sluice" ? 2 : 1; act(i, false);
+});
+cv.addEventListener("pointermove", e => {
+  const i = tileAt(e); if (i !== hover) { hover = i; kbd = false; describe(); }
+  if (!down || i < 0 || i === lastTile) return;
+  // walk the straight line from the last tile so quick drags do not skip tiles
+  const [c0, r0] = toDisp(lastTile), [c1, r1] = toDisp(i), n = Math.max(Math.abs(c1 - c0), Math.abs(r1 - r0));
+  for (let k = 1; k <= n; k++) { const t = fromDisp(Math.round(c0 + (c1 - c0) * k / n), Math.round(r0 + (r1 - r0) * k / n)); if (t < 0) continue;
+    if (dragMode === 2) { if (S.part[t] === tool) { T.remove(S, t); pops[t] = 1; once("pop", 40, () => sfx("pop")); } } else if (tool !== "sluice" || S.part[t] !== "sluice") act(t, true); }
+  lastTile = i;
+});
+const up = () => { down = false; lastTile = -1; };
+cv.addEventListener("pointerup", up); cv.addEventListener("pointercancel", up); cv.addEventListener("pointerleave", () => { hover = -1; });
+
+// ---------- keyboard
+addEventListener("keydown", e => {
+  if (dlg.open) { if (S && S.phase === "charter" && /^[1-3]$/.test(e.key)) { const b = dlg.querySelectorAll(".opt")[+e.key - 1]; if (b) b.click(); } return; }
+  if (e.ctrlKey || e.metaKey || e.altKey) return; const k = e.key; let used = true;
+  if (e.repeat && ["Enter", " ", "r", "R", "p", "P", "Delete", "Backspace"].includes(k)) { e.preventDefault(); return; }
+  const mv = (dc, dr) => { kbd = true; const [c, r] = toDisp(kc); const n = fromDisp(Math.max(0, Math.min(cols - 1, c + dc)), Math.max(0, Math.min(rows - 1, r + dr))); if (n >= 0) kc = n; hover = kc; describe(); };
+  if (k === "ArrowLeft") mv(-1, 0); else if (k === "ArrowRight") mv(1, 0); else if (k === "ArrowUp") mv(0, -1); else if (k === "ArrowDown") mv(0, 1);
+  else if (k === "Enter") { const now = performance.now(); if (now - lastActT > 70) { lastActT = now; act(kc, false); } }
+  else if (k === " " || k.toLowerCase() === "p") setSpeed(speed === 0 ? 1 : 0);
+  else if (/^[1-6]$/.test(k)) pick(T.PARTS[+k - 1]); else if (k === "0" || k.toLowerCase() === "e") pick("erase");
+  else if (k.toLowerCase() === "r") { if (S.part[kc] === "sluice") { T.rotate(S, kc); pops[kc] = 1; } else { lastDir = (lastDir + 1) & 3; note("Next sluice faces " + ["up", "right", "down", "left"][lastDir] + "."); } }
+  else if (k === "Delete" || k === "Backspace") { if (S.part[kc]) { T.remove(S, kc); pops[kc] = 1; sfx("pop"); refreshHud(); } }
+  else if (k === "+" || k === "=") { const o = [0, .5, 1, 2, 4].filter(v => mode === "sandbox" || v !== .5), n = o[Math.min(o.length - 1, o.indexOf(speed) + 1)]; setSpeed(n); }
+  else if (k === "-") { const o = [0, .5, 1, 2, 4].filter(v => mode === "sandbox" || v !== .5), n = o[Math.max(0, o.indexOf(speed) - 1)]; setSpeed(n); }
+  else used = false;
+  if (used) e.preventDefault();
+});
+
+// ---------- buttons
+$("bMenu").onclick = menu;
+$("bNew").onclick = () => start("sandbox");
+$("bClear").onclick = () => { for (let i = 0; i < N; i++) if (S.part[i]) { T.remove(S, i); pops[i] = 1; } sfx("pop"); };
+$("bSurge").onclick = () => { T.forceSurge(S, 1.2); trauma = Math.max(trauma, .15); A.tone(110, 70, .4, "sine", .2); note("A surge is queued for next high tide: peak <b>" + (T.PEAK + 1.2).toFixed(1) + "</b>."); };
+$("bMotion").onclick = () => { motion = !motion; LS.set("tw-motion", motion); $("bMotion").textContent = motion ? "Motion on" : "Motion off"; $("bMotion").setAttribute("aria-pressed", String(motion)); };
+addEventListener("resize", () => { layout(); });
+
+// ---------- dialogs
+function closeDlg() { if (dlg.open) dlg.close(); }
+dlg.addEventListener("cancel", e => { if (S && S.phase === "charter") e.preventDefault(); });
+function menu() {
+  const best = LS.get("tw-best", 0), db = LS.get("tw-best-day-" + K.day(), 0);
+  $("dbody").innerHTML = `<h2>Tidewrights</h2><p>A tide rises and falls over a seeded island. Wall it, pump it, pan it for salt, and house a crew on ground the sea wants back.</p>
+    <button class="btn opt" data-m="sandbox">Sandbox<small>Every part free. Control the tide speed. Watch the water.</small></button>
+    <button class="btn opt" data-m="run">Run: new island<small>Pay a growing levy every 3 tides. Best: ${best} levies.</small></button>
+    <button class="btn opt ghost" data-m="daily">Daily island ${K.day()}<small>Same island for everyone today. Best: ${db}.</small></button>
+    ${S && S.phase !== "over" ? '<button class="btn ghost opt" data-m="back">Back to the island</button>' : ""}`;
+  for (const b of $("dbody").querySelectorAll("[data-m]")) b.onclick = () => { const m = b.dataset.m; if (m === "back") closeDlg(); else start(m); };
+  if (!dlg.open) dlg.showModal();
+}
+function charterDlg() {
+  const offers = S.offers.map((id, k) => { const c = T.CH_BY_ID[id]; return `<button class="btn opt" data-id="${id}"><b>${k + 1}. ${c.name}</b><small>${c.txt}</small></button>`; }).join("");
+  $("dbody").innerHTML = `<h2>Levy paid</h2><p>${S.score} paid. Next levy: <b>${T.levyAmount(S)}</b> salt. Choose a charter for this island.</p>${offers}`;
+  for (const b of $("dbody").querySelectorAll(".opt")) b.onclick = () => { T.choose(S, b.dataset.id); sfx("buy"); chord(392, false); closeDlg(); refreshHud(); };
+  if (!dlg.open) dlg.showModal();
+}
+function overDlg() {
+  const nb = K.best(bestKey(), S.score), best = LS.get(bestKey(), 0), txt = `Tidewrights ${daily ? "daily " + dayN : "island " + (S.seed % 10000)}: ${S.score} levies paid, ${Math.round(S.totalSalt)} salt panned.`;
+  $("dbody").innerHTML = `<h2>${nb && S.score ? "New best!" : "The sea took it"}</h2><p>You missed a levy of <b>${T.levyAmount(S)}</b> salt after paying <b>${S.score}</b>.</p>
+    <p>${Math.round(S.totalSalt)} salt panned · ${S.breaches} wall${S.breaches === 1 ? "" : "s"} breached · ${S.lost} hut${S.lost === 1 ? "" : "s"} lost · best ${best}</p>
+    <button class="btn opt" data-a="again">New island</button><button class="btn opt ghost" data-a="share">Share result</button><button class="btn opt ghost" data-a="menu">Menu</button>`;
+  $("dbody").querySelector('[data-a=again]').onclick = () => start(daily ? "daily" : "run");
+  $("dbody").querySelector('[data-a=share]').onclick = () => K.share(txt);
+  $("dbody").querySelector('[data-a=menu]').onclick = menu;
+  if (!dlg.open) dlg.showModal();
+}
+
+// ---------- hud / info
+function refreshHud() {
+  if (!S) return;
+  if (mode === "sandbox") { const f = T.forecast(S, S.t, 1)[0]; $("sTide").textContent = S.level.toFixed(1); $("sPeak").textContent = f.peak.toFixed(1) + (f.surge ? " surge" : ""); return; }
+  $("sSalt").textContent = Math.floor(S.salt); $("sBp").textContent = S.bp + "/" + S.rules.bpCap;
+  const due = T.levyAmount(S), tides = (S.levyAt - S.t) / T.PERIOD;
+  $("sLevy").textContent = due + " in " + Math.max(0, tides).toFixed(1); $("stLevy").classList.toggle("warn", S.salt < due && tides < 1.2);
+  $("sScore").textContent = S.score + " / " + Math.max(LS.get(bestKey(), 0), S.score); $("stBp").classList.toggle("warn", S.bp === 0);
+  $("lbar").style.width = (100 - Math.max(0, Math.min(1, (S.levyAt - S.t) / T.LEVY_PERIOD)) * 100) + "%";
+  const cs2 = S.charters.map(id => `<span class="ch" title="${T.CH_BY_ID[id].txt}">${T.CH_BY_ID[id].name}</span>`).join(""); $("chs").innerHTML = cs2 || '<span class="help">None yet. Pay the first levy.</span>';
+}
+function describe() {
+  if (!S || performance.now() - toastAt < 2500) return; const i = hover >= 0 ? hover : (kbd ? kc : -1);
+  if (i < 0) { $("info").innerHTML = infoTide(); return; }
+  const p = S.part[i], w = T.isWet(S, i), st = !w ? "dry" : S.reach[i] ? "flooded by the sea" : "trapped pool";
+  let s = `<b>Ground ${S.h[i]}</b> · ${st}`;
+  if (p) { s += ` · <b>${PART[p].name}</b>`; if (p === "wall") s += ` holds to ${(S.h[i] + S.rules.wallRise).toFixed(1)}`; if (p === "pan") s += ` brine ${Math.round(S.brine[i] / S.rules.brineCap * 100)}%`; if (p === "hut") s += `, upkeep in levy`; }
+  else s += ` · ${PART[tool] ? PART[tool].tip : "Erase tool"}`;
+  $("info").innerHTML = s;
+}
+function infoTide() {
+  const f = T.forecast(S, S.t, 2), s = f.find(x => x.surge > 0);
+  if (s) return `<b style="color:var(--bad)">Surge ahead</b>: high tide ${s.peak.toFixed(1)} in ${Math.max(0, s.t - S.t).toFixed(0)} s. Walls with top below it will breach; huts below it are lost.`;
+  return PART[tool] ? `<b>${PART[tool].name}</b>: ${PART[tool].tip}` : "Erase: removes a part and refunds half its points.";
+}
+
+// ---------- fx
+function fxBits(i, col, n) { if (RM()) return; const [c, r] = toDisp(i); for (let k = 0; k < n; k++) parts.push({ x: (c + .5) * cs, y: (r + .5) * cs, vx: (Math.random() - .5) * 140, vy: -40 - Math.random() * 110, life: .45 + Math.random() * .3, t: 0, col, s: 2 + Math.random() * 3 }); }
+function floater(i, txt, col) { const [c, r] = toDisp(i); floaters.push({ x: (c + .5) * cs, y: (r + .2) * cs, txt, col, t: 0 }); if (floaters.length > 24) floaters.shift(); }
+function handle(ev) {
+  let nc = 0;
+  for (const e of ev) {
+    if (e.type === "crystal") { const a = e.amount, big = a >= 12; floater(e.i, "+" + (a < 10 ? a.toFixed(1) : Math.round(a)), "#fff3c4"); pops[e.i] = Math.max(pops[e.i], Math.min(1, .4 + a / 20)); fxBits(e.i, "#fff3c4", Math.min(16, 2 + Math.round(a * 1.2)));
+      if (nc++ < 3) once("cr" + (nc), 70, () => { if (a < 4) A.tone(900 + a * 90, 1200 + a * 90, .06, "triangle", .1); else if (!big) sfx("coin"); else { sfx("coin"); chord(523, false); } }); if (big) trauma = Math.max(trauma, .12); }
+    else if (e.type === "mill") { floater(e.i, "+" + e.amount.toFixed(1), "#d9b8ff"); once("mill", 120, () => A.tone(300, 360, .08, "sine", .08)); }
+    else if (e.type === "breach") { trauma = Math.min(1, trauma + .85); const [c, r] = toDisp(e.i); rings.push({ x: (c + .5) * cs, y: (r + .5) * cs, t: 0 }); fxBits(e.i, "#9aa6c4", 16); floater(e.i, "BREACH", "#ff7b72");
+      sfx("hurt"); A.tone(80, 40, .7, "sine", .35); once("breachtoast", 500, () => K.toast("A wall breached. Everything behind it floods.")); }
+    else if (e.type === "hutlost") { trauma = Math.min(1, trauma + .3); floater(e.i, "hut lost", "#ff7b72"); fxBits(e.i, "#ff8a80", 10); once("hurt", 150, () => { sfx("stomp"); }); }
+    else if (e.type === "levy") { trauma = Math.min(1, trauma + .3); chord(392, true); sfx("up"); K.toast("Levy paid: " + e.amount + " salt"); charterDlg(); }
+    else if (e.type === "over") { trauma = Math.min(1, trauma + .6); sfx("die"); A.tone(98, 49, .9, "sine", .25); overDlg(); }
+  }
+}
+
+// ---------- drawing
+function roundRect(x, y, w, h, r) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
+function draw(now) {
+  const dpr = devicePixelRatio || 1; ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, cols * cs, rows * cs);
+  const t = now / 1000, shim = RM() ? 0 : t;
+  const peakNext = T.forecast(S, S.t, 2); const surgeSoon = peakNext.find(x => x.surge > 0 && x.t - S.t < 45);
+  for (let i = 0; i < N; i++) {
+    const [c, r] = toDisp(i), x = c * cs, y = r * cs, h = S.h[i];
+    ctx.fillStyle = GROUND[h]; ctx.fillRect(x, y, cs, cs);
+    ctx.strokeStyle = "rgba(0,0,0,.18)"; ctx.lineWidth = 1; ctx.strokeRect(x + .5, y + .5, cs - 1, cs - 1);
+    const target = T.isWet(S, i) ? S.water[i] - S.h[i] : 0; vd[i] += (target - vd[i]) * (RM() ? 1 : Math.min(1, dtFrame * 12));
+    const d = vd[i];
+    if (d > .02) {
+      ctx.globalAlpha = Math.min(.88, .3 + .17 * Math.min(d, 3.2)); ctx.fillStyle = S.reach[i] ? SEA : POOL; ctx.fillRect(x, y, cs, cs); ctx.globalAlpha = 1;
+      ctx.fillStyle = "rgba(255,255,255,.10)"; const o = Math.sin(shim * 1.6 + c * .9 + r * .4) * cs * .12; ctx.fillRect(x + cs * .12, y + cs * .38 + o, cs * .5, 2); ctx.fillRect(x + cs * .38, y + cs * .7 - o, cs * .5, 2);
+    }
+  }
+  // shoreline foam: edge between a wet and a dry neighbour
+  ctx.fillStyle = "rgba(220,240,255,.75)";
+  for (let i = 0; i < N; i++) { if (vd[i] <= .02) continue; const [c, r] = toDisp(i);
+    for (let d = 0; d < 4; d++) { const nc = c + dvec[d][0], nr = r + dvec[d][1], j = fromDisp(nc, nr); if (j < 0 || vd[j] > .02) continue; const x = c * cs, y = r * cs;
+      if (d === 0) ctx.fillRect(x, y, cs, 2); else if (d === 2) ctx.fillRect(x, y + cs - 2, cs, 2); else if (d === 3) ctx.fillRect(x, y, 2, cs); else ctx.fillRect(x + cs - 2, y, 2, cs); } }
+  // sea sides
+  ctx.fillStyle = SEA; const bwid = Math.max(8, cs * .2); for (let d = 0; d < 4; d++) if (S.sea[d]) { const dd = portrait ? [3, 2, 1, 0][d] : d; const w = cols * cs, hh = rows * cs;
+    if (dd === 0) ctx.fillRect(0, 0, w, bwid); else if (dd === 2) ctx.fillRect(0, hh - bwid, w, bwid); else if (dd === 3) ctx.fillRect(0, 0, bwid, hh); else ctx.fillRect(w - bwid, 0, bwid, hh);
+    ctx.save(); ctx.fillStyle = "#fff"; ctx.font = `700 ${Math.max(8, bwid * .8)}px Rubik,sans-serif`; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    if (dd === 0) {} else if (dd === 2) ctx.fillText("S E A", w / 2, hh - bwid / 2); else { ctx.translate(dd === 3 ? bwid / 2 : w - bwid / 2, hh / 2); ctx.rotate(dd === 3 ? -Math.PI / 2 : Math.PI / 2); ctx.fillText("S E A", 0, 0); } ctx.restore(); }
+  // parts
+  for (let i = 0; i < N; i++) {
+    const p = S.part[i], [c, r] = toDisp(i), x = c * cs, y = r * cs; pops[i] = Math.max(0, pops[i] - dtFrame * 7);
+    const pz = RM() ? 1 : 1 + .22 * Math.sin(Math.min(1, pops[i]) * Math.PI) * (pops[i] > 0 ? 1 : 0);
+    if (!p) { ctx.font = `700 ${Math.max(11, cs * .26)}px Rubik,sans-serif`; ctx.textAlign = "left"; ctx.textBaseline = "top"; ctx.fillStyle = "rgba(0,0,0,.6)"; ctx.fillText(S.h[i], x + 4, y + 3); ctx.fillStyle = "#fff"; ctx.fillText(S.h[i], x + 3, y + 2); continue; }
+    ctx.save(); ctx.translate(x + cs / 2, y + cs / 2); ctx.scale(pz, pz); const u = cs / 2;
+    if (p === "wall") { const top = S.h[i] + S.rules.wallRise, risk = surgeSoon && top < surgeSoon.peak; ctx.fillStyle = PART.wall.col; roundRect(-u * .86, -u * .86, u * 1.72, u * 1.72, 4); ctx.fill();
+      ctx.fillStyle = "#6c7898"; ctx.fillRect(-u * .86, u * .5, u * 1.72, u * .36);
+      if (risk) { ctx.strokeStyle = "#ff7b72"; ctx.lineWidth = 2 + (RM() ? 0 : Math.sin(t * 6)); roundRect(-u * .9, -u * .9, u * 1.8, u * 1.8, 4); ctx.stroke(); }
+      ctx.fillStyle = "#1c2433"; ctx.font = `700 ${Math.max(10, cs * .3)}px Rubik,sans-serif`; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(top, 0, -u * .08); }
+    else if (p === "pan") { const wet = T.isWet(S, i), f = S.brine[i] / S.rules.brineCap; ctx.fillStyle = "#e9eefc"; roundRect(-u * .78, -u * .78, u * 1.56, u * 1.56, 5); ctx.fill();
+      ctx.fillStyle = "#c9d3f0"; ctx.fillRect(-u * .62, -u * .62, u * 1.24, u * 1.24); ctx.fillStyle = wet ? "#5b7dff" : "#ffd27a"; const hh = u * 1.24 * f; ctx.fillRect(-u * .62, u * .62 - hh, u * 1.24, hh);
+      if (!wet && f > 0) { ctx.fillStyle = "#fff"; for (let k = 0; k < 3; k++) ctx.fillRect(-u * .5 + k * u * .4, u * .62 - hh - 2 - ((k * 7 + Math.floor(shim * 3)) % 3), 3, 3); } }
+    else if (p === "pump") { ctx.fillStyle = "#3a2c14"; ctx.beginPath(); ctx.arc(0, 0, u * .8, 0, 7); ctx.fill(); ctx.strokeStyle = PART.pump.col; ctx.lineWidth = 3; ctx.stroke();
+      if (S.pumpOn && !RM()) spin[i] += dtFrame * 5; ctx.rotate(spin[i]); ctx.fillStyle = S.pumpOn ? PART.pump.col : "#7a6a4a"; ctx.fillRect(-u * .6, -2, u * 1.2, 4); ctx.fillRect(-2, -u * .6, 4, u * 1.2); }
+    else if (p === "hut") { const risk = S.h[i] < peakNext[0].peak; ctx.fillStyle = PART.hut.col; ctx.fillRect(-u * .6, -u * .1, u * 1.2, u * .85); ctx.beginPath(); ctx.moveTo(-u * .8, -u * .1); ctx.lineTo(0, -u * .85); ctx.lineTo(u * .8, -u * .1); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = "#2a1816"; ctx.fillRect(-u * .14, u * .2, u * .28, u * .55); if (risk) { ctx.strokeStyle = "#ff7b72"; ctx.lineWidth = 2; ctx.strokeRect(-u * .88, -u * .9, u * 1.76, u * 1.76); } }
+    else if (p === "mill") { const rate = Math.abs(T.depthOf(S, i) - S.prevD[i]); spin[i] += (RM() ? 0 : dtFrame * (1 + rate * 160)); ctx.fillStyle = "#2a2140"; ctx.beginPath(); ctx.arc(0, 0, u * .8, 0, 7); ctx.fill(); ctx.strokeStyle = PART.mill.col; ctx.lineWidth = 3; ctx.stroke();
+      ctx.rotate(spin[i]); ctx.fillStyle = PART.mill.col; for (let k = 0; k < 4; k++) { ctx.rotate(Math.PI / 2); ctx.fillRect(-3, 0, 6, u * .62); } }
+    else if (p === "sluice") { const d = dispDir(S.dir[i]); ctx.rotate(d * Math.PI / 2); ctx.fillStyle = "#16322f"; roundRect(-u * .86, -u * .86, u * 1.72, u * 1.72, 4); ctx.fill(); ctx.strokeStyle = PART.sluice.col; ctx.lineWidth = 2; ctx.stroke();
+      ctx.fillStyle = PART.sluice.col; ctx.beginPath(); ctx.moveTo(0, -u * .6); ctx.lineTo(u * .5, u * .05); ctx.lineTo(u * .18, u * .05); ctx.lineTo(u * .18, u * .6); ctx.lineTo(-u * .18, u * .6); ctx.lineTo(-u * .18, u * .05); ctx.lineTo(-u * .5, u * .05); ctx.closePath(); ctx.fill(); }
+    ctx.restore();
+  }
+  // cursor
+  const hi = hover >= 0 ? hover : (kbd ? kc : -1);
+  if (hi >= 0 && (kbd || matchMedia("(hover:hover)").matches)) { const [c, r] = toDisp(hi); ctx.strokeStyle = kbd ? "#fff" : "rgba(255,255,255,.7)"; ctx.lineWidth = 2; ctx.strokeRect(c * cs + 1.5, r * cs + 1.5, cs - 3, cs - 3); }
+  // particles, rings, floaters
+  for (let k = parts.length - 1; k >= 0; k--) { const p = parts[k]; p.t += dtFrame; if (p.t > p.life) { parts.splice(k, 1); continue; } p.x += p.vx * dtFrame; p.y += p.vy * dtFrame; p.vy += 300 * dtFrame; ctx.globalAlpha = 1 - p.t / p.life; ctx.fillStyle = p.col; ctx.fillRect(p.x, p.y, p.s, p.s); } ctx.globalAlpha = 1;
+  for (let k = rings.length - 1; k >= 0; k--) { const g = rings[k]; g.t += dtFrame; if (g.t > .5 || RM()) { rings.splice(k, 1); continue; } ctx.strokeStyle = "#ff7b72"; ctx.globalAlpha = 1 - g.t / .5; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(g.x, g.y, cs * (.4 + g.t * 2.4), 0, 7); ctx.stroke(); } ctx.globalAlpha = 1;
+  ctx.font = `700 ${Math.max(11, cs * .28)}px Rubik,sans-serif`; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  for (let k = floaters.length - 1; k >= 0; k--) { const f = floaters[k]; f.t += dtFrame; if (f.t > .9) { floaters.splice(k, 1); continue; } ctx.globalAlpha = 1 - f.t / .9; ctx.fillStyle = "#0b1118"; ctx.fillText(f.txt, f.x + 1, f.y - f.t * 26 + 1); ctx.fillStyle = f.col; ctx.fillText(f.txt, f.x, f.y - f.t * 26); } ctx.globalAlpha = 1;
+}
+function drawGauge() {
+  const dpr = devicePixelRatio || 1, w = gcv.width / dpr, h = gcv.height / dpr; gctx.setTransform(dpr, 0, 0, dpr, 0, 0); gctx.clearRect(0, 0, w, h);
+  const t0 = S.t - 12, t1 = S.t + 48, lo = 0, hi = 6.2, X = t => 34 + (t - t0) / (t1 - t0) * (w - 40), Y = l => h - 14 - (l - lo) / (hi - lo) * (h - 24);
+  gctx.font = "500 10px Rubik,sans-serif"; gctx.textBaseline = "middle"; gctx.textAlign = "right";
+  for (let l = 0; l <= 5; l++) { gctx.strokeStyle = "rgba(255,255,255,.07)"; gctx.beginPath(); gctx.moveTo(34, Y(l + .5)); gctx.lineTo(w - 6, Y(l + .5)); gctx.stroke(); gctx.fillStyle = GROUND[l]; gctx.fillRect(0, Y(l + 1), 6, Y(l) - Y(l + 1) - 1); gctx.fillStyle = "#93a3b8"; gctx.fillText(l, 26, Y(l + .5)); }
+  if (mode === "run") { const x = X(S.levyAt); if (x < w) { gctx.strokeStyle = "#ffd27a"; gctx.setLineDash([3, 3]); gctx.beginPath(); gctx.moveTo(x, 2); gctx.lineTo(x, h - 12); gctx.stroke(); gctx.setLineDash([]); gctx.fillStyle = "#ffd27a"; gctx.textAlign = "right"; gctx.fillText("levy", x - 3, 8); } }
+  gctx.lineWidth = 2; gctx.strokeStyle = "#5b8fff"; gctx.beginPath(); for (let k = 0; k <= 80; k++) { const t = t0 + (t1 - t0) * k / 80, l = T.levelAt(S, t); k ? gctx.lineTo(X(t), Y(l)) : gctx.moveTo(X(t), Y(l)); } gctx.stroke();
+  const f = T.forecast(S, S.t, 3); gctx.textAlign = "center";
+  for (const p of f) { if (p.t > t1) continue; gctx.fillStyle = p.surge ? "#ff7b72" : "#93a3b8"; gctx.fillText((p.surge ? "SURGE " : "") + p.peak.toFixed(1), Math.min(w - 30, X(p.t)), Math.max(7, Y(p.peak) - 8)); }
+  const nx = X(S.t); gctx.strokeStyle = "rgba(255,255,255,.5)"; gctx.lineWidth = 1; gctx.beginPath(); gctx.moveTo(nx, 2); gctx.lineTo(nx, h - 12); gctx.stroke();
+  gctx.fillStyle = "#fff"; gctx.beginPath(); gctx.arc(nx, Y(S.level), 4, 0, 7); gctx.fill();
+  gctx.fillStyle = "#93a3b8"; gctx.textAlign = "left"; gctx.fillText("tide " + S.level.toFixed(1), 40, h - 5);
+}
+
+// ---------- loop
+let dtFrame = .016, accUi = 0;
+function frame(now) {
+  dtFrame = Math.min(.05, (now - lastNow) / 1000 || .016); lastNow = now;
+  if (S) {
+    if (speed > 0 && S.phase === "play" && !dlg.open) { const ev = T.step(S, dtFrame * speed); if (ev.length) handle(ev); }
+    trauma = Math.max(0, trauma - dtFrame * 1.3); const sh = RM() ? 0 : trauma * trauma, bw = $("bw");
+    bw.style.transform = sh > .001 ? `translate(${(Math.sin(now * .09) * 9 * sh).toFixed(1)}px,${(Math.cos(now * .13) * 9 * sh).toFixed(1)}px) rotate(${(Math.sin(now * .07) * 1.4 * sh).toFixed(2)}deg)` : "";
+    draw(now); drawGauge(); accUi += dtFrame; if (accUi > .2) { accUi = 0; refreshHud(); describe(); }
+  }
+  requestAnimationFrame(frame);
+}
+if (new URLSearchParams(location.search).has("debug")) window.__tw = { get S() { return S; }, start, T, act, setSpeed, pick, handle };
+start("sandbox", 3);
+SFX.mount();
+requestAnimationFrame(t => { lastNow = t; frame(t); });
+menu();
+</script>
+</body>
+</html>

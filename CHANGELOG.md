@@ -18,3 +18,4 @@
 - 2026-12-18 Lab: Cleave (carve living ice; stress, meltwater and cold snaps interact) added by the lab agency; QA fixed one bug, re-check partial.
 - 2026-12-19 Lab: added Rent Day (glyph-board engine builder; Bells, Embers, Seeds, Moths and Mirrors rewrite each other under a climbing rent) from the lab agency run. Reason: debt-deadline engine roguelikes trending; QA passed.
 - 2026-12-20 Lab: Backlog (factory-automation toy where heaters speed neighbours up and then jam them) added by the agency. Reason: daily lab run, picked from the Steam idle/automation trend.
+- 2026-12-21 Lab: added Tidewrights (tide-driven island salt works; walls, sluices, pumps, pans, huts and mills interact with a rising and falling sea) from the daily lab agency run. Reason: layered-reset island incrementals trending on Steam.
