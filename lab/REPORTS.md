@@ -159,3 +159,21 @@ Scout evidence was thin (Reddit and itch.io blocked; Poki/GameBrief listings and
 **Tuning (bots, 20-30 seeds):** random 1.2-1.4 levies; pans only 5.5 (first version reached 9-10, so brine sharing, a steeper levy and lower start salt were added after QA); best scripted combo about 6.7. No bot uses walls, sluices or pumps, so their ceiling is unmeasured.
 **QA** (two separate subagents, headless Chromium, 1280x800 and 390x844 touch): first pass found Enter key repeat flicker, huts placed on ground about to flood, unexplained sluice and a dominant pan spam strategy, plus legend gaps; all fixed. Re-check: no console errors, no horizontal scroll, noindex, 173 test checks, key repeat, hut refusal, sluice reset, legend, levy/charter/game over/best persistence, all six parts placing, surge breach. Cosmetic top-edge "SEA" label overlap fixed by me afterwards (not re-run in a browser).
 **Not verified:** audio output, real devices, wall block / pump / sluice trap / pan / mill in the browser after the fixes (covered by test.js and the first QA), multiple levies by a human, daily mode, reduced motion after fixes, outward sluice drain, most charters. No hit-stop, no mid-run save. Desktop page now scrolls vertically because of the legend.
+
+## 2026-12-22 (ninth run: Maw)
+
+Scout evidence was thin (Poki, CrazyGames, Steam, itch and Reddit blocked; GameBrief Nov-2026 roundup and IncrementalDB listings, no dated ranks).
+
+**Candidates**
+1. Swallow-to-grow short lives (Mass Consumption, IncrementalDB): the pick.
+2. Failure-funded automation defense (Your Presence Is Delaying Progress; Bunker Empire, CrazyGames 9.0): overlaps Backlog.
+3. Tool-and-terrain winch traversal (Ridgebound, CrazyGames 9.4, 576 likes): good fit but heavier physics.
+4. Body-part deck autobattler (NOSFER-A-TOOTH, itch 4.7/55 ratings): overlaps Rent Day.
+
+**Why Maw (from 1):** snowballing is a feeling, but the system is that the snowball creates its own threat and its own comeback.
+**Interacting parts:** mass sets edibility (under 0.8x yours), pull radius and damage; pulled bodies merge, so a crowd becomes a fat prize or a wall; embers add heat (wider pull, more speed, burns mass) up to a Flare blast that shrinks big bodies; ice cools; ember+ice makes steam; ice+ice goes frozen and shatters when hit fast; volatile bodies burst and chain; Exhale repels (1.2s cooldown, holding equals tapping); spawns bias toward what you ate least; a Hunter grows from absorbed matter as your mass rises. 7 appetites (rule modifiers) offered 3 at a time after each run.
+**Core action with nothing unlocked:** steering and pulling; Sandbox has every body type, tap to spawn, speed slider. **Resets:** 90 s runs, appetite pick after each, daily seed, best in localStorage.
+**Emergent moment (builder, headless, seed 15 greedy bot):** a Hunter that absorbed bodies reached mass 268 and took the bot from 233 to 49; a Flare at 51 s shrank it to 162, under the edible line; the bot ate it at 55 s and hit 364. Not designed directly.
+**Tuning (60 runs, peak mass, start 20):** random bot median 78, 63% starved; greedy bot median 494, 5% starved. Run may be easy for good humans; Hunters are the pressure.
+**QA** (separate subagent, headless Chromium, 1280x800 and 390x844 touch): pass. No console errors, no horizontal scroll, noindex, mute persists, mouse/keyboard/touch movement, Exhale cap, all five spawn types, merge/ice/steam/frozen/shatter/volatile chain/ember heat/hunter via state, run end, appetite dialog, best and daily persistence, reduced motion, 44px buttons; `node test.js` 50/50. One finding: bodies and the maw were tiny dots on phones; I added a minimum drawn radius and label size and re-checked the phone start screen for errors only.
+**Not verified:** audio output, real devices, a full minute of touch play, Flare in the browser (tests and bot only), Hunter chase feel, the phone fix during actual play, Thick Ice appetite only removes chill and adds mass.

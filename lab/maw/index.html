@@ -1,0 +1,308 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Maw</title>
+<link rel="stylesheet" href="../../kit/kit.css">
+<style>
+:root{--bg:#0b0d12;--card:#151922;--ink:#eceff6;--dim:#8d96ab;--line:#262c3a;--a:#ff8a4c;--a-ink:#1a0c03;--bad:#ff4d6d;--good:#7ee2a0}
+body{background:var(--bg);color:var(--ink);overscroll-behavior:none;overflow-x:hidden}
+.wrap{max-width:62rem;padding:.5rem 16px 2rem}
+.top h1{font-size:1.5rem;letter-spacing:-.03em}
+.top a{color:var(--dim)}
+.sfx-btn{min-height:44px;min-width:44px}
+.stats{margin:0 0 .5rem;gap:.4rem}
+.stat{flex:1 1 4.5rem;min-width:0;background:var(--card);border-color:var(--line);padding:.25rem .65rem}
+.stat b{display:block;font-size:1.25rem;line-height:1.2}
+.heat{position:relative;height:6px;margin-top:4px;border-radius:9px;background:var(--line);overflow:hidden}
+.heat i{position:absolute;inset:0 auto 0 0;width:0;background:#ff5a2a}
+#cv{display:block;width:100%;aspect-ratio:8/5;background:#0d1016;border:1px solid var(--line);border-radius:14px;touch-action:none;cursor:crosshair;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+#cv:focus-visible{outline:3px solid var(--a);outline-offset:2px}
+.bar{display:flex;flex-wrap:wrap;gap:.45rem;margin:.55rem 0}
+.bar .btn{min-height:44px;min-width:44px;padding:.45rem .9rem;font-size:.95rem}
+.bar .btn[aria-pressed=true]{outline:2px solid var(--a);outline-offset:1px}
+#ex{position:relative;overflow:hidden;flex:1 1 9rem;min-height:56px;font-size:1.05rem;letter-spacing:.04em}
+#ex i{position:absolute;inset:0;background:rgb(0 0 0/.38);transform-origin:left;transform:scaleX(0);pointer-events:none}
+#sb{display:none;gap:.6rem;align-items:center;flex-wrap:wrap}
+#sb.on{display:flex}
+#sb label{color:var(--dim);font-size:.85rem;display:flex;align-items:center;gap:.4rem}
+#sb input[type=range]{width:7.5rem;min-height:44px;accent-color:var(--a)}
+.chips{display:flex;flex-wrap:wrap;gap:.35rem;min-height:1.6rem;margin:.2rem 0 .4rem}
+.ch{padding:.1rem .6rem;border:1px solid var(--line);border-radius:99px;color:var(--ink);font-size:.8rem;background:var(--card)}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:.7rem .9rem;margin-top:.6rem;font-size:.9rem;color:var(--dim)}
+.panel h2{margin:0 0 .35rem;font-size:.75rem;font-weight:500;letter-spacing:.08em;text-transform:uppercase}
+.panel ul{margin:0;padding-left:1.1rem}.panel li{margin:.2rem 0}.panel b{color:var(--ink);font-weight:500}
+.sw{display:inline-block;width:.8em;height:.8em;border-radius:50%;margin-right:.25em;vertical-align:-.05em}
+dialog{background:var(--card);color:var(--ink);text-align:left}
+dialog h2{font-size:2.6rem;line-height:1;margin:0 0 .2rem;letter-spacing:-.04em}
+dialog .opt{display:block;width:100%;text-align:left;margin:.45rem 0;min-height:56px}
+dialog .opt small{display:block;opacity:.75;font-weight:400}
+dialog p{margin:.25rem 0 .6rem}
+dialog::backdrop{background:rgb(0 0 0/.65)}
+.toast{background:#000;border:1px solid var(--line)}
+@media (max-width:600px){.wrap{padding:.4rem 16px 1.5rem}.top h1{font-size:1.3rem}.stat b{font-size:1.05rem}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top"><h1>Maw</h1><a href="../../index.html">All games</a></div>
+  <div class="stats">
+    <div class="stat"><small>Mass</small><b id="sM">20</b></div>
+    <div class="stat"><small>Heat</small><b id="sH">0</b><div class="heat"><i id="sHb"></i></div></div>
+    <div class="stat"><small id="sTl">Time</small><b id="sT">1:30</b></div>
+    <div class="stat"><small>Best</small><b id="sB">0</b></div>
+  </div>
+  <canvas id="cv" tabindex="0" aria-label="Maw playfield. Drag to move, Space to exhale."></canvas>
+  <div class="bar">
+    <button class="btn" id="ex" type="button">Exhale<i></i></button>
+    <button class="btn ghost" data-mode="sandbox" type="button" aria-pressed="false">Sandbox</button>
+    <button class="btn ghost" data-mode="run" type="button" aria-pressed="true">Run</button>
+    <button class="btn ghost" data-mode="daily" type="button" aria-pressed="false">Daily</button>
+    <button class="btn" id="go" type="button">Start run</button>
+    <button class="btn ghost" id="calm" type="button" aria-pressed="false">Calm motion</button>
+  </div>
+  <div class="bar" id="sb">
+    <span class="help">Tap field to drop:</span>
+    <button class="btn ghost" data-t="rock" aria-pressed="true" type="button">Rock</button>
+    <button class="btn ghost" data-t="ember" aria-pressed="false" type="button">Ember</button>
+    <button class="btn ghost" data-t="ice" aria-pressed="false" type="button">Ice</button>
+    <button class="btn ghost" data-t="frozen" aria-pressed="false" type="button">Frozen</button>
+    <button class="btn ghost" data-t="volt" aria-pressed="false" type="button">Volatile</button>
+    <label>Size <input id="szr" type="range" min="10" max="160" value="45"></label>
+    <label>Speed <input id="spr" type="range" min="25" max="200" value="100"></label>
+    <button class="btn ghost" id="clr" type="button">Clear</button>
+  </div>
+  <div class="chips" id="chips" aria-label="Appetites this session"></div>
+  <div class="panel">
+    <h2>How it works</h2>
+    <ul>
+      <li><b>Move</b> by dragging (or WASD / arrows). <b>Exhale</b> with Space or the button: a repel pulse, 1.2s cooldown. Holding is the same as tapping.</li>
+      <li><b>Eat</b> filled circles smaller than 0.8x your mass. <b>Hollow rings</b> are too big: they hurt and shove you. Your pull drags bodies in; they <b>merge</b> with each other, so a crowd can become a fat prize or a wall.</li>
+      <li><span class="sw" style="background:#ff7a3d"></span><b>Ember</b> heats you: wider pull, more speed, but you burn mass. At full heat you <b>Flare</b>: a blast that shoves and shrinks big bodies.</li>
+      <li><span class="sw" style="background:#7fd6ff"></span><b>Ice</b> cools you. Ember + ice makes <b>steam</b> (both vanish, cools you). Ice + ice goes <b>frozen</b> (white rim): it shatters if hit fast.</li>
+      <li><span class="sw" style="background:#ffe14d"></span><b>Volatile</b> bursts when eaten or hit fast and flings its neighbours: chains, shattered ice, split giants.</li>
+      <li>The field favours what you've eaten least. Grow and a <b>Hunter</b> (red ring) comes for you. Flare or outgrow it, then eat it.</li>
+      <li><b>Run</b>: 90s, score is peak mass. After each run pick 1 of 3 <b>appetites</b>, rule tweaks that last this session. <b>Daily</b> is one shared seed, no appetites.</li>
+    </ul>
+  </div>
+</div>
+<dialog id="dlg"></dialog>
+<script src="../../kit/kit.js"></script>
+<script src="../../kit/sfx.js"></script>
+<script src="logic.js"></script>
+<script>
+(() => {
+"use strict";
+const $ = (id) => document.getElementById(id), W = Maw.W, H = Maw.H;
+const cv = $("cv"), g = cv.getContext("2d");
+let dpr = 1, scale = 1;
+const reduce0 = matchMedia("(prefers-reduced-motion:reduce)").matches;
+let calm = K.get("maw-calm", reduce0);
+const COL = { rock: "#8c95ab", ember: "#ff7a3d", ice: "#7fd6ff", volt: "#ffe14d", hunter: "#ff4d6d", me: "#f4f6fb" };
+let mode = "run", s, owned = [], started = false, picking = false, sbType = "rock";
+let ptr = null, keys = {}, exHeld = false, exLatch = false, tapStart = null;
+let trauma = 0, hitstop = 0, parts = [], rings = [], pops = [], sndN = 0, ladder = 0, ladderT = 0, flash = 0;
+const best = () => K.get("maw-best", 0);
+const dayKey = () => "maw-daily-" + K.day();
+
+const minR = () => 5 / (scale / dpr || 1);
+function fit() {
+  const w = cv.clientWidth; dpr = Math.min(2, window.devicePixelRatio || 1);
+  cv.width = Math.round(w * dpr); cv.height = Math.round(w * dpr * H / W); scale = cv.width / W;
+}
+addEventListener("resize", fit);
+
+function newGame(m) {
+  mode = m; picking = false;
+  const seed = m === "daily" ? K.day() * 7919 + 13 : (Date.now() & 0x7fffffff);
+  s = Maw.create({ seed, mode: m === "sandbox" ? "sandbox" : "run", appetites: m === "daily" ? [] : owned.slice() });
+  started = m === "sandbox"; parts = []; rings = []; pops = []; trauma = 0; ptr = null;
+  document.querySelectorAll("[data-mode]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.mode === m)));
+  $("sb").classList.toggle("on", m === "sandbox"); $("sTl").textContent = m === "sandbox" ? "Speed" : "Time";
+  $("go").textContent = m === "sandbox" ? "Reset field" : m === "daily" ? "Start daily" : "Start run";
+  $("sB").textContent = fmt(m === "daily" ? K.get(dayKey(), 0) : best());
+  chips(); if (m === "sandbox") s.speedMul = $("spr").value / 100;
+}
+const fmt = (v) => Math.round(v).toLocaleString();
+function chips() {
+  $("chips").innerHTML = ""; const list = mode === "daily" ? [] : owned;
+  list.forEach((id) => { const a = Maw.APPETITES.find((x) => x.id === id), e = document.createElement("span"); e.className = "ch"; e.title = a.desc; e.textContent = a.name; $("chips").append(e); });
+  if (!list.length && mode === "run") { const e = document.createElement("span"); e.className = "help"; e.textContent = "No appetites yet. You pick one after each run."; $("chips").append(e); }
+}
+
+// ---------- audio (kit SFX for mute + simple cues; small own synth for the pitch ladder)
+let ac = null;
+function actx() { if (!ac) { const C = window.AudioContext || window.webkitAudioContext; if (C) ac = new C(); } if (ac && ac.state === "suspended") ac.resume(); return ac; }
+function tone(f0, f1, dur, type, vol, delay) {
+  if (SFX.muted || sndN >= 3) return; const c = actx(); if (!c) return; sndN++;
+  const t = c.currentTime + (delay || 0), o = c.createOscillator(), v = c.createGain();
+  o.type = type || "sine"; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + dur);
+  v.gain.setValueAtTime(vol, t); v.gain.exponentialRampToValueAtTime(0.001, t + dur);
+  o.connect(v).connect(c.destination); o.start(t); o.stop(t + dur + 0.02);
+}
+function hiss(dur, vol, hp) {
+  if (SFX.muted || sndN >= 3) return; const c = actx(); if (!c) return; sndN++;
+  const n = Math.floor(c.sampleRate * dur), buf = c.createBuffer(1, n, c.sampleRate), d = buf.getChannelData(0);
+  for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n);
+  const src = c.createBufferSource(), f = c.createBiquadFilter(), v = c.createGain(); f.type = "highpass"; f.frequency.value = hp; v.gain.value = vol;
+  src.buffer = buf; src.connect(f).connect(v).connect(c.destination); src.start();
+}
+const PENT = [0, 2, 4, 7, 9, 12, 14, 16];
+function ladderNote() { const i = Math.min(ladder, PENT.length - 1); ladder++; ladderT = 0.7; return 330 * Math.pow(2, PENT[i] / 12); }
+addEventListener("pointerdown", () => actx(), { once: true }); addEventListener("keydown", () => actx(), { once: true });
+
+// ---------- juice
+const rm = () => calm;
+function burstParts(x, y, n, col, sp, life) {
+  if (rm()) n = Math.ceil(n / 3);
+  for (let i = 0; i < n; i++) { const a = Math.random() * 6.283, v = sp * (0.35 + Math.random() * 0.65); parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: life * (0.6 + Math.random() * 0.4), t: 0, r: 1.5 + Math.random() * 2.5, col }); }
+  if (parts.length > 400) parts.splice(0, parts.length - 400);
+}
+const shake = (a) => { if (!rm()) trauma = Math.min(1, trauma + a); };
+function pop(text, x, y, big) { pops.push({ text, x, y, t: 0, big }); if (pops.length > 6) pops.shift(); }
+function react(e) {
+  const c = COL[e.type] || COL.rock;
+  switch (e.k) {
+    case "eat": {
+      const f = Math.min(1, e.m / (s.me.m || 1) * 2.2);
+      if (e.hunter) break;
+      if (!e.big) { burstParts(e.x, e.y, 4, c, 90, 0.35); tone(ladderNote(), ladder > 5 ? 520 : 700, 0.07, "sine", 0.11); }
+      else { burstParts(e.x, e.y, 10 + f * 14, c, 190, 0.55); shake(0.12 + f * 0.25); tone(220 - f * 60, 90, 0.2, "triangle", 0.2); tone(ladderNote() / 2, 200, 0.14, "sine", 0.1); rings.push({ x: e.x, y: e.y, r: 10, mr: 50 + f * 50, t: 0, life: 0.3, col: c }); }
+      break; }
+    case "hunterEat": shake(0.8); hitstop = rm() ? 0 : 0.1; burstParts(e.x, e.y, 50, COL.hunter, 300, 0.9); rings.push({ x: e.x, y: e.y, r: 10, mr: 220, t: 0, life: 0.6, col: COL.hunter }); pop("HUNTER EATEN", e.x, e.y, true); [196, 262, 330, 392].forEach((f, i) => tone(f, f, 0.3, "triangle", 0.16, i * 0.06)); break;
+    case "hunter": pop("HUNTER", Math.min(W - 60, Math.max(60, e.x)), e.y, true); tone(90, 70, 0.4, "sawtooth", 0.16); break;
+    case "flare": shake(0.9); hitstop = rm() ? 0 : 0.09; flash = rm() ? 0 : 0.35; burstParts(e.x, e.y, 70, COL.ember, 380, 0.8); rings.push({ x: e.x, y: e.y, r: 10, mr: e.r, t: 0, life: 0.5, col: COL.ember }); pop("FLARE", e.x, e.y - 40, true); tone(70, 40, 0.5, "sine", 0.35); tone(160, 600, 0.3, "triangle", 0.12); break;
+    case "burst": { const d = e.depth || 0; shake(0.2 + Math.min(0.5, d * 0.15 + e.m / 150)); burstParts(e.x, e.y, 12 + Math.min(20, e.m | 0), COL.volt, 260, 0.5); rings.push({ x: e.x, y: e.y, r: 6, mr: e.r, t: 0, life: 0.3, col: COL.volt }); tone(150 / (1 + d * 0.1), 50, 0.22, "square", 0.14); hiss(0.1, 0.1, 1200); if (d >= 1) pop("CHAIN x" + (d + 1), e.x, e.y - 20, d >= 2); break; }
+    case "shatter": burstParts(e.x, e.y, 10, COL.ice, 230, 0.4); shake(0.1); tone(1500 + Math.random() * 400, 700, 0.08, "triangle", 0.08); break;
+    case "split": burstParts(e.x, e.y, 8, "#ffffff", 150, 0.3); tone(240, 120, 0.1, "square", 0.08); break;
+    case "steam": burstParts(e.x, e.y, 14, "#d8e4f0", 80, 0.9); hiss(0.25, 0.09, 2500); if (e.near) pop("STEAM", e.x, e.y - 10, false); break;
+    case "merge": if (e.big) { burstParts(e.x, e.y, 6, c, 60, 0.4); tone(110, 90, 0.12, "triangle", 0.07); } else if (Math.random() < 0.5) tone(300 + Math.random() * 60, 250, 0.04, "sine", 0.03); break;
+    case "hurt": shake(0.45); burstParts(e.x, e.y, 14, COL.hunter, 200, 0.4); SFX.play("hurt"); break;
+    case "exhale": rings.push({ x: e.x, y: e.y, r: 10, mr: e.r, t: 0, life: 0.35, col: "#ffffff" }); tone(500, 160, 0.2, "sine", 0.14); hiss(0.12, 0.05, 700); break;
+    case "feast": burstParts(e.x, e.y, 6, COL.volt, 120, 0.4); break;
+    case "end": shake(0.6); break;
+  }
+}
+
+// ---------- input
+function toField(ev) { const r = cv.getBoundingClientRect(); return { x: (ev.clientX - r.left) / r.width * W, y: (ev.clientY - r.top) / r.height * H }; }
+cv.addEventListener("pointerdown", (ev) => { cv.setPointerCapture(ev.pointerId); const p = toField(ev); ptr = p; cv.dataset.down = "1"; tapStart = { t: performance.now(), x: p.x, y: p.y }; cv.focus({ preventScroll: true }); });
+cv.addEventListener("pointermove", (ev) => { if (ev.pointerType === "mouse" || cv.dataset.down) ptr = toField(ev); });
+const up = (ev) => {
+  if (cv.dataset.down && tapStart && mode === "sandbox" && s && ev.type === "pointerup") {
+    const p = toField(ev);
+    if (performance.now() - tapStart.t < 260 && Math.hypot(p.x - tapStart.x, p.y - tapStart.y) < 14) {
+      const m = Math.max(3, s.me.m * $("szr").value / 100);
+      Maw.spawnAt(s, sbType, p.x, p.y, m); rings.push({ x: p.x, y: p.y, r: 4, mr: 26, t: 0, life: 0.25, col: COL[sbType === "frozen" ? "ice" : sbType] }); tone(600, 900, 0.05, "sine", 0.1);
+    }
+  }
+  delete cv.dataset.down; tapStart = null; if (ev.pointerType !== "mouse") ptr = null;
+};
+cv.addEventListener("pointerup", up); cv.addEventListener("pointercancel", up);
+cv.addEventListener("pointerleave", (ev) => { if (ev.pointerType === "mouse" && !cv.dataset.down) ptr = null; });
+addEventListener("keydown", (ev) => {
+  if (ev.target.closest && ev.target.closest("input,dialog")) return;
+  const k = ev.key.toLowerCase();
+  if (k === " " || k === "spacebar") { ev.preventDefault(); if (!ev.repeat) { exHeld = true; exLatch = true; } return; }
+  if ("wasd".includes(k) && k.length === 1 || k.startsWith("arrow")) { ev.preventDefault(); keys[k] = true; }
+});
+addEventListener("keyup", (ev) => { const k = ev.key.toLowerCase(); if (k === " ") exHeld = false; delete keys[k]; });
+addEventListener("blur", () => { keys = {}; exHeld = false; });
+const exb = $("ex");
+exb.addEventListener("pointerdown", (ev) => { ev.preventDefault(); exHeld = true; exLatch = true; });
+["pointerup", "pointercancel", "pointerleave"].forEach((n) => exb.addEventListener(n, () => { exHeld = false; }));
+function input() {
+  const ax = (keys.d || keys.arrowright ? 1 : 0) - (keys.a || keys.arrowleft ? 1 : 0), ay = (keys.s || keys.arrowdown ? 1 : 0) - (keys.w || keys.arrowup ? 1 : 0);
+  const o = { exhale: exHeld || exLatch };
+  if (ax || ay) { o.ax = ax; o.ay = ay; } else if (ptr) { o.tx = ptr.x; o.ty = ptr.y; }
+  return o;
+}
+
+// ---------- UI wiring
+document.querySelectorAll("[data-mode]").forEach((b) => b.onclick = () => newGame(b.dataset.mode));
+$("go").onclick = () => { if (mode === "sandbox") newGame("sandbox"); else { newGame(mode); started = true; } };
+document.querySelectorAll("[data-t]").forEach((b) => b.onclick = () => { sbType = b.dataset.t; document.querySelectorAll("[data-t]").forEach((x) => x.setAttribute("aria-pressed", String(x === b))); });
+$("spr").oninput = () => { if (s) s.speedMul = $("spr").value / 100; };
+$("clr").onclick = () => { if (s) s.bodies = []; };
+$("calm").onclick = () => { calm = !calm; K.set("maw-calm", calm); paintCalm(); };
+const paintCalm = () => { $("calm").setAttribute("aria-pressed", String(calm)); };
+paintCalm();
+
+function endRun() {
+  picking = true; started = false;
+  const score = s.score, key = mode === "daily" ? dayKey() : "maw-best", prev = K.get(key, 0), isBest = score > prev; if (isBest) K.set(key, score);
+  $("sB").textContent = fmt(Math.max(prev, score));
+  const d = $("dlg"), opts = mode === "daily" ? [] : Maw.offer((Date.now() & 0xffff) + 1, owned);
+  d.innerHTML = `<h2>${fmt(score)}</h2><p>${s.reason === "time" ? "Time's up." : "You starved."} Peak mass ${fmt(score)}${isBest ? " <b style='color:var(--a)'>New best</b>" : " · best " + fmt(prev)}.<br>Eaten ${s.stats.eats} · flares ${s.stats.flares} · bursts ${s.stats.bursts}${s.stats.hunterEats ? " · hunters " + s.stats.hunterEats : ""}</p>`;
+  if (opts.length) { const h = document.createElement("p"); h.textContent = "Pick an appetite for your next runs:"; d.append(h); }
+  opts.forEach((a) => { const b = document.createElement("button"); b.className = "btn opt"; b.innerHTML = `${a.name}<small>${a.desc}</small>`; b.onclick = () => { owned.push(a.id); try { sessionStorage.setItem("maw-ap", JSON.stringify(owned)); } catch {} d.close(); newGame(mode); started = true; }; d.append(b); });
+  const row = document.createElement("div"); row.className = "row";
+  const again = document.createElement("button"); again.className = "btn " + (opts.length ? "ghost" : ""); again.textContent = opts.length ? "Skip, run again" : "Run again"; again.onclick = () => { d.close(); newGame(mode); started = true; };
+  row.append(again); d.append(row); if (!d.open) d.showModal();
+}
+$("dlg").addEventListener("cancel", () => { picking = false; });
+try { owned = JSON.parse(sessionStorage.getItem("maw-ap") || "[]").filter((id) => Maw.APPETITES.some((a) => a.id === id)); } catch { owned = []; }
+
+// ---------- render
+function ring(x, y, r, col, lw, a) { g.globalAlpha = a; g.strokeStyle = col; g.lineWidth = lw; g.beginPath(); g.arc(x, y, Math.max(0.5, r), 0, 6.283); g.stroke(); g.globalAlpha = 1; }
+function draw(now) {
+  const sx = rm() || trauma <= 0 ? 0 : (Math.sin(now * 0.07) * 12) * trauma * trauma, sy = rm() || trauma <= 0 ? 0 : (Math.cos(now * 0.09) * 12) * trauma * trauma;
+  g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = "#0d1016"; g.fillRect(0, 0, cv.width, cv.height);
+  g.setTransform(scale, 0, 0, scale, sx * scale, sy * scale);
+  const me = s.me, hf = s.heat / 100;
+  if (flash > 0) { g.globalAlpha = flash * 0.5; g.fillStyle = "#ff8a4c"; g.fillRect(-20, -20, W + 40, H + 40); g.globalAlpha = 1; }
+  // big faint mass type
+  g.fillStyle = "rgb(255 255 255/.04)"; g.font = "700 220px Rubik,system-ui,sans-serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(fmt(me.m), W / 2, H / 2 + 10);
+  // pull radius
+  ring(me.x, me.y, Maw.pullR(s), hf > 0.3 ? COL.ember : "#ffffff", 1, 0.08 + hf * 0.12);
+  for (const r of rings) { const k = r.t / r.life; ring(r.x, r.y, r.r + (r.mr - r.r) * (1 - Math.pow(1 - k, 3)), r.col, 3 * (1 - k) + 1, 1 - k); }
+  for (const b of s.bodies) {
+    const R = Math.max(Maw.radius(b.m), minR()), col = b.hunter ? COL.hunter : COL[b.type], ed = Maw.edible(s, b);
+    const fz = b.fuse >= 0 && (Math.floor(now / 50) % 2);
+    if (ed) { g.fillStyle = fz ? "#fff" : col; g.beginPath(); g.arc(b.x, b.y, R, 0, 6.283); g.fill(); }
+    else { g.globalAlpha = 0.18; g.fillStyle = col; g.beginPath(); g.arc(b.x, b.y, R, 0, 6.283); g.fill(); g.globalAlpha = 1; ring(b.x, b.y, R - 2, fz ? "#fff" : col, b.hunter ? 5 : 3, 1); }
+    if (b.frozen) { g.setLineDash([4, 4]); ring(b.x, b.y, R + 3, "#ffffff", 1.5, 0.9); g.setLineDash([]); }
+    if (b.type === "volt") { ring(b.x, b.y, R * (0.45 + 0.12 * Math.sin(now / 120 + b.id)), ed ? "#7a6600" : COL.volt, 2, 0.9); }
+    if (b.hunter) { g.fillStyle = COL.hunter; g.font = "700 " + Math.max(11, R * 0.5) + "px Rubik,sans-serif"; g.fillText("HUNTER", b.x, b.y); }
+  }
+  // maw
+  const R = Math.max(Maw.radius(me.m), minR() * 1.6), blink = me.inv > 0 && Math.floor(now / 70) % 2;
+  g.fillStyle = blink ? "#ff4d6d" : hf > 0.01 ? mix(COL.me, COL.ember, hf) : COL.me; g.beginPath(); g.arc(me.x, me.y, R, 0, 6.283); g.fill();
+  g.fillStyle = "#0d1016"; g.font = "700 " + Math.max(11, 15 / (scale / dpr), Math.min(26, R * 0.7)) + "px Rubik,sans-serif"; g.fillText(fmt(me.m), me.x, me.y + 1);
+  for (const p of parts) { g.globalAlpha = Math.max(0, 1 - p.t / p.life); g.fillStyle = p.col; g.beginPath(); g.arc(p.x, p.y, p.r, 0, 6.283); g.fill(); } g.globalAlpha = 1;
+  for (const p of pops) { const k = p.t / 1.1; g.globalAlpha = Math.max(0, 1 - k * k); g.fillStyle = "#fff"; g.font = "700 " + (p.big ? 40 : 22) + "px Rubik,sans-serif"; g.fillText(p.text, p.x, p.y - 26 - k * 30); } g.globalAlpha = 1;
+  if (!started && !picking && mode !== "sandbox") { g.fillStyle = "rgb(11 13 18/.72)"; g.fillRect(0, 0, W, H); g.fillStyle = "#fff"; g.font = "700 96px Rubik,sans-serif"; g.fillText("MAW", W / 2, H / 2 - 40); g.font = "500 24px Rubik,sans-serif"; g.fillStyle = "#8d96ab"; g.fillText("Press “Start” · drag or WASD to move · Space to exhale", W / 2, H / 2 + 30); }
+}
+function mix(a, b, t) { const p = (c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16)); const A = p(a), B = p(b); return "rgb(" + A.map((v, i) => Math.round(v + (B[i] - v) * t)).join(",") + ")"; }
+
+let last = performance.now(), hudT = 0;
+function frame(now) {
+  const dt = Math.min(0.05, (now - last) / 1000); last = now; sndN = 0;
+  if (hitstop > 0) hitstop -= dt;
+  else if (started || mode === "sandbox") {
+    const wasOver = s.over; Maw.step(s, input(), dt); exLatch = false;
+    for (const e of s.events) react(e);
+    if (!wasOver && s.over) { setTimeout(endRun, rm() ? 100 : 700); started = false; picking = true; }
+  }
+  ladderT -= dt; if (ladderT <= 0) ladder = 0;
+  trauma = Math.max(0, trauma - dt * 1.3); flash = Math.max(0, flash - dt * 2.5);
+  for (const p of parts) { p.t += dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= 0.94; p.vy *= 0.94; } parts = parts.filter((p) => p.t < p.life);
+  for (const r of rings) r.t += dt; rings = rings.filter((r) => r.t < r.life);
+  for (const p of pops) p.t += dt; pops = pops.filter((p) => p.t < 1.1);
+  draw(now);
+  hudT += dt;
+  if (hudT > 0.05) {
+    hudT = 0; $("sM").textContent = fmt(s.me.m); $("sH").textContent = Math.round(s.heat); $("sHb").style.width = s.heat + "%";
+    $("sT").textContent = mode === "sandbox" ? Math.round(s.speedMul * 100) + "%" : K.time(Math.max(0, Math.ceil(s.timeLeft)));
+    exb.firstElementChild.style.transform = "scaleX(" + Math.min(1, s.exCd / Maw.exCd(s)) + ")";
+  }
+  requestAnimationFrame(frame);
+}
+fit(); newGame("run"); SFX.mount(); requestAnimationFrame(frame);
+window.__maw = { get s() { return s; }, newGame };
+})();
+</script>
+</body>
+</html>

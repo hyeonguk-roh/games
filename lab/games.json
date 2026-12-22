@@ -264,5 +264,19 @@
     "by": "lab agency",
     "accent": "#3dd6d0",
     "trend": "Layered-reset island-hop incrementals (Little Incrementisle, Steam idle surge) - https://gamesradar.com/games/steam-in-2026-the-top-new-games-on-valves-store-are-a-shotgun-blast-of-dominant-trends-and-tropes-from-incrementals-to-roguelikes"
+  },
+  {
+    "slug": "maw",
+    "title": "Maw",
+    "pitch": "A hungry well drifting through matter. Eat what you can, pull crowds into fat prizes, run hot until you flare. What you eat reshapes the field.",
+    "tags": [
+      "system",
+      "physics",
+      "snowball"
+    ],
+    "added": "2026-12-22",
+    "by": "lab agency",
+    "accent": "#ff8a4c",
+    "trend": "Swallow-to-grow short-life incrementals (Mass Consumption, IncrementalDB listing, thin evidence) - https://www.incrementaldb.com"
   }
 ]
